@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="referrer" content="no-referrer" />
+  <title>台股籌碼與分點回測實驗室｜TW Chip &amp; Broker Backtest Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '"Microsoft JhengHei"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    /* 嚴格台灣紅漲綠跌色票 */
+    .tw-up { color: #ef4444; }
+    .dark .tw-up { color: #f87171; }
+    .tw-down { color: #059669; }
+    .dark .tw-down { color: #34d399; }
+    .tw-flat { color: #64748b; }
+    .dark .tw-flat { color: #94a3b8; }
+    /* 固定表格橫向捲動平滑 */
+    .scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 text-white font-bold flex items-center justify-center shadow-sm text-sm">
+          LAB
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">
+            台股籌碼與分點回測實驗室
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            TW Chip &amp; Broker Backtest Lab · v1.0 · 個人客觀量化研究
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <a href="https://traderdreamk.github.io/tw-stock-screener/"
+           target="_blank" rel="noopener noreferrer"
+           class="text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition font-medium">
+          回到盤後選股主站 ↗
+        </a>
+        <button id="themeToggle" type="button"
+                class="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition font-medium"
+                aria-label="切換深淺色主題">
+          <span id="themeIcon">☀️ 淺色</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- 狀態提示條（示範資料 / 實測資料狀態） -->
+    <div id="statusBanner" class="rounded-xl border px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
+      <div id="statusText" class="flex items-center gap-2"></div>
+      <div id="statusMeta" class="font-mono text-xs opacity-80"></div>
+    </div>
+
+    <!-- 主頁籤切換：軌道 A / 軌道 B -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1" role="tablist">
+        <button id="tabBtnA" type="button" role="tab" aria-selected="true"
+                class="px-4 py-2 rounded-lg text-sm font-semibold transition">
+          軌道 A：歷史策略回測室
+        </button>
+        <button id="tabBtnB" type="button" role="tab" aria-selected="false"
+                class="px-4 py-2 rounded-lg text-sm font-semibold transition">
+          軌道 B：21 大 VIP 分點 DNA
+        </button>
+      </div>
+      <div class="text-xs text-slate-500 dark:text-slate-400">
+        色票慣例：<span class="tw-up font-semibold">紅漲／賺／淨買超</span> · <span class="tw-down font-semibold">綠跌／賠／淨賣超</span>
+      </div>
+    </div>
+
+    <!-- ==================== 軌道 A 區塊 ==================== -->
+    <section id="panelA" class="space-y-5">
+
+      <!-- 策略選擇列與持有週期切換 -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 space-y-4 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">選擇研究策略（5 組內建濾網）</div>
+            <div id="strategyPills" class="mt-2 flex flex-wrap gap-2"></div>
+          </div>
+          <div class="shrink-0">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">固定持有週期（含停損/停利）</div>
+            <div id="horizonPills" class="mt-2 inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1"></div>
+          </div>
+        </div>
+        <div id="strategyDescBox" class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 px-3.5 py-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+        </div>
+      </div>
+
+      <!-- 寫實交易條件說明條 -->
+      <div id="costParamsBar" class="rounded-xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-5 gap-y-1">
+      </div>
+
+      <!-- 樣本不足警示（動態顯示） -->
+      <div id="sampleWarningA" class="hidden rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm text-amber-800 dark:text-amber-200">
+      </div>
+
+      <!-- KPI 卡片區 -->
+      <div id="kpiGridA" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+      <!-- 權益曲線圖（固定高度容器） -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">累計報酬率與回撤曲線（已扣手續費／稅／滑價）</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">基準資金 100 萬元 · 最多同時持有 5 檔等權重 · T+1 開盤價進場</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span>累計報酬 (%)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-2 bg-emerald-500/30 border border-emerald-500 inline-block"></span>回撤 MDD (%)</span>
+          </div>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="equityChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 多空頭分段績效 ＋ 2D 參數敏感度熱力圖 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- 多空頭分段 -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">多空頭分段績效檢驗</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">檢視策略在大盤「多頭／盤整／空頭」不同環境是否會失效</p>
+          </div>
+          <div id="regimeCards" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- 2D 參數敏感度熱力圖 -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">2D 參數敏感度熱力圖（防過度擬合）</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">橫軸：持有天數 · 縱軸：停損門檻 · 若整片穩定偏紅代表策略較穩健</p>
+          </div>
+          <div id="heatmapContainer" class="overflow-x-auto scroll-thin"></div>
+        </div>
+      </div>
+
+      <!-- 近期模擬交易明細 -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">近期模擬交易明細（最新 30 筆）</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">每筆均為隔日開盤進場，淨報酬已完整扣除手續費、證交稅與雙邊滑價</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto scroll-thin">
+          <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[680px]">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                <th class="py-2 px-2">代號 / 名稱</th>
+                <th class="py-2 px-2">訊號日</th>
+                <th class="py-2 px-2">進場日 (T+1開)</th>
+                <th class="py-2 px-2 text-right">進場價</th>
+                <th class="py-2 px-2">出場日</th>
+                <th class="py-2 px-2 text-right">出場價</th>
+                <th class="py-2 px-2">出場原因</th>
+                <th class="py-2 px-2">大盤環境</th>
+                <th class="py-2 px-2 text-right">淨報酬 (%)</th>
+              </tr>
+            </thead>
+            <tbody id="tradesTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 軌道 B 區塊 ==================== -->
+    <section id="panelB" class="hidden space-y-5">
+
+      <!-- 冷備份累積進度卡 -->
+      <div id="trackBProgressCard" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 shadow-sm space-y-3">
+      </div>
+
+      <!-- 21 大 VIP 分點 DNA 總表 -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">21 大 VIP 分點 DNA 畫像</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              追蹤隔日反手倒貨率（隔日沖特徵）、T+1 開高走低機率，以及 T+3／T+5 波段續航力
+            </p>
+          </div>
+          <input id="brokerSearch" type="text" placeholder="搜尋分點名稱或角色..."
+                 class="text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-rose-500/40" />
+        </div>
+        <div class="overflow-x-auto scroll-thin">
+          <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[760px]">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                <th class="py-2 px-2">分點名稱</th>
+                <th class="py-2 px-2">角色分類</th>
+                <th class="py-2 px-2 text-right">買超樣本</th>
+                <th class="py-2 px-2 text-right">隔日反手倒貨率</th>
+                <th class="py-2 px-2 text-right">T+1 開高走低率</th>
+                <th class="py-2 px-2 text-right">T+1 均報酬</th>
+                <th class="py-2 px-2 text-right">T+3 均報酬</th>
+                <th class="py-2 px-2 text-right">T+5 均報酬</th>
+                <th class="py-2 px-2 text-center">樣本狀態</th>
+              </tr>
+            </thead>
+            <tbody id="brokerTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 共同買超組合 ＋ 注意/處置事件研究 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">VIP 分點共同買超組合</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">觀察哪兩家分點同日聯手買超同一檔個股時，後續 T+3 表現較佳</p>
+          </div>
+          <div id="cobuyList" class="space-y-2"></div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">注意股／處置股事件研究</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">統計個股遭列注意或處置後，隔日開盤進場之 T+1／T+3／T+5 平均變化</p>
+          </div>
+          <div id="eventStudyCards" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 客觀研究聲明頁尾 -->
+    <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed space-y-1">
+      <p>
+        <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
+        本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。歷史回測僅涵蓋現存掛牌個股，可能存在<strong>倖存者偏差</strong>；除權息還原、流動性衝擊與盤中即時委託量無法完全模擬，且樣本數低於 30 筆之統計結果不具統計顯著性。
+      </p>
+    </footer>
+  </main>
+
+  <script src="assets/demo_bundle.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

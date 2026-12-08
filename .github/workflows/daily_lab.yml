@@ -1,0 +1,47 @@
+name: 每日盤後自動更新 (Daily Lab Sync)
+
+on:
+  schedule:
+    # 台灣時間 22:00（UTC 14:00），週一至週五，於主站 21:30 冷備份完成後執行
+    - cron: '0 14 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  daily-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 取得最新程式碼
+        uses: actions/checkout@v4
+
+      - name: 設定 Python 環境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安裝套件
+        run: pip install -r requirements.txt
+
+      - name: 更新近 5 日上市櫃日K與三大法人
+        run: python scripts/backfill_history.py --mode daily --max-days 5
+
+      - name: 唯讀同步主站 v6.6 冷備份與 VIP 分點統計
+        run: python scripts/sync_archive.py
+
+      - name: 重跑 5 組策略寫實回測
+        run: python scripts/run_backtest.py
+
+      - name: 提交更新資料
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --staged --quiet; then
+            echo "今日無新資料變更"
+          else
+            git commit -m "data: 每日盤後同步行情、主站冷備份與回測報表"
+            git push
+          fi

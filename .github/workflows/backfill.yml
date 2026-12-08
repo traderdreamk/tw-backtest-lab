@@ -1,0 +1,54 @@
+name: 軌道A 分批歷史回補 (Backfill History)
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_days:
+        description: '本次最多回補幾個交易日（建議 20~25 天，約 5~7 分鐘）'
+        required: false
+        default: '22'
+      lookback_days:
+        description: '往回追溯總天數（365=近1年，730=近2年，1095=近3年）'
+        required: false
+        default: '365'
+
+permissions:
+  contents: write
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: 取得最新程式碼
+        uses: actions/checkout@v4
+
+      - name: 設定 Python 環境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安裝套件
+        run: pip install -r requirements.txt
+
+      - name: 執行分批歷史回補（可續傳）
+        run: |
+          python scripts/backfill_history.py \
+            --mode backfill \
+            --max-days "${{ github.event.inputs.max_days || '22' }}" \
+            --lookback-days "${{ github.event.inputs.lookback_days || '365' }}"
+
+      - name: 重新計算回測報表
+        run: python scripts/run_backtest.py
+
+      - name: 提交更新資料
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --staged --quiet; then
+            echo "本次無新資料需要提交"
+          else
+            git commit -m "data: 分批回補歷史行情並更新回測報表"
+            git push
+          fi
