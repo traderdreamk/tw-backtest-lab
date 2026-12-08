@@ -12,7 +12,7 @@ permissions:
 jobs:
   daily-sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: 取得最新程式碼
         uses: actions/checkout@v4
@@ -25,13 +25,16 @@ jobs:
       - name: 安裝套件
         run: pip install -r requirements.txt
 
-      - name: 更新近 5 日上市櫃日K與三大法人
-        run: python scripts/backfill_history.py --mode daily --max-days 5
+      - name: 更新近 5 日完整行情（日K+三大法人+融資融券+當沖比）
+        run: python scripts/backfill_history.py --mode daily --max-days 5 --with-extra
 
-      - name: 唯讀同步主站 v6.6 冷備份與 VIP 分點統計
+      - name: 每日自動漸進往回補 5 個歷史交易日（滿 1 年自動停止）
+        run: python scripts/backfill_history.py --mode backfill --max-days 5 --lookback-days 365 --with-extra
+
+      - name: 唯讀同步主站 v6.6 冷備份與 VIP 分點 DNA
         run: python scripts/sync_archive.py
 
-      - name: 重跑 5 組策略寫實回測
+      - name: 重跑 8 組策略寫實回測與自訂沙盒股池
         run: python scripts/run_backtest.py
 
       - name: 提交更新資料
@@ -42,6 +45,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "今日無新資料變更"
           else
-            git commit -m "data: 每日盤後同步行情、主站冷備份與回測報表"
+            git commit -m "data: 每日盤後同步行情、漸進回補、主站冷備份與 v2.0 報表"
             git push
           fi
