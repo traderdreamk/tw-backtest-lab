@@ -1,13 +1,12 @@
 {
-  "generated_at": "2026-12-08 16:13",
+  "generated_at": "2026-12-08 16:26",
   "is_demo": false,
-  "ready": false,
-  "days_count": 5,
+  "ready": true,
+  "days_count": 27,
   "date_range": [
-    "2026-12-02",
+    "2026-11-02",
     "2026-12-08"
   ],
-  "message": "目前僅累積 5 個交易日，至少需 25 個交易日才能計算 20 日均線與策略回測。",
   "config": {
     "initial_capital": 1000000,
     "max_positions": 5,
@@ -26,5 +25,5171 @@
       10
     ]
   },
-  "strategies": []
+  "strategies": [
+    {
+      "id": "inst_sync_breakout",
+      "name": "土洋合買突破",
+      "tag": "波段主流",
+      "desc": "外資與投信同日淨買超且合計 > 500 張、收紅站上 20 日線、量 > 5 日均量 1.5 倍（日均量 ≥ 1,000 張）",
+      "horizons": {
+        "T+1": {
+          "total_ret_pct": -4.41,
+          "mdd_pct": -5.19,
+          "win_rate_pct": 53.8,
+          "avg_ret_pct": -1.7,
+          "profit_factor": 0.29,
+          "trades": 13,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 4,
+              "win_rate": 75.0,
+              "avg_ret": -1.75
+            },
+            "盤整": {
+              "trades": 6,
+              "win_rate": 66.7,
+              "avg_ret": -0.22
+            },
+            "空頭": {
+              "trades": 3,
+              "win_rate": 0.0,
+              "avg_ret": -4.57
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": -0.53,
+              "dd_pct": -0.53
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -4.92,
+              "dd_pct": -4.92
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": -3.64,
+              "dd_pct": -3.64
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -3.53,
+              "dd_pct": -3.53
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -5.19,
+              "dd_pct": -5.19
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -2.09,
+              "dd_pct": -2.09
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "2548",
+              "name": "華固",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 98.1,
+              "exit_date": "2026-12-08",
+              "exit_px": 99.1,
+              "net_ret": 0.23,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "1229",
+              "name": "聯華",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 40.6,
+              "exit_date": "2026-12-08",
+              "exit_px": 41.25,
+              "net_ret": 0.81,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "4576",
+              "name": "大銀微系統",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 229.5,
+              "exit_date": "2026-12-08",
+              "exit_px": 232.5,
+              "net_ret": 0.52,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "8996",
+              "name": "高力",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 1340.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 1235.0,
+              "net_ret": -8.55,
+              "reason": "停損(-7%)",
+              "regime": "多頭"
+            },
+            {
+              "code": "4576",
+              "name": "大銀微系統",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 228.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 237.0,
+              "net_ret": 3.14,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "3149",
+              "name": "正達",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 68.3,
+              "exit_date": "2026-12-03",
+              "exit_px": 68.0,
+              "net_ret": -1.21,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "2597",
+              "name": "潤弘",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 199.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 201.5,
+              "net_ret": 0.47,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "4576",
+              "name": "大銀微系統",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 219.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 228.0,
+              "net_ret": 3.3,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "3491",
+              "name": "昇達科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 1770.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 1646.1,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "3029",
+              "name": "零壹",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 136.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 138.0,
+              "net_ret": 0.68,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "3491",
+              "name": "昇達科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 1690.0,
+              "exit_date": "2026-12-02",
+              "exit_px": 1635.0,
+              "net_ret": -4.01,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "2002",
+              "name": "中鋼",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 18.0,
+              "exit_date": "2026-12-02",
+              "exit_px": 17.45,
+              "net_ret": -3.81,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "2618",
+              "name": "長榮航",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 49.4,
+              "exit_date": "2026-12-02",
+              "exit_px": 46.85,
+              "net_ret": -5.9,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+3": {
+          "total_ret_pct": -1.89,
+          "mdd_pct": -3.22,
+          "win_rate_pct": 33.3,
+          "avg_ret_pct": -1.57,
+          "profit_factor": 0.63,
+          "trades": 6,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 1,
+              "win_rate": 0.0,
+              "avg_ret": -8.55
+            },
+            "盤整": {
+              "trades": 2,
+              "win_rate": 100.0,
+              "avg_ret": 7.91
+            },
+            "空頭": {
+              "trades": 3,
+              "win_rate": 0.0,
+              "avg_ret": -5.56
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": -0.53,
+              "dd_pct": -0.53
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -2.66,
+              "dd_pct": -2.66
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.9,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": 0.06,
+              "dd_pct": -0.83
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -2.35,
+              "dd_pct": -3.22
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": 0.95,
+              "dd_pct": 0.0
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "8996",
+              "name": "高力",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 1340.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 1235.0,
+              "net_ret": -8.55,
+              "reason": "停損(-7%)",
+              "regime": "多頭"
+            },
+            {
+              "code": "4576",
+              "name": "大銀微系統",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 219.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 224.5,
+              "net_ret": 1.71,
+              "reason": "T+3收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "3029",
+              "name": "零壹",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 136.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 156.4,
+              "net_ret": 14.11,
+              "reason": "停利(+15%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "3491",
+              "name": "昇達科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 1690.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 1620.0,
+              "net_ret": -4.89,
+              "reason": "T+3收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "2002",
+              "name": "中鋼",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 18.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 17.4,
+              "net_ret": -4.08,
+              "reason": "T+3收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "2618",
+              "name": "長榮航",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 49.4,
+              "exit_date": "2026-12-04",
+              "exit_px": 45.94,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+5": {
+          "total_ret_pct": -3.35,
+          "mdd_pct": -3.87,
+          "win_rate_pct": 20.0,
+          "avg_ret_pct": -3.35,
+          "profit_factor": 0.46,
+          "trades": 5,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 1,
+              "win_rate": 0.0,
+              "avg_ret": -8.55
+            },
+            "盤整": {
+              "trades": 1,
+              "win_rate": 100.0,
+              "avg_ret": 14.11
+            },
+            "空頭": {
+              "trades": 3,
+              "win_rate": 0.0,
+              "avg_ret": -7.43
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": -0.53,
+              "dd_pct": -0.53
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -2.66,
+              "dd_pct": -2.66
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.9,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": 0.36,
+              "dd_pct": -0.53
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -3.01,
+              "dd_pct": -3.87
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": 0.46,
+              "dd_pct": -0.44
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "2002",
+              "name": "中鋼",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 18.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 17.5,
+              "net_ret": -3.53,
+              "reason": "T+5收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "8996",
+              "name": "高力",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 1340.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 1235.0,
+              "net_ret": -8.55,
+              "reason": "停損(-7%)",
+              "regime": "多頭"
+            },
+            {
+              "code": "3029",
+              "name": "零壹",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 136.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 156.4,
+              "net_ret": 14.11,
+              "reason": "停利(+15%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "3491",
+              "name": "昇達科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 1690.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 1515.0,
+              "net_ret": -11.05,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            },
+            {
+              "code": "2618",
+              "name": "長榮航",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 49.4,
+              "exit_date": "2026-12-04",
+              "exit_px": 45.94,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+10": {
+          "total_ret_pct": -2.64,
+          "mdd_pct": -3.87,
+          "win_rate_pct": 25.0,
+          "avg_ret_pct": -3.3,
+          "profit_factor": 0.52,
+          "trades": 4,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 1,
+              "win_rate": 0.0,
+              "avg_ret": -8.55
+            },
+            "盤整": {
+              "trades": 1,
+              "win_rate": 100.0,
+              "avg_ret": 14.11
+            },
+            "空頭": {
+              "trades": 2,
+              "win_rate": 0.0,
+              "avg_ret": -9.38
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": -0.53,
+              "dd_pct": -0.53
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -2.66,
+              "dd_pct": -2.66
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.9,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": 0.36,
+              "dd_pct": -0.53
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -3.01,
+              "dd_pct": -3.87
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": 0.61,
+              "dd_pct": -0.29
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "8996",
+              "name": "高力",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 1340.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 1235.0,
+              "net_ret": -8.55,
+              "reason": "停損(-7%)",
+              "regime": "多頭"
+            },
+            {
+              "code": "3029",
+              "name": "零壹",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 136.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 156.4,
+              "net_ret": 14.11,
+              "reason": "停利(+15%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "3491",
+              "name": "昇達科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 1690.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 1515.0,
+              "net_ret": -11.05,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            },
+            {
+              "code": "2618",
+              "name": "長榮航",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 49.4,
+              "exit_date": "2026-12-04",
+              "exit_px": 45.94,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            }
+          ]
+        }
+      },
+      "heatmap": {
+        "x_labels": [
+          "T+1",
+          "T+3",
+          "T+5",
+          "T+10"
+        ],
+        "rows": [
+          {
+            "stop_loss": -4.0,
+            "cells": [
+              {
+                "ret": -6.09,
+                "mdd": -5.81,
+                "trades": 13
+              },
+              {
+                "ret": -7.65,
+                "mdd": -7.17,
+                "trades": 9
+              },
+              {
+                "ret": -6.67,
+                "mdd": -6.55,
+                "trades": 6
+              },
+              {
+                "ret": -6.67,
+                "mdd": -6.55,
+                "trades": 6
+              }
+            ]
+          },
+          {
+            "stop_loss": -7.0,
+            "cells": [
+              {
+                "ret": -4.41,
+                "mdd": -5.19,
+                "trades": 13
+              },
+              {
+                "ret": -1.89,
+                "mdd": -3.22,
+                "trades": 6
+              },
+              {
+                "ret": -3.35,
+                "mdd": -3.87,
+                "trades": 5
+              },
+              {
+                "ret": -2.64,
+                "mdd": -3.87,
+                "trades": 4
+              }
+            ]
+          },
+          {
+            "stop_loss": -10.0,
+            "cells": [
+              {
+                "ret": -3.17,
+                "mdd": -4.92,
+                "trades": 13
+              },
+              {
+                "ret": -2.75,
+                "mdd": -4.08,
+                "trades": 6
+              },
+              {
+                "ret": -2.24,
+                "mdd": -2.66,
+                "trades": 4
+              },
+              {
+                "ret": -1.53,
+                "mdd": -2.66,
+                "trades": 3
+              }
+            ]
+          },
+          {
+            "stop_loss": -15.0,
+            "cells": [
+              {
+                "ret": -3.41,
+                "mdd": -4.92,
+                "trades": 13
+              },
+              {
+                "ret": -0.61,
+                "mdd": -4.18,
+                "trades": 5
+              },
+              {
+                "ret": -3.24,
+                "mdd": -2.82,
+                "trades": 4
+              },
+              {
+                "ret": -0.31,
+                "mdd": -2.82,
+                "trades": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "trust_streak_start",
+      "name": "投信連買初起",
+      "tag": "認養波段",
+      "desc": "投信連買 ≥ 3 日、收在 20 日線上且乖離率 < 8%（防追高）、成交量 ≥ 800 張",
+      "horizons": {
+        "T+1": {
+          "total_ret_pct": -14.48,
+          "mdd_pct": -14.18,
+          "win_rate_pct": 16.0,
+          "avg_ret_pct": -2.9,
+          "profit_factor": 0.08,
+          "trades": 25,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 10,
+              "win_rate": 10.0,
+              "avg_ret": -5.18
+            },
+            "盤整": {
+              "trades": 10,
+              "win_rate": 30.0,
+              "avg_ret": -1.14
+            },
+            "空頭": {
+              "trades": 5,
+              "win_rate": 0.0,
+              "avg_ret": -1.84
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.95,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -5.46,
+              "dd_pct": -6.36
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.34,
+              "dd_pct": -0.61
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -7.17,
+              "dd_pct": -8.04
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -12.8,
+              "dd_pct": -13.62
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -13.36,
+              "dd_pct": -14.18
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "4958",
+              "name": "臻鼎-KY",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 389.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 351.0,
+              "net_ret": -10.47,
+              "reason": "停損(-7%)",
+              "regime": "多頭"
+            },
+            {
+              "code": "2301",
+              "name": "光寶科",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 212.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 210.0,
+              "net_ret": -1.71,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "0050",
+              "name": "元大台灣50",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 94.1,
+              "exit_date": "2026-12-08",
+              "exit_px": 91.3,
+              "net_ret": -3.54,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "2027",
+              "name": "大成鋼",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 46.4,
+              "exit_date": "2026-12-08",
+              "exit_px": 46.95,
+              "net_ret": 0.4,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "2890",
+              "name": "永豐金",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 39.85,
+              "exit_date": "2026-12-08",
+              "exit_px": 37.35,
+              "net_ret": -7.0,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "2542",
+              "name": "興富發",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 39.1,
+              "exit_date": "2026-12-07",
+              "exit_px": 37.95,
+              "net_ret": -3.7,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "1303",
+              "name": "南亞",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 278.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 252.5,
+              "net_ret": -9.88,
+              "reason": "停損(-7%)",
+              "regime": "多頭"
+            },
+            {
+              "code": "2105",
+              "name": "正新",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 29.45,
+              "exit_date": "2026-12-07",
+              "exit_px": 28.75,
+              "net_ret": -3.14,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "2618",
+              "name": "長榮航",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 46.85,
+              "exit_date": "2026-12-07",
+              "exit_px": 44.75,
+              "net_ret": -5.22,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "0050",
+              "name": "元大台灣50",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 99.75,
+              "exit_date": "2026-12-07",
+              "exit_px": 92.77,
+              "net_ret": -7.54,
+              "reason": "停損(-7%)",
+              "regime": "多頭"
+            },
+            {
+              "code": "4958",
+              "name": "臻鼎-KY",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 415.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 406.5,
+              "net_ret": -2.81,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "3711",
+              "name": "日月光投控",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 571.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 579.0,
+              "net_ret": 0.61,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "0050",
+              "name": "元大台灣50",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 97.1,
+              "exit_date": "2026-12-04",
+              "exit_px": 96.4,
+              "net_ret": -1.3,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "2301",
+              "name": "光寶科",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 213.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 218.0,
+              "net_ret": 1.55,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "2618",
+              "name": "長榮航",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 46.65,
+              "exit_date": "2026-12-04",
+              "exit_px": 44.85,
+              "net_ret": -4.61,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "3711",
+              "name": "日月光投控",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 585.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 588.0,
+              "net_ret": -0.27,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "0050",
+              "name": "元大台灣50",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 100.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 99.2,
+              "net_ret": -1.37,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "2301",
+              "name": "光寶科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 220.5,
+              "exit_date": "2026-12-03",
+              "exit_px": 230.0,
+              "net_ret": 3.5,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "2618",
+              "name": "長榮航",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 47.9,
+              "exit_date": "2026-12-03",
+              "exit_px": 46.75,
+              "net_ret": -3.16,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "2303",
+              "name": "聯電",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 97.4,
+              "exit_date": "2026-12-03",
+              "exit_px": 94.7,
+              "net_ret": -3.53,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "1303",
+              "name": "南亞",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 263.0,
+              "exit_date": "2026-12-02",
+              "exit_px": 254.0,
+              "net_ret": -4.17,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "3711",
+              "name": "日月光投控",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 565.0,
+              "exit_date": "2026-12-02",
+              "exit_px": 564.0,
+              "net_ret": -0.95,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "2301",
+              "name": "光寶科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 208.0,
+              "exit_date": "2026-12-02",
+              "exit_px": 209.5,
+              "net_ret": -0.06,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "0050",
+              "name": "元大台灣50",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 97.0,
+              "exit_date": "2026-12-02",
+              "exit_px": 97.3,
+              "net_ret": -0.27,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "2412",
+              "name": "中華電",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 166.0,
+              "exit_date": "2026-12-02",
+              "exit_px": 161.0,
+              "net_ret": -3.77,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+3": {
+          "total_ret_pct": -3.5,
+          "mdd_pct": -9.13,
+          "win_rate_pct": 28.6,
+          "avg_ret_pct": -2.5,
+          "profit_factor": 0.24,
+          "trades": 7,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 2,
+              "win_rate": 0.0,
+              "avg_ret": -8.71
+            },
+            "盤整": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "空頭": {
+              "trades": 5,
+              "win_rate": 40.0,
+              "avg_ret": -0.01
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.95,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -1.12,
+              "dd_pct": -2.05
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 3.47,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -3.06,
+              "dd_pct": -6.31
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -5.97,
+              "dd_pct": -9.13
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -5.96,
+              "dd_pct": -9.12
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "1303",
+              "name": "南亞",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 278.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 252.5,
+              "net_ret": -9.88,
+              "reason": "停損(-7%)",
+              "regime": "多頭"
+            },
+            {
+              "code": "0050",
+              "name": "元大台灣50",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 99.75,
+              "exit_date": "2026-12-07",
+              "exit_px": 92.77,
+              "net_ret": -7.54,
+              "reason": "停損(-7%)",
+              "regime": "多頭"
+            },
+            {
+              "code": "1303",
+              "name": "南亞",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 263.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 263.0,
+              "net_ret": -0.78,
+              "reason": "T+3收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "3711",
+              "name": "日月光投控",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 565.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 579.0,
+              "net_ret": 1.68,
+              "reason": "T+3收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "2301",
+              "name": "光寶科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 208.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 218.0,
+              "net_ret": 3.99,
+              "reason": "T+3收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "0050",
+              "name": "元大台灣50",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 97.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 96.4,
+              "net_ret": -1.19,
+              "reason": "T+3收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "2412",
+              "name": "中華電",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 166.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 161.0,
+              "net_ret": -3.77,
+              "reason": "T+3收盤",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+5": {
+          "total_ret_pct": -4.95,
+          "mdd_pct": -9.0,
+          "win_rate_pct": 20.0,
+          "avg_ret_pct": -4.95,
+          "profit_factor": 0.01,
+          "trades": 5,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "空頭": {
+              "trades": 5,
+              "win_rate": 20.0,
+              "avg_ret": -4.95
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.95,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -1.12,
+              "dd_pct": -2.05
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 3.47,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": 0.73,
+              "dd_pct": -2.65
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -4.11,
+              "dd_pct": -7.33
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -5.84,
+              "dd_pct": -9.0
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "3711",
+              "name": "日月光投控",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 565.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 524.0,
+              "net_ret": -7.98,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            },
+            {
+              "code": "2301",
+              "name": "光寶科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 208.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 210.0,
+              "net_ret": 0.18,
+              "reason": "T+5收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "0050",
+              "name": "元大台灣50",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 97.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 90.21,
+              "net_ret": -7.54,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            },
+            {
+              "code": "2412",
+              "name": "中華電",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 166.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 164.5,
+              "net_ret": -1.67,
+              "reason": "T+5收盤",
+              "regime": "空頭"
+            },
+            {
+              "code": "1303",
+              "name": "南亞",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 263.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 244.59,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+10": {
+          "total_ret_pct": -4.65,
+          "mdd_pct": -8.9,
+          "win_rate_pct": 0.0,
+          "avg_ret_pct": -7.75,
+          "profit_factor": 0.0,
+          "trades": 3,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "空頭": {
+              "trades": 3,
+              "win_rate": 0.0,
+              "avg_ret": -7.75
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.95,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -1.12,
+              "dd_pct": -2.05
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 3.47,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": 0.73,
+              "dd_pct": -2.65
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -4.11,
+              "dd_pct": -7.33
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -5.73,
+              "dd_pct": -8.9
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "3711",
+              "name": "日月光投控",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 565.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 524.0,
+              "net_ret": -7.98,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            },
+            {
+              "code": "0050",
+              "name": "元大台灣50",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 97.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 90.21,
+              "net_ret": -7.54,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            },
+            {
+              "code": "1303",
+              "name": "南亞",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 263.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 244.59,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "空頭"
+            }
+          ]
+        }
+      },
+      "heatmap": {
+        "x_labels": [
+          "T+1",
+          "T+3",
+          "T+5",
+          "T+10"
+        ],
+        "rows": [
+          {
+            "stop_loss": -4.0,
+            "cells": [
+              {
+                "ret": -17.77,
+                "mdd": -17.43,
+                "trades": 25
+              },
+              {
+                "ret": -11.64,
+                "mdd": -12.29,
+                "trades": 14
+              },
+              {
+                "ret": -14.22,
+                "mdd": -13.96,
+                "trades": 13
+              },
+              {
+                "ret": -14.22,
+                "mdd": -13.96,
+                "trades": 13
+              }
+            ]
+          },
+          {
+            "stop_loss": -7.0,
+            "cells": [
+              {
+                "ret": -14.48,
+                "mdd": -14.18,
+                "trades": 25
+              },
+              {
+                "ret": -3.5,
+                "mdd": -9.13,
+                "trades": 7
+              },
+              {
+                "ret": -4.95,
+                "mdd": -9.0,
+                "trades": 5
+              },
+              {
+                "ret": -4.65,
+                "mdd": -8.9,
+                "trades": 3
+              }
+            ]
+          },
+          {
+            "stop_loss": -10.0,
+            "cells": [
+              {
+                "ret": -14.91,
+                "mdd": -14.6,
+                "trades": 25
+              },
+              {
+                "ret": -2.15,
+                "mdd": -9.69,
+                "trades": 6
+              },
+              {
+                "ret": -5.37,
+                "mdd": -7.46,
+                "trades": 5
+              },
+              {
+                "ret": -2.68,
+                "mdd": -7.73,
+                "trades": 1
+              }
+            ]
+          },
+          {
+            "stop_loss": -15.0,
+            "cells": [
+              {
+                "ret": -15.04,
+                "mdd": -14.94,
+                "trades": 25
+              },
+              {
+                "ret": -3.63,
+                "mdd": -9.68,
+                "trades": 6
+              },
+              {
+                "ret": -5.07,
+                "mdd": -7.31,
+                "trades": 5
+              },
+              {
+                "ret": 0.0,
+                "mdd": -7.57,
+                "trades": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "volume_surge_momentum",
+      "name": "爆量長紅動能",
+      "tag": "短線追強",
+      "desc": "當日漲幅 4%～8.5%（避開已漲停）、量 ≥ 20 日均量 2.5 倍且 ≥ 2,000 張、創 20 日收盤新高、三大法人買超",
+      "horizons": {
+        "T+1": {
+          "total_ret_pct": -3.69,
+          "mdd_pct": -5.38,
+          "win_rate_pct": 42.9,
+          "avg_ret_pct": -2.63,
+          "profit_factor": 0.21,
+          "trades": 7,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 1,
+              "win_rate": 0.0,
+              "avg_ret": -2.67
+            },
+            "盤整": {
+              "trades": 5,
+              "win_rate": 60.0,
+              "avg_ret": -2.59
+            },
+            "空頭": {
+              "trades": 1,
+              "win_rate": 0.0,
+              "avg_ret": -2.8
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": -0.14,
+              "dd_pct": -0.14
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -5.38,
+              "dd_pct": -5.38
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": -2.58,
+              "dd_pct": -2.58
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -3.15,
+              "dd_pct": -3.15
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -2.68,
+              "dd_pct": -2.68
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -2.54,
+              "dd_pct": -2.54
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "4919",
+              "name": "新唐",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 105.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 103.0,
+              "net_ret": -2.67,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "4576",
+              "name": "大銀微系統",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 228.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 237.0,
+              "net_ret": 3.14,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "6134",
+              "name": "萬旭",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 26.95,
+              "exit_date": "2026-12-04",
+              "exit_px": 27.5,
+              "net_ret": 1.25,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "3491",
+              "name": "昇達科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 1770.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 1646.1,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "4916",
+              "name": "事欣科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 123.5,
+              "exit_date": "2026-12-03",
+              "exit_px": 112.0,
+              "net_ret": -10.02,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "3715",
+              "name": "定穎投控",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 170.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 172.0,
+              "net_ret": 0.39,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "6190",
+              "name": "萬泰科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 73.5,
+              "exit_date": "2026-12-02",
+              "exit_px": 72.0,
+              "net_ret": -2.8,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+3": {
+          "total_ret_pct": -2.94,
+          "mdd_pct": -5.22,
+          "win_rate_pct": 33.3,
+          "avg_ret_pct": -2.45,
+          "profit_factor": 0.56,
+          "trades": 6,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 5,
+              "win_rate": 20.0,
+              "avg_ret": -6.4
+            },
+            "空頭": {
+              "trades": 1,
+              "win_rate": 100.0,
+              "avg_ret": 17.31
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": -0.14,
+              "dd_pct": -0.14
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -5.22,
+              "dd_pct": -5.22
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": -0.31,
+              "dd_pct": -0.31
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -0.43,
+              "dd_pct": -0.43
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -3.01,
+              "dd_pct": -3.01
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -2.17,
+              "dd_pct": -2.17
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "4576",
+              "name": "大銀微系統",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 228.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 232.5,
+              "net_ret": 1.18,
+              "reason": "T+3收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "6134",
+              "name": "萬旭",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 26.95,
+              "exit_date": "2026-12-07",
+              "exit_px": 25.06,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "3715",
+              "name": "定穎投控",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 170.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 158.1,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "6190",
+              "name": "萬泰科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 73.5,
+              "exit_date": "2026-12-04",
+              "exit_px": 86.9,
+              "net_ret": 17.31,
+              "reason": "停利(+15%)",
+              "regime": "空頭"
+            },
+            {
+              "code": "3491",
+              "name": "昇達科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 1770.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 1646.1,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "4916",
+              "name": "事欣科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 123.5,
+              "exit_date": "2026-12-03",
+              "exit_px": 112.0,
+              "net_ret": -10.02,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            }
+          ]
+        },
+        "T+5": {
+          "total_ret_pct": -3.17,
+          "mdd_pct": -5.22,
+          "win_rate_pct": 20.0,
+          "avg_ret_pct": -3.17,
+          "profit_factor": 0.52,
+          "trades": 5,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 4,
+              "win_rate": 0.0,
+              "avg_ret": -8.29
+            },
+            "空頭": {
+              "trades": 1,
+              "win_rate": 100.0,
+              "avg_ret": 17.31
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": -0.14,
+              "dd_pct": -0.14
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -5.22,
+              "dd_pct": -5.22
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": -0.31,
+              "dd_pct": -0.31
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -0.43,
+              "dd_pct": -0.43
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -3.01,
+              "dd_pct": -3.01
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -2.01,
+              "dd_pct": -2.01
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "6134",
+              "name": "萬旭",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 26.95,
+              "exit_date": "2026-12-07",
+              "exit_px": 25.06,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "3715",
+              "name": "定穎投控",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 170.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 158.1,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "6190",
+              "name": "萬泰科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 73.5,
+              "exit_date": "2026-12-04",
+              "exit_px": 86.9,
+              "net_ret": 17.31,
+              "reason": "停利(+15%)",
+              "regime": "空頭"
+            },
+            {
+              "code": "3491",
+              "name": "昇達科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 1770.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 1646.1,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "4916",
+              "name": "事欣科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 123.5,
+              "exit_date": "2026-12-03",
+              "exit_px": 112.0,
+              "net_ret": -10.02,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            }
+          ]
+        },
+        "T+10": {
+          "total_ret_pct": -3.17,
+          "mdd_pct": -5.22,
+          "win_rate_pct": 20.0,
+          "avg_ret_pct": -3.17,
+          "profit_factor": 0.52,
+          "trades": 5,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 4,
+              "win_rate": 0.0,
+              "avg_ret": -8.29
+            },
+            "空頭": {
+              "trades": 1,
+              "win_rate": 100.0,
+              "avg_ret": 17.31
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": -0.14,
+              "dd_pct": -0.14
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": -5.22,
+              "dd_pct": -5.22
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": -0.31,
+              "dd_pct": -0.31
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -0.43,
+              "dd_pct": -0.43
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -3.01,
+              "dd_pct": -3.01
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -2.01,
+              "dd_pct": -2.01
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "6134",
+              "name": "萬旭",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 26.95,
+              "exit_date": "2026-12-07",
+              "exit_px": 25.06,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "3715",
+              "name": "定穎投控",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 170.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 158.1,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "6190",
+              "name": "萬泰科",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 73.5,
+              "exit_date": "2026-12-04",
+              "exit_px": 86.9,
+              "net_ret": 17.31,
+              "reason": "停利(+15%)",
+              "regime": "空頭"
+            },
+            {
+              "code": "3491",
+              "name": "昇達科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 1770.0,
+              "exit_date": "2026-12-03",
+              "exit_px": 1646.1,
+              "net_ret": -7.72,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            },
+            {
+              "code": "4916",
+              "name": "事欣科",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 123.5,
+              "exit_date": "2026-12-03",
+              "exit_px": 112.0,
+              "net_ret": -10.02,
+              "reason": "停損(-7%)",
+              "regime": "盤整"
+            }
+          ]
+        }
+      },
+      "heatmap": {
+        "x_labels": [
+          "T+1",
+          "T+3",
+          "T+5",
+          "T+10"
+        ],
+        "rows": [
+          {
+            "stop_loss": -4.0,
+            "cells": [
+              {
+                "ret": -5.28,
+                "mdd": -5.76,
+                "trades": 7
+              },
+              {
+                "ret": -8.05,
+                "mdd": -6.91,
+                "trades": 7
+              },
+              {
+                "ret": -8.05,
+                "mdd": -6.91,
+                "trades": 7
+              },
+              {
+                "ret": -8.05,
+                "mdd": -6.91,
+                "trades": 7
+              }
+            ]
+          },
+          {
+            "stop_loss": -7.0,
+            "cells": [
+              {
+                "ret": -3.69,
+                "mdd": -5.38,
+                "trades": 7
+              },
+              {
+                "ret": -2.94,
+                "mdd": -5.22,
+                "trades": 6
+              },
+              {
+                "ret": -3.17,
+                "mdd": -5.22,
+                "trades": 5
+              },
+              {
+                "ret": -3.17,
+                "mdd": -5.22,
+                "trades": 5
+              }
+            ]
+          },
+          {
+            "stop_loss": -10.0,
+            "cells": [
+              {
+                "ret": -2.15,
+                "mdd": -5.38,
+                "trades": 7
+              },
+              {
+                "ret": -4.16,
+                "mdd": -6.1,
+                "trades": 6
+              },
+              {
+                "ret": -3.83,
+                "mdd": -6.1,
+                "trades": 4
+              },
+              {
+                "ret": -3.83,
+                "mdd": -6.1,
+                "trades": 4
+              }
+            ]
+          },
+          {
+            "stop_loss": -15.0,
+            "cells": [
+              {
+                "ret": -1.94,
+                "mdd": -5.38,
+                "trades": 7
+              },
+              {
+                "ret": -6.49,
+                "mdd": -8.2,
+                "trades": 5
+              },
+              {
+                "ret": -5.93,
+                "mdd": -8.2,
+                "trades": 4
+              },
+              {
+                "ret": -5.93,
+                "mdd": -8.2,
+                "trades": 4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "foreign_pullback_buy",
+      "name": "外資回頭低接",
+      "tag": "均線回測",
+      "desc": "多頭排列（20 日線 > 60 日線）、前 3 日曾拉回但守住 20 日線、當日收紅且外資買超 > 300 張",
+      "horizons": {
+        "T+1": {
+          "total_ret_pct": 0.0,
+          "mdd_pct": 0.0,
+          "win_rate_pct": 0.0,
+          "avg_ret_pct": 0.0,
+          "profit_factor": 0.0,
+          "trades": 0,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "空頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            }
+          ],
+          "recent_trades": []
+        },
+        "T+3": {
+          "total_ret_pct": 0.0,
+          "mdd_pct": 0.0,
+          "win_rate_pct": 0.0,
+          "avg_ret_pct": 0.0,
+          "profit_factor": 0.0,
+          "trades": 0,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "空頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            }
+          ],
+          "recent_trades": []
+        },
+        "T+5": {
+          "total_ret_pct": 0.0,
+          "mdd_pct": 0.0,
+          "win_rate_pct": 0.0,
+          "avg_ret_pct": 0.0,
+          "profit_factor": 0.0,
+          "trades": 0,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "空頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            }
+          ],
+          "recent_trades": []
+        },
+        "T+10": {
+          "total_ret_pct": 0.0,
+          "mdd_pct": 0.0,
+          "win_rate_pct": 0.0,
+          "avg_ret_pct": 0.0,
+          "profit_factor": 0.0,
+          "trades": 0,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "空頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            }
+          ],
+          "recent_trades": []
+        }
+      },
+      "heatmap": {
+        "x_labels": [
+          "T+1",
+          "T+3",
+          "T+5",
+          "T+10"
+        ],
+        "rows": [
+          {
+            "stop_loss": -4.0,
+            "cells": [
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              }
+            ]
+          },
+          {
+            "stop_loss": -7.0,
+            "cells": [
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              }
+            ]
+          },
+          {
+            "stop_loss": -10.0,
+            "cells": [
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              }
+            ]
+          },
+          {
+            "stop_loss": -15.0,
+            "cells": [
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              },
+              {
+                "ret": 0.0,
+                "mdd": 0.0,
+                "trades": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "chip_squeeze_turn",
+      "name": "籌碼集中轉強",
+      "tag": "潛伏轉折",
+      "desc": "近 5 日三大法人累計買超 > 1,000 張、近 5 日振幅 < 6%、當日量 > 5 日均量 1.3 倍收紅站上 5/10 日線",
+      "horizons": {
+        "T+1": {
+          "total_ret_pct": -2.6,
+          "mdd_pct": -2.92,
+          "win_rate_pct": 30.0,
+          "avg_ret_pct": -1.3,
+          "profit_factor": 0.14,
+          "trades": 10,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 7,
+              "win_rate": 28.6,
+              "avg_ret": -1.69
+            },
+            "盤整": {
+              "trades": 2,
+              "win_rate": 0.0,
+              "avg_ret": -1.12
+            },
+            "空頭": {
+              "trades": 1,
+              "win_rate": 100.0,
+              "avg_ret": 1.08
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.07,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": 0.08,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": -0.05,
+              "dd_pct": -0.13
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -1.63,
+              "dd_pct": -1.7
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -2.84,
+              "dd_pct": -2.92
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -2.35,
+              "dd_pct": -2.43
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "1229",
+              "name": "聯華",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 40.6,
+              "exit_date": "2026-12-08",
+              "exit_px": 41.25,
+              "net_ret": 0.81,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "2548",
+              "name": "華固",
+              "signal_date": "2026-12-04",
+              "entry_date": "2026-12-07",
+              "entry_px": 98.1,
+              "exit_date": "2026-12-08",
+              "exit_px": 99.1,
+              "net_ret": 0.23,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "00898",
+              "name": "國泰基因免疫革命",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 11.35,
+              "exit_date": "2026-12-07",
+              "exit_px": 11.17,
+              "net_ret": -2.16,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "00897",
+              "name": "富邦基因免疫生技",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 14.36,
+              "exit_date": "2026-12-07",
+              "exit_px": 14.41,
+              "net_ret": -0.23,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "00981B",
+              "name": "第一金優選非投債",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 8.95,
+              "exit_date": "2026-12-07",
+              "exit_px": 8.94,
+              "net_ret": -0.69,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "00961",
+              "name": "FT臺灣永續高息",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 12.15,
+              "exit_date": "2026-12-07",
+              "exit_px": 11.62,
+              "net_ret": -4.92,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "2353",
+              "name": "宏碁",
+              "signal_date": "2026-12-03",
+              "entry_date": "2026-12-04",
+              "entry_px": 29.0,
+              "exit_date": "2026-12-07",
+              "exit_px": 27.8,
+              "net_ret": -4.88,
+              "reason": "T+1收盤",
+              "regime": "多頭"
+            },
+            {
+              "code": "5522",
+              "name": "遠雄",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 64.0,
+              "exit_date": "2026-12-04",
+              "exit_px": 63.3,
+              "net_ret": -1.86,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "00955",
+              "name": "中信日本商社",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 16.23,
+              "exit_date": "2026-12-03",
+              "exit_px": 16.26,
+              "net_ret": -0.39,
+              "reason": "T+1收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "00693U",
+              "name": "期街口S&P黃豆",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 22.85,
+              "exit_date": "2026-12-02",
+              "exit_px": 23.23,
+              "net_ret": 1.08,
+              "reason": "T+1收盤",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+3": {
+          "total_ret_pct": -1.13,
+          "mdd_pct": -2.98,
+          "win_rate_pct": 0.0,
+          "avg_ret_pct": -1.89,
+          "profit_factor": 0.0,
+          "trades": 3,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 2,
+              "win_rate": 0.0,
+              "avg_ret": -2.29
+            },
+            "空頭": {
+              "trades": 1,
+              "win_rate": 0.0,
+              "avg_ret": -1.1
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.07,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": 0.2,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.04,
+              "dd_pct": -0.15
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -1.3,
+              "dd_pct": -1.5
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -2.79,
+              "dd_pct": -2.98
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -1.96,
+              "dd_pct": -2.15
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "5522",
+              "name": "遠雄",
+              "signal_date": "2026-12-02",
+              "entry_date": "2026-12-03",
+              "entry_px": 64.0,
+              "exit_date": "2026-12-08",
+              "exit_px": 62.6,
+              "net_ret": -2.95,
+              "reason": "T+3收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "00955",
+              "name": "中信日本商社",
+              "signal_date": "2026-12-01",
+              "entry_date": "2026-12-02",
+              "entry_px": 16.23,
+              "exit_date": "2026-12-07",
+              "exit_px": 16.06,
+              "net_ret": -1.62,
+              "reason": "T+3收盤",
+              "regime": "盤整"
+            },
+            {
+              "code": "00693U",
+              "name": "期街口S&P黃豆",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 22.85,
+              "exit_date": "2026-12-04",
+              "exit_px": 22.73,
+              "net_ret": -1.1,
+              "reason": "T+3收盤",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+5": {
+          "total_ret_pct": -0.14,
+          "mdd_pct": -2.64,
+          "win_rate_pct": 0.0,
+          "avg_ret_pct": -0.71,
+          "profit_factor": 0.0,
+          "trades": 1,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "空頭": {
+              "trades": 1,
+              "win_rate": 0.0,
+              "avg_ret": -0.71
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.07,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": 0.2,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.04,
+              "dd_pct": -0.15
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -1.21,
+              "dd_pct": -1.4
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -2.45,
+              "dd_pct": -2.64
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -1.96,
+              "dd_pct": -2.15
+            }
+          ],
+          "recent_trades": [
+            {
+              "code": "00693U",
+              "name": "期街口S&P黃豆",
+              "signal_date": "2026-11-30",
+              "entry_date": "2026-12-01",
+              "entry_px": 22.85,
+              "exit_date": "2026-12-08",
+              "exit_px": 22.82,
+              "net_ret": -0.71,
+              "reason": "T+5收盤",
+              "regime": "空頭"
+            }
+          ]
+        },
+        "T+10": {
+          "total_ret_pct": 0.0,
+          "mdd_pct": -2.64,
+          "win_rate_pct": 0.0,
+          "avg_ret_pct": 0.0,
+          "profit_factor": 0.0,
+          "trades": 0,
+          "missed_limit_up": 0,
+          "low_sample": true,
+          "regime_stats": {
+            "多頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "盤整": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            },
+            "空頭": {
+              "trades": 0,
+              "win_rate": null,
+              "avg_ret": null
+            }
+          },
+          "equity_curve": [
+            {
+              "date": "2026-11-02",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-03",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-04",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-05",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-06",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-09",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-10",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-11",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-12",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-13",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-16",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-17",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-18",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-19",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-20",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-23",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-24",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-25",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-26",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-27",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-11-30",
+              "ret_pct": 0.0,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-01",
+              "ret_pct": 0.07,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-02",
+              "ret_pct": 0.2,
+              "dd_pct": 0.0
+            },
+            {
+              "date": "2026-12-03",
+              "ret_pct": 0.04,
+              "dd_pct": -0.15
+            },
+            {
+              "date": "2026-12-04",
+              "ret_pct": -1.21,
+              "dd_pct": -1.4
+            },
+            {
+              "date": "2026-12-07",
+              "ret_pct": -2.45,
+              "dd_pct": -2.64
+            },
+            {
+              "date": "2026-12-08",
+              "ret_pct": -2.11,
+              "dd_pct": -2.3
+            }
+          ],
+          "recent_trades": []
+        }
+      },
+      "heatmap": {
+        "x_labels": [
+          "T+1",
+          "T+3",
+          "T+5",
+          "T+10"
+        ],
+        "rows": [
+          {
+            "stop_loss": -4.0,
+            "cells": [
+              {
+                "ret": -2.5,
+                "mdd": -2.82,
+                "trades": 10
+              },
+              {
+                "ret": -2.99,
+                "mdd": -3.09,
+                "trades": 5
+              },
+              {
+                "ret": -2.0,
+                "mdd": -2.84,
+                "trades": 3
+              },
+              {
+                "ret": -1.86,
+                "mdd": -2.84,
+                "trades": 2
+              }
+            ]
+          },
+          {
+            "stop_loss": -7.0,
+            "cells": [
+              {
+                "ret": -2.6,
+                "mdd": -2.92,
+                "trades": 10
+              },
+              {
+                "ret": -1.13,
+                "mdd": -2.98,
+                "trades": 3
+              },
+              {
+                "ret": -0.14,
+                "mdd": -2.64,
+                "trades": 1
+              },
+              {
+                "ret": 0.0,
+                "mdd": -2.64,
+                "trades": 0
+              }
+            ]
+          },
+          {
+            "stop_loss": -10.0,
+            "cells": [
+              {
+                "ret": -2.6,
+                "mdd": -2.92,
+                "trades": 10
+              },
+              {
+                "ret": -1.13,
+                "mdd": -2.98,
+                "trades": 3
+              },
+              {
+                "ret": -0.14,
+                "mdd": -2.64,
+                "trades": 1
+              },
+              {
+                "ret": 0.0,
+                "mdd": -2.64,
+                "trades": 0
+              }
+            ]
+          },
+          {
+            "stop_loss": -15.0,
+            "cells": [
+              {
+                "ret": -2.6,
+                "mdd": -2.92,
+                "trades": 10
+              },
+              {
+                "ret": -1.13,
+                "mdd": -2.98,
+                "trades": 3
+              },
+              {
+                "ret": -0.14,
+                "mdd": -2.64,
+                "trades": 1
+              },
+              {
+                "ret": 0.0,
+                "mdd": -2.64,
+                "trades": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }
