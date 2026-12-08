@@ -1,23 +1,26 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v2.0) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.0 旗艦版) */
 (function () {
   "use strict";
 
   const state = {
-    activeTab: "rank", // rank | deep | sandbox | trackB
+    activeTab: "rank", // rank | deep | port | sandbox | trackB
     trackA: null,
     trackB: null,
     sandbox: null,
     selectedStrategyId: null,
     selectedHorizon: "T+5",
     rankHorizon: "T+5",
-    feeDiscount: 2.8, // 折
-    slippagePct: 0.2, // %
+    useRegimeFilter: false,
+    feeDiscount: 2.8,
+    slippagePct: 0.2,
     tradeQuery: "",
     brokerQuery: "",
     excludeEtf: true,
     expandedBroker: null,
+    portSelected: new Set(["inst_sync_breakout", "foreign_pullback_buy", "quiet_new_high"]),
     equityChart: null,
     scatterChart: null,
+    portChart: null,
   };
 
   /* ---------------- 安全工具函式 ---------------- */
@@ -45,6 +48,7 @@
     if (state.trackA) {
       if (state.activeTab === "deep") renderEquityChart();
       if (state.activeTab === "rank") renderScatterChart();
+      if (state.activeTab === "port") renderPortfolio();
     }
   }
 
@@ -55,7 +59,7 @@
     });
   }
 
-  /* ---------------- 資料載入 ---------------- */
+  /* ---------------- 載入資料 ---------------- */
   async function loadJson(url) {
     try {
       const r = await fetch(`${url}?t=${Date.now()}`, { cache: "no-store" });
@@ -79,6 +83,7 @@
     renderStatusBanner(realA);
     renderRank();
     renderDeep();
+    renderPortfolio();
     runSandbox();
     renderTrackB();
   }
@@ -87,42 +92,63 @@
     const banner = document.getElementById("statusBanner");
     const textEl = document.getElementById("statusText");
     const metaEl = document.getElementById("statusMeta");
+    const healthEl = document.getElementById("healthProgressWrap");
     const a = state.trackA;
 
     if (a.is_demo) {
-      banner.className = "rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2";
+      banner.className = "rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 px-4 py-3.5 text-xs sm:text-sm space-y-2";
       const extra = realA && !realA.ready && realA.message ? `（${realA.message}）` : "";
-      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-amber-500"></span><span><strong>預覽模式（離線示範資料）</strong>：${esc(extra || "待自動排程回補滿 25 個交易日後將自動切換為真實回測數據。")}</span>`;
+      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-amber-500"></span><span><strong>預覽模式（離線示範資料）</strong>：${esc(extra || "待自動衝刺排程補滿 25 個交易日後將自動切換為真實數據。")}</span>`;
       metaEl.textContent = "DEMO MODE";
+      healthEl.innerHTML = "";
     } else {
-      banner.className = "rounded-xl border border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2";
+      banner.className = "rounded-2xl border border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 px-4 py-3.5 text-xs sm:text-sm space-y-2";
+      const h = a.data_health || { days_count: a.days_count, target_days: 245, progress_pct: Math.min(100, Math.round(a.days_count / 245 * 100)), extra_days_count: 0 };
       const rng = a.date_range?.length === 2 ? `${a.date_range[0]} ～ ${a.date_range[1]}` : "—";
-      const bench = typeof a.benchmark_total_ret === "number" ? ` · 大盤基準 ${fmtPct(a.benchmark_total_ret)}` : "";
-      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span><strong>真實歷史回測資料</strong>：已載入 ${a.days_count} 個交易日（${rng}${bench}）</span>`;
+      const bench = typeof a.benchmark_total_ret === "number" ? ` · 大盤等權基準 ${fmtPct(a.benchmark_total_ret)}` : "";
+      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span><strong>真實歷史回測</strong>：已累積 ${h.days_count} / ${h.target_days} 交易日（${rng}${bench}）</span>`;
       metaEl.textContent = `更新時間：${a.generated_at}`;
+      healthEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between text-[11px] opacity-85">
+          <span>1 年自動衝刺回補進度：<strong>${h.progress_pct}%</strong>（每 3 小時自動補 18 天，滿 1 年自動煞車）</span>
+          <span>含融資/當沖進階欄位：<strong>${h.extra_days_count}</strong> 天</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-emerald-900/15 dark:bg-emerald-950 overflow-hidden">
+          <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${Math.min(100, h.progress_pct)}%"></div>
+        </div>
+      `;
     }
   }
 
-  /* ---------------- 主頁籤切換 ---------------- */
+  /* ---------------- 頁籤切換 ---------------- */
   function setTab(tab) {
     state.activeTab = tab;
-    const map = { rank: ["tabBtnRank", "panelRank"], deep: ["tabBtnDeep", "panelDeep"], sandbox: ["tabBtnSandbox", "panelSandbox"], trackB: ["tabBtnTrackB", "panelTrackB"] };
+    const map = {
+      rank: ["tabBtnRank", "panelRank"],
+      deep: ["tabBtnDeep", "panelDeep"],
+      port: ["tabBtnPort", "panelPort"],
+      sandbox: ["tabBtnSandbox", "panelSandbox"],
+      trackB: ["tabBtnTrackB", "panelTrackB"],
+    };
     const activeCls = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm";
     const idleCls = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white";
 
     Object.entries(map).forEach(([k, [btnId, panelId]]) => {
       const btn = document.getElementById(btnId);
       const panel = document.getElementById(panelId);
-      if (k === tab) {
-        btn.className = activeCls;
-        panel.classList.remove("hidden");
-      } else {
-        btn.className = idleCls;
-        panel.classList.add("hidden");
-      }
+      if (k === tab) { btn.className = activeCls; panel.classList.remove("hidden"); }
+      else { btn.className = idleCls; panel.classList.add("hidden"); }
     });
     if (tab === "rank") renderScatterChart();
     if (tab === "deep") renderEquityChart();
+    if (tab === "port") renderPortfolio();
+  }
+
+  function getStratHorizonRes(s, horizonKey) {
+    if (state.useRegimeFilter && s.horizons_filtered && s.horizons_filtered[horizonKey]) {
+      return s.horizons_filtered[horizonKey];
+    }
+    return s.horizons ? s.horizons[horizonKey] : null;
   }
 
   /* ---------------- 分頁 1：策略總覽與排行 ---------------- */
@@ -143,19 +169,19 @@
     }));
 
     const bench = typeof a.benchmark_total_ret === "number" ? a.benchmark_total_ret : 0;
-    const rows = a.strategies.map((s) => ({ s, r: s.horizons[state.rankHorizon] }))
+    const rows = a.strategies.map((s) => ({ s, r: getStratHorizonRes(s, state.rankHorizon) }))
       .filter((x) => x.r)
       .sort((x, y) => y.r.total_ret_pct - x.r.total_ret_pct);
 
     const tbody = document.getElementById("rankTableBody");
     tbody.innerHTML = rows.map(({ s, r }) => {
       const alpha = +(r.total_ret_pct - bench).toFixed(2);
+      const wf = r.walk_forward?.verdict || "—";
+      const wfShort = wf.includes("皆正") ? "前後穩健" : (wf.includes("轉弱") ? "後半轉弱" : (wf.includes("轉強") ? "近期轉強" : (wf.includes("累積") ? "累積中" : "偏弱")));
+      const wfCls = wfShort === "前後穩健" ? "bg-rose-500/15 text-rose-600 dark:text-rose-300" : (wfShort === "累積中" ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "bg-slate-500/15 text-slate-500 dark:text-slate-400");
       return `
         <tr data-jump="${esc(s.id)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-          <td class="py-3 px-2">
-            <div class="font-bold text-slate-900 dark:text-white">${esc(s.name)}</div>
-            <div class="text-[11px] text-slate-400">${esc(s.tag)}</div>
-          </td>
+          <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white">${esc(s.name)}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
           <td class="py-3 px-2 font-mono font-bold text-right ${twCls(r.total_ret_pct)}">${fmtPct(r.total_ret_pct)}</td>
           <td class="py-3 px-2 font-mono font-semibold text-right ${twCls(alpha)}">${fmtPct(alpha)}</td>
           <td class="py-3 px-2 font-mono text-right tw-down">${fmtPct(r.mdd_pct, false)}</td>
@@ -163,11 +189,7 @@
           <td class="py-3 px-2 font-mono text-right">${r.profit_factor ?? "—"}</td>
           <td class="py-3 px-2 font-mono text-right">${r.sharpe_est ?? "—"}</td>
           <td class="py-3 px-2 font-mono text-right">${r.trades} 筆 <span class="text-amber-500 text-[11px]">(漏${r.missed_limit_up})</span></td>
-          <td class="py-3 px-2 text-center">
-            <span class="px-2 py-0.5 rounded-full text-[11px] ${r.low_sample ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"}">
-              ${r.low_sample ? "樣本<30" : "達標"}
-            </span>
-          </td>
+          <td class="py-3 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${wfCls}" title="${esc(wf)}">${wfShort}</span></td>
         </tr>
       `;
     }).join("");
@@ -190,7 +212,7 @@
     const textColor = isDark ? "#94a3b8" : "#475569";
 
     const pts = state.trackA.strategies.map((s) => {
-      const r = s.horizons[state.rankHorizon];
+      const r = getStratHorizonRes(s, state.rankHorizon);
       return { x: r ? r.mdd_pct : 0, y: r ? r.total_ret_pct : 0, label: s.name };
     });
 
@@ -202,21 +224,12 @@
           label: `策略 (${state.rankHorizon})`,
           data: pts,
           backgroundColor: pts.map((p) => p.y >= 0 ? "#ef4444" : "#10b981"),
-          pointRadius: 7,
-          pointHoverRadius: 9,
+          pointRadius: 7, pointHoverRadius: 9,
         }],
       },
       options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (ctx) => `${ctx.raw.label}｜報酬 ${fmtPct(ctx.raw.y)}｜MDD ${ctx.raw.x}%`,
-            },
-          },
-        },
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.raw.label}｜報酬 ${fmtPct(ctx.raw.y)}｜MDD ${ctx.raw.x}%` } } },
         scales: {
           x: { title: { display: true, text: "最大回撤 MDD (%)（越靠右風險越小）", color: textColor }, grid: { color: gridColor }, ticks: { color: textColor } },
           y: { title: { display: true, text: "累計淨報酬 (%)", color: textColor }, grid: { color: gridColor }, ticks: { color: textColor } },
@@ -227,17 +240,13 @@
 
   /* ---------------- 分頁 2：單一策略深度檢驗 ---------------- */
   function calcAdjustedTradeRet(t) {
-    // 若後端提供 raw_ret，以即時滑桿重算；否則用 net_ret 推算差額
     const baseFeePct = 0.1425 * 0.28 * 2;
     const newFeePct = 0.1425 * (state.feeDiscount / 10) * 2;
     const baseSlipPct = 0.2 * 2;
     const newSlipPct = state.slippagePct * 2;
     const taxPct = t.is_etf ? 0.1 : 0.3;
-    if (typeof t.raw_ret === "number") {
-      return +(t.raw_ret - newFeePct - newSlipPct - taxPct).toFixed(2);
-    }
-    const diff = (newFeePct - baseFeePct) + (newSlipPct - baseSlipPct);
-    return +(t.net_ret - diff).toFixed(2);
+    if (typeof t.raw_ret === "number") return +(t.raw_ret - newFeePct - newSlipPct - taxPct).toFixed(2);
+    return +(t.net_ret - ((newFeePct - baseFeePct) + (newSlipPct - baseSlipPct))).toFixed(2);
   }
 
   function getCurrentStrategy() {
@@ -274,15 +283,15 @@
     }));
 
     const strat = getCurrentStrategy();
-    const res = strat.horizons[state.selectedHorizon];
+    const res = getStratHorizonRes(strat, state.selectedHorizon);
     if (!res) return;
 
+    const modeTag = state.useRegimeFilter ? ` · 空頭段已避開 ${res.skipped_bear || 0} 次訊號` : "";
     document.getElementById("strategyDescBox").innerHTML = `
-      <div><span class="font-semibold text-slate-800 dark:text-slate-100">策略條件：</span>${esc(strat.desc)}</div>
+      <div><span class="font-semibold text-slate-800 dark:text-slate-100">策略條件：</span>${esc(strat.desc)}${esc(modeTag)}</div>
       <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200/80 dark:bg-slate-800">${esc(strat.tag)}</span>
     `;
 
-    // 成本壓力測試摘要
     const singleRoundCost = (0.1425 * (state.feeDiscount / 10) * 2 + state.slippagePct * 2 + 0.3).toFixed(3);
     const estAdjAvg = res.recent_trades?.length
       ? (res.recent_trades.reduce((acc, t) => acc + calcAdjustedTradeRet(t), 0) / res.recent_trades.length).toFixed(2)
@@ -314,7 +323,31 @@
       </div>
     `).join("");
 
-    // 多空分段
+    // Walk-Forward 驗證卡
+    const wf = res.walk_forward;
+    if (wf) {
+      document.getElementById("walkForwardBox").innerHTML = `
+        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-slate-500">切分點：<strong class="font-mono text-slate-700 dark:text-slate-200">${esc(wf.split_date)}</strong></span>
+            <span class="px-2 py-0.5 rounded-full font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-300">${esc(wf.verdict)}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[11px] text-slate-400">前半段（樣本內）· ${wf.first_half.trades} 筆</div>
+              <div class="mt-1 flex justify-between font-mono"><span>均報酬</span><strong class="${twCls(wf.first_half.avg_ret)}">${fmtPct(wf.first_half.avg_ret)}</strong></div>
+              <div class="flex justify-between font-mono"><span>勝率</span><strong>${fmtRate(wf.first_half.win_rate)}</strong></div>
+            </div>
+            <div class="rounded-lg bg-white dark:bg-slate-900 p-2.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[11px] text-slate-400">後半段（樣本外）· ${wf.second_half.trades} 筆</div>
+              <div class="mt-1 flex justify-between font-mono"><span>均報酬</span><strong class="${twCls(wf.second_half.avg_ret)}">${fmtPct(wf.second_half.avg_ret)}</strong></div>
+              <div class="flex justify-between font-mono"><span>勝率</span><strong>${fmtRate(wf.second_half.win_rate)}</strong></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     const rgOrder = [
       { key: "多頭", badge: "bg-rose-500/10 text-rose-600 dark:text-rose-400" },
       { key: "盤整", badge: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
@@ -323,15 +356,14 @@
     document.getElementById("regimeCards").innerHTML = rgOrder.map((r) => {
       const d = (res.regime_stats || {})[r.key] || { trades: 0, win_rate: null, avg_ret: null };
       return `
-        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 space-y-1.5">
-          <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded text-xs font-semibold ${r.badge}">${r.key}段</span><span class="text-xs font-mono text-slate-400">${d.trades} 筆</span></div>
+        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-2.5 space-y-1">
+          <div class="flex items-center justify-between"><span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${r.badge}">${r.key}</span><span class="text-[11px] font-mono text-slate-400">${d.trades}筆</span></div>
           <div class="flex justify-between text-xs"><span class="text-slate-500">均報酬</span><span class="font-bold font-mono ${twCls(d.avg_ret)}">${fmtPct(d.avg_ret)}</span></div>
           <div class="flex justify-between text-xs"><span class="text-slate-500">勝率</span><span class="font-semibold font-mono">${fmtRate(d.win_rate)}</span></div>
         </div>
       `;
     }).join("");
 
-    // 月度報酬分佈
     const mList = res.monthly_returns || [];
     document.getElementById("monthlyGrid").innerHTML = mList.length ? mList.map((m) => `
       <div class="rounded-lg border border-slate-200/80 dark:border-slate-800 px-2.5 py-1.5 text-center font-mono">
@@ -368,10 +400,7 @@
     const tbody = document.getElementById("tradesTableBody");
     const q = state.tradeQuery.trim().toLowerCase();
     const list = q ? trades.filter((t) => `${t.code} ${t.name} ${t.reason} ${t.regime}`.toLowerCase().includes(q)) : trades;
-    if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">查無符合條件之模擬交易紀錄</td></tr>`;
-      return;
-    }
+    if (!list.length) { tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">查無符合條件之模擬交易紀錄</td></tr>`; return; }
     tbody.innerHTML = list.map((t) => {
       const adj = calcAdjustedTradeRet(t);
       return `
@@ -394,7 +423,7 @@
     const canvas = document.getElementById("equityChart");
     if (!canvas || typeof Chart === "undefined") return;
     const strat = getCurrentStrategy();
-    const curve = strat?.horizons[state.selectedHorizon]?.equity_curve || [];
+    const curve = getStratHorizonRes(strat, state.selectedHorizon)?.equity_curve || [];
     const isDark = document.documentElement.classList.contains("dark");
     const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(100, 116, 139, 0.12)";
     const textColor = isDark ? "#94a3b8" : "#475569";
@@ -423,7 +452,7 @@
 
   function exportCurrentTradesCsv() {
     const strat = getCurrentStrategy();
-    const trades = strat?.horizons[state.selectedHorizon]?.recent_trades || [];
+    const trades = getStratHorizonRes(strat, state.selectedHorizon)?.recent_trades || [];
     if (!trades.length) return;
     const header = ["代號", "名稱", "訊號日", "進場日", "進場價", "出場日", "出場價", "出場原因", "環境", "調整後淨報酬(%)"];
     const lines = [header.join(",")].concat(trades.map((t) => [
@@ -440,7 +469,137 @@
     URL.revokeObjectURL(url);
   }
 
-  /* ---------------- 分頁 3：自訂濾網即時沙盒 ---------------- */
+  /* ---------------- 分頁 3：多策略混搭室 ---------------- */
+  function pearsonCorr(a, b) {
+    const n = Math.min(a.length, b.length);
+    if (n < 5) return 0;
+    let ma = 0, mb = 0;
+    for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; }
+    ma /= n; mb /= n;
+    let num = 0, da = 0, db = 0;
+    for (let i = 0; i < n; i++) {
+      const xa = a[i] - ma, xb = b[i] - mb;
+      num += xa * xb; da += xa * xa; db += xb * xb;
+    }
+    return (da > 1e-9 && db > 1e-9) ? +(num / Math.sqrt(da * db)).toFixed(2) : 0;
+  }
+
+  function renderPortfolio() {
+    const a = state.trackA;
+    const p = a?.portfolio;
+    if (!a?.strategies?.length || !p?.dates?.length) return;
+
+    const cbWrap = document.getElementById("portCheckboxes");
+    cbWrap.innerHTML = a.strategies.map((s) => {
+      const checked = state.portSelected.has(s.id) ? "checked" : "";
+      const activeCls = checked ? "border-rose-500 bg-rose-500/10 text-rose-700 dark:text-rose-300" : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400";
+      return `
+        <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition ${activeCls}">
+          <input type="checkbox" data-psid="${esc(s.id)}" ${checked} class="accent-rose-500 w-3.5 h-3.5" />
+          <span>${esc(s.name)}</span>
+        </label>
+      `;
+    }).join("");
+
+    cbWrap.querySelectorAll("input[data-psid]").forEach((inp) => inp.addEventListener("change", () => {
+      const id = inp.getAttribute("data-psid");
+      if (inp.checked) state.portSelected.add(id);
+      else if (state.portSelected.size > 1) state.portSelected.delete(id);
+      else inp.checked = true;
+      renderPortfolio();
+    }));
+
+    const selectedIds = Array.from(state.portSelected).filter((id) => p.strategy_daily_rets[id]);
+    const nDays = p.dates.length;
+    let eq = 100, peak = 100, maxDd = 0, bEq = 100;
+    const portCurve = [], benchCurve = [], blendedDaily = [];
+
+    for (let i = 0; i < nDays; i++) {
+      const avgDaily = selectedIds.length
+        ? selectedIds.reduce((sum, id) => sum + (p.strategy_daily_rets[id][i] || 0), 0) / selectedIds.length
+        : 0;
+      blendedDaily.push(avgDaily);
+      eq *= (1 + avgDaily / 100);
+      bEq *= (1 + (p.benchmark_daily_rets[i] || 0) / 100);
+      if (eq > peak) peak = eq;
+      const dd = (eq - peak) / peak * 100;
+      if (dd < maxDd) maxDd = dd;
+      portCurve.push(+(eq - 100).toFixed(2));
+      benchCurve.push(+(bEq - 100).toFixed(2));
+    }
+
+    const totalRet = +(eq - 100).toFixed(2);
+    const meanD = blendedDaily.reduce((x, y) => x + y, 0) / nDays;
+    const stdD = Math.sqrt(blendedDaily.reduce((x, y) => x + (y - meanD) ** 2, 0) / nDays);
+    const sharpe = stdD > 1e-9 ? +((meanD / stdD) * Math.sqrt(252)).toFixed(2) : 0;
+
+    // 計算單一策略平均 MDD 以顯示分散效益
+    const avgSingleMdd = selectedIds.length
+      ? +(selectedIds.reduce((s, id) => {
+          const st = a.strategies.find((x) => x.id === id);
+          return s + (st?.horizons["T+5"]?.mdd_pct || 0);
+        }, 0) / selectedIds.length).toFixed(2)
+      : 0;
+
+    document.getElementById("portKpis").innerHTML = [
+      { label: "混搭組合累計報酬", val: fmtPct(totalRet), cls: twCls(totalRet), sub: `共混搭 ${selectedIds.length} 組策略` },
+      { label: "組合最大回撤 MDD", val: fmtPct(maxDd, false), cls: "tw-down", sub: `單策略平均 MDD ${avgSingleMdd}%` },
+      { label: "組合年化夏普估算", val: `${sharpe}`, cls: sharpe >= 1 ? "tw-up" : "text-slate-900 dark:text-white", sub: "越高代表單位風險報酬越佳" },
+      { label: "對比大盤超額報酬", val: fmtPct(totalRet - (benchCurve[nDays - 1] || 0)), cls: twCls(totalRet - (benchCurve[nDays - 1] || 0)), sub: `大盤基準 ${fmtPct(benchCurve[nDays - 1] || 0)}` },
+    ].map((k) => `
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 shadow-sm">
+        <div class="text-xs text-slate-500">${k.label}</div>
+        <div class="mt-1 text-xl font-bold font-mono ${k.cls}">${k.val}</div>
+        <div class="mt-1 text-[11px] text-slate-400">${k.sub}</div>
+      </div>
+    `).join("");
+
+    // 繪製混搭曲線
+    const canvas = document.getElementById("portChart");
+    if (canvas && typeof Chart !== "undefined") {
+      const isDark = document.documentElement.classList.contains("dark");
+      const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(100, 116, 139, 0.12)";
+      const textColor = isDark ? "#94a3b8" : "#475569";
+      if (state.portChart) state.portChart.destroy();
+      state.portChart = new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: {
+          labels: p.dates,
+          datasets: [
+            { label: "混搭組合 (%)", data: portCurve, borderColor: "#ef4444", borderWidth: 2.2, pointRadius: 0, tension: 0.2 },
+            { label: "大盤基準 (%)", data: benchCurve, borderColor: "#38bdf8", borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2 },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: textColor, maxTicksLimit: 8, font: { size: 11 } } },
+            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 11 }, callback: (v) => `${v}%` } },
+          },
+        },
+      });
+    }
+
+    // 相關性矩陣
+    const strats = a.strategies;
+    const head = strats.map((s) => `<th class="p-1.5 text-[11px] font-medium text-center text-slate-500 whitespace-nowrap">${esc(s.name.slice(0, 4))}</th>`).join("");
+    const body = strats.map((s1) => {
+      const cells = strats.map((s2) => {
+        const c = s1.id === s2.id ? 1.0 : pearsonCorr(p.strategy_daily_rets[s1.id] || [], p.strategy_daily_rets[s2.id] || []);
+        let bg = "bg-slate-100 dark:bg-slate-800 text-slate-500";
+        if (s1.id === s2.id) bg = "bg-slate-200 dark:bg-slate-700 text-slate-400";
+        else if (c >= 0.65) bg = "bg-rose-500/40 text-rose-800 dark:text-rose-200 font-bold";
+        else if (c >= 0.35) bg = "bg-rose-500/15 text-rose-700 dark:text-rose-300";
+        else if (c <= 0.15) bg = "bg-sky-500/20 text-sky-700 dark:text-sky-300 font-semibold";
+        return `<td class="p-1"><div class="rounded py-1.5 text-center font-mono text-[11px] ${bg}">${c.toFixed(2)}</div></td>`;
+      }).join("");
+      return `<tr><td class="p-1.5 text-xs font-medium whitespace-nowrap text-slate-600 dark:text-slate-300">${esc(s1.name)}</td>${cells}</tr>`;
+    }).join("");
+    document.getElementById("corrMatrixWrap").innerHTML = `<table class="w-full border-collapse min-w-[600px]"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  /* ---------------- 分頁 4：自訂濾網即時沙盒 ---------------- */
   function runSandbox() {
     const sb = state.sandbox;
     if (!sb?.rows) return;
@@ -450,6 +609,8 @@
     const minVr5 = Number(document.getElementById("sbVr5").value) || 0;
     const pctMin = Number(document.getElementById("sbPctMin").value);
     const pctMax = Number(document.getElementById("sbPctMax").value);
+    const mbMax = Number(document.getElementById("sbMbMax").value);
+    const dtMax = Number(document.getElementById("sbDtMax").value);
     const horizonKey = document.getElementById("sbHorizon").value;
     const aboveMa20 = document.getElementById("sbAboveMa20").checked;
     const noEtf = document.getElementById("sbNoEtf").checked;
@@ -461,16 +622,16 @@
     const matched = [];
     let missedLocked = 0;
     for (const r of sb.rows) {
-      // [0:dt, 1:code, 2:name, 3:pct, 4:vol, 5:vr5, 6:f, 7:t, 8:inst, 9:above_ma20, 10:mb_chg, 11:dt_ratio, 12:locked, 13:r1, 14:r3, 15:r5, 16:r10]
       if (noEtf && String(r[1]).startsWith("00")) continue;
       if (r[6] < minF || r[7] < minT || r[4] < minVol || r[5] < minVr5) continue;
       if (r[3] < pctMin || r[3] > pctMax) continue;
+      if (r[10] > mbMax || r[11] > dtMax) continue;
       if (aboveMa20 && r[9] !== 1) continue;
       if (r[12] === 1) { missedLocked += 1; continue; }
       const rawRet = r[hIdx];
       if (rawRet === null || rawRet === undefined) continue;
       const cost = String(r[1]).startsWith("00") ? roundCostEtf : roundCostStock;
-      matched.push({ dt: r[0], code: r[1], name: r[2], pct: r[3], vol: r[4], f: r[6], t: r[7], netRet: +(rawRet - cost).toFixed(2) });
+      matched.push({ dt: r[0], code: r[1], name: r[2], pct: r[3], vol: r[4], f: r[6], t: r[7], mb: r[10], netRet: +(rawRet - cost).toFixed(2) });
     }
 
     const n = matched.length;
@@ -479,14 +640,13 @@
     const avgRet = n ? (matched.reduce((a, b) => a + b.netRet, 0) / n) : null;
     const sumRet = n ? matched.reduce((a, b) => a + b.netRet, 0) : 0;
 
-    const kpis = [
+    document.getElementById("sandboxKpis").innerHTML = [
       { label: "符合成交筆數", val: `${n} 筆`, cls: "text-slate-900 dark:text-white", sub: n < 30 ? "樣本 < 30 僅供參考" : "樣本達標" },
       { label: "一字漲停錯過", val: `${missedLocked} 筆`, cls: "text-amber-500", sub: "已自動剔除" },
       { label: "扣成本勝率", val: fmtRate(wr), cls: (wr ?? 0) >= 50 ? "tw-up" : "tw-down", sub: `勝 ${wins} / 負 ${n - wins}` },
       { label: "單筆平均淨報酬", val: fmtPct(avgRet), cls: twCls(avgRet), sub: "已扣手續費/稅/滑價" },
       { label: "等權累積單利", val: fmtPct(sumRet / 5), cls: twCls(sumRet), sub: "以 5 檔分倉估算" },
-    ];
-    document.getElementById("sandboxKpis").innerHTML = kpis.map((k) => `
+    ].map((k) => `
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 shadow-sm">
         <div class="text-xs text-slate-500">${k.label}</div>
         <div class="mt-1 text-xl font-bold font-mono ${k.cls}">${k.val}</div>
@@ -494,9 +654,8 @@
       </div>
     `).join("");
 
-    const tbody = document.getElementById("sandboxTableBody");
     const show = matched.slice(-50).reverse();
-    tbody.innerHTML = show.length ? show.map((m) => `
+    document.getElementById("sandboxTableBody").innerHTML = show.length ? show.map((m) => `
       <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
         <td class="py-2 px-2 font-mono text-slate-500">${esc(m.dt)}</td>
         <td class="py-2 px-2 font-medium"><span class="font-mono text-slate-400 mr-1">${esc(m.code)}</span>${esc(m.name)}</td>
@@ -504,13 +663,13 @@
         <td class="py-2 px-2 font-mono text-right">${m.vol.toLocaleString()}</td>
         <td class="py-2 px-2 font-mono text-right ${twCls(m.f)}">${m.f.toLocaleString()}</td>
         <td class="py-2 px-2 font-mono text-right ${twCls(m.t)}">${m.t.toLocaleString()}</td>
-        <td class="py-2 px-2 text-center text-xs text-emerald-500">可成交</td>
+        <td class="py-2 px-2 font-mono text-right ${twCls(m.mb)}">${m.mb.toLocaleString()}</td>
         <td class="py-2 px-2 font-mono font-bold text-right ${twCls(m.netRet)}">${fmtPct(m.netRet)}</td>
       </tr>
     `).join("") : `<tr><td colspan="8" class="py-6 text-center text-slate-400">此條件過嚴，請放寬門檻後再按「立即執行回測」</td></tr>`;
   }
 
-  /* ---------------- 分頁 4：軌道 B 分點 DNA 與事件研究 ---------------- */
+  /* ---------------- 分頁 5：軌道 B 分點 DNA 與集保 ---------------- */
   function renderTrackB() {
     const b = state.trackB;
     if (!b) return;
@@ -528,7 +687,7 @@
             </span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            已同步 <strong>${b.days_count}</strong> 個交易日（${rng}）· 每日 22:00 自動更新，滿 30 天自動解鎖高信度統計。
+            已同步 <strong>${b.days_count}</strong> 個交易日（${rng}）· 滿 30 天自動解鎖高信度分點 DNA 評級。
           </p>
         </div>
         <div class="text-right font-mono">
@@ -542,24 +701,32 @@
     `;
 
     renderBrokerTable();
+    renderTdcc();
     renderCobuyAndEvents();
+  }
+
+  function gradeBadgeHtml(code, label) {
+    const map = {
+      daytrade_warn: "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30",
+      swing_star: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30",
+      neutral: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+      accumulating: "bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400",
+    };
+    return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${map[code] || map.accumulating}">${esc(label || "觀察中")}</span>`;
   }
 
   function renderBrokerTable() {
     const b = state.trackB;
     const rawList = (state.excludeEtf && b.brokers_no_etf) ? b.brokers_no_etf : (b.brokers || []);
     const q = state.brokerQuery.trim().toLowerCase();
-    const list = q ? rawList.filter((x) => `${x.name} ${x.role} ${x.hq || ""}`.toLowerCase().includes(q)) : rawList;
+    const list = q ? rawList.filter((x) => `${x.name} ${x.role} ${x.grade_label || ""} ${x.hq || ""}`.toLowerCase().includes(q)) : rawList;
 
     const tbody = document.getElementById("brokerTableBody");
-    if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">尚無符合條件之 VIP 分點統計</td></tr>`;
-      return;
-    }
+    if (!list.length) { tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">尚無符合條件之 VIP 分點統計</td></tr>`; return; }
 
     tbody.innerHTML = list.map((br) => {
       const codeStr = (br.hq || br.b) ? `<span class="text-[11px] font-mono text-slate-400 ml-1">${esc(br.hq)}-${esc(br.b)}</span>` : "";
-      const dumpCls = br.reverse_dump_pct !== null && br.reverse_dump_pct >= 60 ? "text-amber-600 dark:text-amber-400 font-bold" : "";
+      const dumpCls = br.reverse_dump_pct !== null && br.reverse_dump_pct >= 55 ? "text-amber-600 dark:text-amber-400 font-bold" : "";
       const isExp = state.expandedBroker === br.name;
       const buys = br.latest_buys || [];
       const detailRow = isExp ? `
@@ -576,17 +743,13 @@
         <tr data-bname="${esc(br.name)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
           <td class="py-2.5 px-2 font-semibold whitespace-nowrap">${isExp ? "▾" : "▸"} ${esc(br.name)}${codeStr}</td>
           <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800">${esc(br.role)}</span></td>
+          <td class="py-2.5 px-2 text-center">${gradeBadgeHtml(br.grade_code, br.grade_label)}</td>
           <td class="py-2.5 px-2 font-mono text-right">${br.buy_events} 筆</td>
           <td class="py-2.5 px-2 font-mono text-right ${dumpCls}">${fmtRate(br.reverse_dump_pct)}</td>
           <td class="py-2.5 px-2 font-mono text-right">${fmtRate(br.open_high_close_low_pct)}</td>
           <td class="py-2.5 px-2 font-mono font-bold text-right ${twCls(br.t1_avg_ret)}">${fmtPct(br.t1_avg_ret)}</td>
           <td class="py-2.5 px-2 font-mono font-bold text-right ${twCls(br.t3_avg_ret)}">${fmtPct(br.t3_avg_ret)}</td>
           <td class="py-2.5 px-2 font-mono font-bold text-right ${twCls(br.t5_avg_ret)}">${fmtPct(br.t5_avg_ret)}</td>
-          <td class="py-2.5 px-2 text-center">
-            <span class="px-2 py-0.5 rounded-full text-[11px] ${br.low_sample ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"}">
-              ${br.low_sample ? "累積中(<30)" : "達標"}
-            </span>
-          </td>
         </tr>
         ${detailRow}
       `;
@@ -599,30 +762,43 @@
     }));
   }
 
+  function renderTdcc() {
+    const td = state.trackB?.tdcc;
+    const box = document.getElementById("tdccBox");
+    if (!td || !td.ready) {
+      box.innerHTML = `<div class="rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200/70 dark:border-slate-800 px-4 py-3 text-xs text-slate-500">目前已同步 <strong>${td?.weeks_count || 0}</strong> 週集保快照；待主站累積滿 2 週週五集保資料（<code>tdcc/YYYYMMDD.json.gz</code>）後，將自動算出千張大戶籌碼集中與發散排行。</div>`;
+      return;
+    }
+    const renderList = (arr, isAcc) => arr.length ? arr.map((x) => `
+      <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-slate-800/60 font-mono">
+        <span class="font-bold">${esc(x.code)} <span class="text-slate-400 font-normal">千張比 ${x.big1000_pct}%</span></span>
+        <span>大戶 <strong class="${isAcc ? "tw-up" : "tw-down"}">${x.big1000_chg > 0 ? "+" : ""}${x.big1000_chg}%</strong> · 人數 ${x.holders_chg > 0 ? "+" : ""}${x.holders_chg}</span>
+      </div>
+    `).join("") : `<div class="text-xs text-slate-400 py-2">本週無符合標的</div>`;
+
+    box.innerHTML = `
+      <div class="text-xs text-slate-500 mb-2">比較區間：${esc(td.prev_week)} → ${esc(td.latest_week)}（累計 ${td.weeks_count} 週）</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3"><div class="text-xs font-bold tw-up mb-1.5">大戶吃貨集中（千張↑ 股東人數↓）</div>${renderList(td.top_accumulating, true)}</div>
+        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3"><div class="text-xs font-bold tw-down mb-1.5">大戶倒貨發散（千張↓ 股東人數↑）</div>${renderList(td.top_distributing, false)}</div>
+      </div>
+    `;
+  }
+
   function renderCobuyAndEvents() {
     const b = state.trackB;
     const cobuy = (state.excludeEtf && b.cobuy_no_etf) ? b.cobuy_no_etf : (b.cobuy_top || []);
     document.getElementById("cobuyList").innerHTML = cobuy.length ? cobuy.map((c) => `
       <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div>
-          <div class="font-semibold">${esc(c.pair)}</div>
-          <div class="text-[11px] text-slate-400">聯手 ${c.count} 次 ${c.low_sample ? "· 樣本 < 30 僅供參考" : ""}</div>
-        </div>
-        <div class="flex items-center gap-3 font-mono">
-          <span>T+1 <strong class="${twCls(c.t1_avg_ret)}">${fmtPct(c.t1_avg_ret)}</strong></span>
-          <span>T+3 <strong class="${twCls(c.t3_avg_ret)}">${fmtPct(c.t3_avg_ret)}</strong></span>
-        </div>
+        <div><div class="font-semibold">${esc(c.pair)}</div><div class="text-[11px] text-slate-400">聯手 ${c.count} 次 ${c.low_sample ? "· 樣本 < 30 僅供參考" : ""}</div></div>
+        <div class="flex items-center gap-3 font-mono"><span>T+1 <strong class="${twCls(c.t1_avg_ret)}">${fmtPct(c.t1_avg_ret)}</strong></span><span>T+3 <strong class="${twCls(c.t3_avg_ret)}">${fmtPct(c.t3_avg_ret)}</strong></span></div>
       </div>
     `).join("") : `<div class="text-xs text-slate-400 py-4 text-center">累積中，待 2 家以上 VIP 分點同日聯手買超後自動呈現</div>`;
 
-    const evMap = b.events || {};
-    const evList = Object.values(evMap);
+    const evList = Object.values(b.events || {});
     document.getElementById("eventStudyCards").innerHTML = evList.map((d) => `
       <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="font-bold text-sm">${esc(d.label || "事件")}</span>
-          <span class="text-xs font-mono text-slate-400">${d.count} 筆</span>
-        </div>
+        <div class="flex items-center justify-between"><span class="font-bold text-sm">${esc(d.label || "事件")}</span><span class="text-xs font-mono text-slate-400">${d.count} 筆</span></div>
         <div class="grid grid-cols-3 gap-2 text-center font-mono">
           <div class="rounded-lg bg-white dark:bg-slate-900 py-1.5 border border-slate-200/60 dark:border-slate-800"><div class="text-[10px] text-slate-400">T+1</div><div class="text-xs font-bold ${twCls(d.t1_avg_ret)}">${fmtPct(d.t1_avg_ret)}</div></div>
           <div class="rounded-lg bg-white dark:bg-slate-900 py-1.5 border border-slate-200/60 dark:border-slate-800"><div class="text-[10px] text-slate-400">T+3</div><div class="text-xs font-bold ${twCls(d.t3_avg_ret)}">${fmtPct(d.t3_avg_ret)}</div></div>
@@ -646,8 +822,21 @@
     initTheme();
     document.getElementById("tabBtnRank").addEventListener("click", () => setTab("rank"));
     document.getElementById("tabBtnDeep").addEventListener("click", () => setTab("deep"));
+    document.getElementById("tabBtnPort").addEventListener("click", () => setTab("port"));
     document.getElementById("tabBtnSandbox").addEventListener("click", () => setTab("sandbox"));
     document.getElementById("tabBtnTrackB").addEventListener("click", () => setTab("trackB"));
+
+    const syncRegimeToggle = (val) => {
+      state.useRegimeFilter = val;
+      const g = document.getElementById("globalRegimeFilter");
+      const d = document.getElementById("deepRegimeFilter");
+      if (g) g.checked = val;
+      if (d) d.checked = val;
+      renderRank();
+      renderDeep();
+    };
+    document.getElementById("globalRegimeFilter")?.addEventListener("change", (e) => syncRegimeToggle(e.target.checked));
+    document.getElementById("deepRegimeFilter")?.addEventListener("change", (e) => syncRegimeToggle(e.target.checked));
 
     const feeSlider = document.getElementById("feeDiscSlider");
     const slipSlider = document.getElementById("slipSlider");
@@ -662,15 +851,13 @@
     feeSlider?.addEventListener("input", updateCost);
     slipSlider?.addEventListener("input", updateCost);
     document.getElementById("resetCostBtn")?.addEventListener("click", () => {
-      feeSlider.value = "2.8";
-      slipSlider.value = "0.2";
-      updateCost();
+      feeSlider.value = "2.8"; slipSlider.value = "0.2"; updateCost();
     });
 
     document.getElementById("tradeSearch")?.addEventListener("input", (e) => {
       state.tradeQuery = e.target.value || "";
       const s = getCurrentStrategy();
-      if (s) renderTradesTable(s.horizons[state.selectedHorizon]?.recent_trades || []);
+      if (s) renderTradesTable(getStratHorizonRes(s, state.selectedHorizon)?.recent_trades || []);
     });
     document.getElementById("exportCsvBtn")?.addEventListener("click", exportCurrentTradesCsv);
     document.getElementById("runSandboxBtn")?.addEventListener("click", runSandbox);

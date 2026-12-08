@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """
-軌道 A（v2.0）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比歷史回補腳本（免金鑰）
-資料來源：
-  - 上市（TWSE）：MI_INDEX（日K）、T86（三大法人）、MI_MARGN（融資融券）、TWTB4U（當沖）
-  - 上櫃（TPEx）：每日收盤、三大法人、融資融券餘額、當日沖銷統計（皆含新版與舊版備援）
-儲存格式：data/history/YYYY-MM.json.gz（gzip-9 壓縮，向下相容 v1.0 的 12 欄與 v2.0 的 16 欄）
-單位統一：價格（元）、成交量與籌碼張數（張）、當沖比（%）
+軌道 A（v3.0）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動衝刺回補腳本（免金鑰）
+支援 --write-status-file 輸出本次新增天數，滿 1 年（或指定天數）後自動煞車不浪費 Actions 額度。
 """
 
 from __future__ import annotations
@@ -195,7 +191,6 @@ def fetch_twse_inst(session: requests.Session, dt: date) -> dict[str, tuple[int,
 
 
 def fetch_twse_margin(session: requests.Session, dt: date) -> dict[str, tuple[int, int]]:
-    """抓取上市融資融券單日增減（單位：張）。"""
     ymd = dt.strftime("%Y%m%d")
     data = fetch_json_with_retry(
         session,
@@ -217,15 +212,11 @@ def fetch_twse_margin(session: requests.Session, dt: date) -> dict[str, tuple[in
         code = str(r[0]).strip()
         if not is_target_security(code):
             continue
-        # 融資前日餘額[5], 融資今日餘額[6]; 融券前日餘額[11], 融券今日餘額[12]（單位：張）
-        mb_chg = parse_int(r[6]) - parse_int(r[5])
-        sb_chg = parse_int(r[12]) - parse_int(r[11])
-        res[code] = (mb_chg, sb_chg)
+        res[code] = (parse_int(r[6]) - parse_int(r[5]), parse_int(r[12]) - parse_int(r[11]))
     return res
 
 
 def fetch_twse_daytrade(session: requests.Session, dt: date) -> dict[str, int]:
-    """抓取上市當沖成交張數（TWTB4U，原始單位股數轉張）。"""
     ymd = dt.strftime("%Y%m%d")
     data = fetch_json_with_retry(
         session,
@@ -249,7 +240,6 @@ def fetch_twse_daytrade(session: requests.Session, dt: date) -> dict[str, int]:
         code = str(r[0]).strip()
         if not is_target_security(code):
             continue
-        # [3] 當日沖銷交易成交股數
         res[code] = int(round(parse_int(r[3]) / 1000.0))
     return res
 
@@ -365,10 +355,7 @@ def fetch_tpex_margin(session: requests.Session, dt: date) -> dict[str, tuple[in
         code = str(r[0]).strip()
         if not is_target_security(code):
             continue
-        # TPEx 融資前餘額[2] 今日餘額[6]; 融券前餘額[10] 今日餘額[14]（張）
-        mb_chg = parse_int(r[6]) - parse_int(r[2])
-        sb_chg = parse_int(r[14]) - parse_int(r[10])
-        res[code] = (mb_chg, sb_chg)
+        res[code] = (parse_int(r[6]) - parse_int(r[2]), parse_int(r[14]) - parse_int(r[10]))
     return res
 
 
@@ -457,10 +444,8 @@ def collect_one_day(session: requests.Session, dt: date, with_extra: bool) -> li
 
     twse_i = fetch_twse_inst(session, dt)
     sleep_polite()
-
     tpex_q = fetch_tpex_quotes(session, dt)
     sleep_polite()
-
     tpex_i = fetch_tpex_inst(session, dt)
     sleep_polite()
 
@@ -506,11 +491,12 @@ def collect_one_day(session: requests.Session, dt: date, with_extra: bool) -> li
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="台股上市櫃日K、三大法人、融資融券與當沖比回補")
+    parser = argparse.ArgumentParser(description="台股上市櫃日K、三大法人、融資融券與當沖比自動回補")
     parser.add_argument("--mode", choices=["backfill", "daily"], default="backfill")
-    parser.add_argument("--max-days", type=int, default=20, help="本次最多處理幾個交易日")
+    parser.add_argument("--max-days", type=int, default=18, help="本次最多處理幾個交易日")
     parser.add_argument("--lookback-days", type=int, default=365, help="往回追溯日曆天數")
     parser.add_argument("--with-extra", action="store_true", help="同步抓取融資融券與當沖比")
+    parser.add_argument("--write-status-file", type=str, default="", help="將本次新增天數寫入指定暫存檔供 Actions 判斷自動煞車")
     args = parser.parse_args()
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
@@ -534,9 +520,15 @@ def main() -> None:
         cur -= timedelta(days=1)
 
     print(
-        f"模式：{args.mode}｜進階欄位(融資/當沖)：{args.with_extra}｜範圍：{start_date} ~ {end_date}｜"
-        f"已存在：{len(existing_dates)} 天｜待補：{len(candidates)} 天｜本次上限：{args.max_days} 天"
+        f"模式：{args.mode}｜16欄完整：{args.with_extra}｜範圍：{start_date} ~ {end_date}｜"
+        f"已存在：{len(existing_dates)} 天｜待補：{len(candidates)} 天｜上限：{args.max_days} 天"
     )
+
+    if not candidates:
+        print("目標區間已全數補齊（0 缺漏），自動煞車結束。")
+        if args.write_status_file:
+            Path(args.write_status_file).write_text("0", encoding="utf-8")
+        return
 
     session = requests.Session()
     processed = 0
@@ -570,7 +562,7 @@ def main() -> None:
         dirty_months.add(ym)
         failed_dates.discard(iso)
         processed += 1
-        print(f"  [完成] {iso} 共收錄 {len(rows)} 檔（{'16欄完整' if args.with_extra else '12欄基礎'}）")
+        print(f"  [完成] {iso} 共收錄 {len(rows)} 檔")
 
         if processed % 4 == 0:
             for dym in list(dirty_months):
@@ -583,6 +575,8 @@ def main() -> None:
         save_month_file(dym, month_cache[dym])
     save_json_set(HOLIDAYS_FILE, holidays)
     save_json_set(FAILED_FILE, failed_dates)
+    if args.write_status_file:
+        Path(args.write_status_file).write_text(str(processed), encoding="utf-8")
     print(f"本次回補結束：共新增 {processed} 個交易日。")
 
 

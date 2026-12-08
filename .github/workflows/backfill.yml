@@ -1,20 +1,27 @@
-name: 軌道A 分批歷史回補 (Backfill History)
+name: 軌道A 自動衝刺歷史回補 (Auto-Sprint Backfill)
 
 on:
+  schedule:
+    # 每 3 小時自動衝刺補 18 個交易日，約 2～3 天自動補滿近 1 年；補滿後 5 秒自動略過不浪費額度
+    - cron: '15 */3 * * *'
   workflow_dispatch:
     inputs:
       max_days:
-        description: '本次最多回補幾個交易日（建議 15~22 天，約 6~9 分鐘）'
+        description: '本次最多回補幾個交易日（建議 15~20 天，約 6~9 分鐘）'
         required: false
-        default: '20'
+        default: '18'
       lookback_days:
         description: '往回追溯總天數（365=近1年，730=近2年，1095=近3年）'
         required: false
         default: '365'
       include_extra:
-        description: '是否同步抓融資融券與當沖比（true=抓齊16欄，false=只抓日K+法人較快）'
+        description: '是否同步抓融資融券與當沖比（true=16欄完整，false=12欄較快）'
         required: false
         default: 'true'
+
+concurrency:
+  group: tw-lab-data-lock
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -35,7 +42,8 @@ jobs:
       - name: 安裝套件
         run: pip install -r requirements.txt
 
-      - name: 執行分批歷史回補（可續傳）
+      - name: 執行可續傳分批歷史回補
+        id: bf
         run: |
           EXTRA_FLAG=""
           if [ "${{ github.event.inputs.include_extra || 'true' }}" = "true" ]; then
@@ -43,14 +51,18 @@ jobs:
           fi
           python scripts/backfill_history.py \
             --mode backfill \
-            --max-days "${{ github.event.inputs.max_days || '20' }}" \
+            --max-days "${{ github.event.inputs.max_days || '18' }}" \
             --lookback-days "${{ github.event.inputs.lookback_days || '365' }}" \
-            $EXTRA_FLAG
+            $EXTRA_FLAG \
+            --write-status-file /tmp/bf_added.txt
+          echo "added=$(cat /tmp/bf_added.txt 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
 
-      - name: 重新計算軌道 B（跨軌道串接最新行情）
+      - name: 重新計算軌道 B（僅於有新資料時執行）
+        if: steps.bf.outputs.added != '0'
         run: python scripts/sync_archive.py
 
-      - name: 重新計算 8 組策略回測與沙盒股池
+      - name: 重新計算 v3.0 策略回測與沙盒股池（僅於有新資料時執行）
+        if: steps.bf.outputs.added != '0'
         run: python scripts/run_backtest.py
 
       - name: 提交更新資料
@@ -59,8 +71,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           if git diff --staged --quiet; then
-            echo "本次無新資料需要提交"
+            echo "已達目標區間或無新資料需要提交（自動煞車）"
           else
-            git commit -m "data: 分批回補歷史行情並更新 v2.0 回測報表"
+            git commit -m "data: 自動衝刺回補歷史行情 (+${{ steps.bf.outputs.added }}天) 並更新 v3.0 報表"
             git push
           fi
