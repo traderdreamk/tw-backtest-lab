@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """
-軌道 B（v3.5 新增）：27+ 家 VIP 分點歷史買賣超分批追溯器（100% 免費免金鑰）
-功能：
-  1. 動態讀取主站最新追蹤的 VIP 分點名單（目前 27 家，含外資券商／波段型分點／隔日沖）
-  2. 對照軌道 A 已抓好的台股交易日，往回追溯近 45 個交易日（可調）的歷史分點買賣超
-  3. 採用與主站相同的免費公開富邦 eBrokerDJ 接口（e=起日&f=迄日），單日單分點查詢＋禮貌隨機延遲
-  4. 支援斷點續傳（idempotent）：已存在於主站冷備份或本機歷史檔的日期會自動跳過，補滿即煞車
+軌道 B（v3.5.2）：27+ 家 VIP 分點歷史買賣超分批追溯器（100% 免費免金鑰）
+修正：優先從主站遠端最新冷備份即時讀取分點名單（確保包含最新 5 家外資券商與正確角色分類），
+      且若本機某日歷史分點家數不足（例如舊版只抓到 21 家），會自動重補齊至最新全名單。
 """
 
 from __future__ import annotations
@@ -45,11 +42,10 @@ HEADERS_WEB = {
 }
 
 HEADERS_ARCHIVE = {
-    "User-Agent": "tw-backtest-lab/3.5 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/3.5.2 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
-# 備援預設名單（與主站 2026-12-08 冷備份同步的 27 家 VIP 分點；執行時會優先自動抓主站最新名單）
 FALLBACK_BROKERS: list[dict[str, str]] = [
     {"name": "美林", "role": "外資券商", "hq": "1440", "b": "1440"},
     {"name": "大摩-摩根士丹利", "role": "外資券商", "hq": "1470", "b": "1470"},
@@ -116,28 +112,8 @@ def load_trading_dates_from_history(target_days: int) -> list[str]:
 
 
 def discover_vip_brokers(session: requests.Session) -> list[dict[str, str]]:
-    """優先從主站冷備份取得最新 VIP 分點名單（自動跟隨主站新增分點），失敗才退回本機快取或預設名單。"""
-    # 1. 嘗試從本機已同步的 daily_cache.json.gz 讀最新一天的分點清單
-    daily_cache = load_gz_json(DAILY_CACHE_FILE, {})
-    days_map = daily_cache.get("days") or {}
-    if days_map:
-        latest_dt = sorted(days_map.keys())[-1]
-        branches = days_map[latest_dt].get("branches") or []
-        parsed = [
-            {
-                "name": str(b.get("name") or "").strip(),
-                "role": str(b.get("role") or "VIP").strip(),
-                "hq": str(b.get("hq") or b.get("brokerCode") or "").strip(),
-                "b": str(b.get("b") or b.get("branchCode") or "").strip(),
-            }
-            for b in branches
-            if (b.get("hq") or b.get("brokerCode")) and (b.get("b") or b.get("branchCode"))
-        ]
-        if parsed:
-            print(f"從本機冷備份（{latest_dt}）動態載入 {len(parsed)} 家 VIP 分點名單。")
-            return parsed
-
-    # 2. 嘗試直接讀取主站遠端最新冷備份
+    """優先從主站遠端最新冷備份即時取得最新 VIP 分點名單，確保外資券商與角色分類永遠與主站一致。"""
+    # 1. 優先讀取主站遠端最新冷備份
     for base in (PRIMARY_BASE, FALLBACK_BASE):
         try:
             idx_resp = session.get(f"{base}/data/archive/index.json", headers=HEADERS_ARCHIVE, timeout=20)
@@ -169,10 +145,30 @@ def discover_vip_brokers(session: requests.Session) -> list[dict[str, str]]:
                 if (b.get("hq") or b.get("brokerCode")) and (b.get("b") or b.get("branchCode"))
             ]
             if parsed:
-                print(f"從主站遠端冷備份動態載入 {len(parsed)} 家 VIP 分點名單。")
+                print(f"從主站遠端最新冷備份動態載入 {len(parsed)} 家 VIP 分點名單。")
                 return parsed
         except Exception:
             continue
+
+    # 2. 次選本機 daily_cache.json.gz
+    daily_cache = load_gz_json(DAILY_CACHE_FILE, {})
+    days_map = daily_cache.get("days") or {}
+    if days_map:
+        latest_dt = sorted(days_map.keys())[-1]
+        branches = days_map[latest_dt].get("branches") or []
+        parsed = [
+            {
+                "name": str(b.get("name") or "").strip(),
+                "role": str(b.get("role") or "VIP").strip(),
+                "hq": str(b.get("hq") or b.get("brokerCode") or "").strip(),
+                "b": str(b.get("b") or b.get("branchCode") or "").strip(),
+            }
+            for b in branches
+            if (b.get("hq") or b.get("brokerCode")) and (b.get("b") or b.get("branchCode"))
+        ]
+        if len(parsed) >= len(FALLBACK_BROKERS):
+            print(f"從本機冷備份（{latest_dt}）載入 {len(parsed)} 家 VIP 分點名單。")
+            return parsed
 
     print(f"使用內建備援名單（{len(FALLBACK_BROKERS)} 家 VIP 分點）。")
     return list(FALLBACK_BROKERS)
@@ -189,13 +185,6 @@ def _clean_int(text: str) -> int:
 
 
 def parse_fubon_broker_html(html_text: str, top_n: int = 15) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """
-    解析富邦 eBrokerDJ 分點進出頁（zgb0.djhtm）的買超排行與賣超排行。
-    支援常見兩種個股連結寫法：
-      1. GenLink2stk('AS2330','台積電')
-      2. <a href="javascript:Link2Stk('2330')">2330台積電</a> 或 <a>台積電</a>
-    並依照淨買賣超正負號精準分流買超榜與賣超榜。
-    """
     if not html_text:
         return [], []
 
@@ -216,9 +205,6 @@ def parse_fubon_broker_html(html_text: str, top_n: int = 15) -> tuple[list[dict[
         if len(tds) < 4:
             continue
 
-        # 富邦頁面有時將買超表與賣超表並排在同一 <tr> 或分成獨立 <table>，以每 4 欄為一組檢查
-        # 標準單表一列為 4 欄：[券商/個股, 買進, 賣出, 差額]
-        # 並排時可能是 8 欄，故用步進掃描
         idx = 0
         while idx + 3 < len(tds):
             cell0 = tds[idx]
@@ -280,7 +266,6 @@ def fetch_broker_day(
         try:
             resp = session.get(FUBON_URL, params=params, headers=HEADERS_WEB, timeout=20)
             if resp.status_code == 200 and resp.content:
-                # 富邦 eBrokerDJ 預設為 Big5/CP950 編碼
                 try:
                     text = resp.content.decode("cp950", errors="replace")
                 except Exception:
@@ -295,7 +280,6 @@ def fetch_broker_day(
                         "buy": buys,
                         "sell": sells,
                     }
-                # 頁面正常回傳但該日無交易資料（如超過免費保留期）
                 return None
         except Exception:
             pass
@@ -320,23 +304,23 @@ def main() -> None:
             Path(args.write_status_file).write_text("0", encoding="utf-8")
         return
 
-    daily_cache = load_gz_json(DAILY_CACHE_FILE, {"schema_version": "3.5", "days": {}})
-    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.5", "days": {}})
+    daily_cache = load_gz_json(DAILY_CACHE_FILE, {"schema_version": "3.5.2", "days": {}})
+    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.5.2", "days": {}})
 
+    min_complete_cnt = max(3, len(brokers) - 3)
     existing_dates: set[str] = set()
     for dt, d_obj in (daily_cache.get("days") or {}).items():
-        if d_obj.get("branches"):
+        if len(d_obj.get("branches") or []) >= min_complete_cnt:
             existing_dates.add(dt)
     for dt, d_obj in (broker_hist.get("days") or {}).items():
-        if d_obj.get("branches"):
+        if len(d_obj.get("branches") or []) >= min_complete_cnt:
             existing_dates.add(dt)
 
-    # 排除今天（尚未確定所有分點都已結算，交給每日盤後同步處理）
     today_tw = datetime.now(TZ_TW).strftime("%Y-%m-%d")
     missing_dates = [d for d in reversed(trading_dates) if d not in existing_dates and d < today_tw]
 
     print(
-        f"軌道 B 分點追溯檢查：目標近 {len(trading_dates)} 個交易日｜已有 {len(existing_dates)} 天｜"
+        f"軌道 B 分點追溯檢查：目標近 {len(trading_dates)} 個交易日｜已有完整分點 {len(existing_dates)} 天｜"
         f"待補 {len(missing_dates)} 天｜本次上限 {args.max_days} 天（{len(brokers)} 家分點）"
     )
 
@@ -357,7 +341,6 @@ def main() -> None:
             rec = fetch_broker_day(session, br, dt)
             if rec:
                 day_branches.append(rec)
-            # 禮貌隨機延遲，避免對免費公開來源造成壓力
             if idx < len(brokers):
                 time.sleep(random.uniform(1.6, 2.8))
 

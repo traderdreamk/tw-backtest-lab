@@ -42,3 +42,4 @@
 - **v3.5（2026-12-09）**：金融專業完全體 — 軌道 A 自動接力擴充至 2 年（涵蓋 2025 全年）、新增 27 家分點近 45 日歷史回補排程、軌道 B 動態分點家數＋角色篩選（外資/波段/隔日沖）、加入流動性與低價濾網、除權息異常跳空防護、以及專業風險指標（CAGR、Calmar、最大連虧筆數、半凱利建議倉位）。
 
 - **v3.5.1（防撞推送修補）**：三支 GitHub Actions 排程（`backfill.yml` / `backfill_brokers.yml` / `daily_lab.yml`）於 `git push` 前加上 `git pull --rebase --autostash origin main` 與重試迴圈，避免排程跑 10+ 分鐘期間若使用者剛好透過 GitHub Desktop 推送程式碼，導致 `failed to push some refs (fetch first)` 被拒。
+- **v3.5.2（分點名單與分類同步修補）**：`sync_archive.py` 比對主站 `index.json` 的 `broker_branches` 家數並強制重抓最新 2 日冷備份，同時以最新一日主站分類為權威標準統一歷史舊分類（`外資券商`／`波段型分點`／`隔日沖`）；`backfill_brokers.py` 改為優先讀取主站遠端最新名單並自動重補家數不足之日期。

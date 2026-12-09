@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-軌道 B（v3.5 金融專業完全體）：
+軌道 B（v3.5.2）：
   1. 唯讀同步主站 v6.6 壓縮冷備份與每週集保（TDCC）
-  2. 自動合併「本機歷史回補分點（broker_history.json.gz）」＋「主站每日冷備份（daily_cache.json.gz）」，
-     讓 27+ 家 VIP 分點 DNA 畫像與自動評級（隔日沖警戒／波段護盤主力／短線活躍）能快速累積至 ≥30 筆有效樣本
-  3. 動態偵測追蹤分點總數與角色分類（外資券商／波段型分點／隔日沖），不再寫死 21 家
-  4. 輸出跨站共用輕量 API：data/results/broker_dna_api.json
-  5. 注意股／處置股／MOPS 重大訊息事件研究 ＋ ETF 折溢價異常觀察
+  2. 智慧偵測主站改版重跑（若 index.json 的 broker_branches 數量變動，或為最新 2 個交易日，強制重新同步，
+     確保主站新增外資分點與新角色分類即時生效，不卡舊快取）
+  3. 以最新一日主站名單作為權威角色對照表（外資券商／波段型分點／隔日沖），自動統一歷史舊檔的角色標籤
+  4. 自動合併「本機歷史回補分點（broker_history.json.gz）」＋「主站每日冷備份（daily_cache.json.gz）」
+  5. 輸出跨站共用輕量 API：data/results/broker_dna_api.json
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ PRIMARY_BASE = "https://traderdreamk.github.io/tw-stock-screener"
 FALLBACK_BASE = "https://raw.githubusercontent.com/traderdreamk/tw-stock-screener/main"
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/3.5 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/3.5.2 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -55,10 +55,11 @@ def fetch_with_fallback(session: requests.Session, rel_path: str, is_gzip: bool 
     return None
 
 
-def extract_archive_entries(index_data: Any) -> list[tuple[str, str]]:
-    entries: list[tuple[str, str]] = []
+def extract_archive_entries(index_data: Any) -> list[tuple[str, str, int]]:
+    """回傳 [(trade_date, rel_path, expected_broker_branches), ...]"""
+    entries_map: dict[str, tuple[str, int]] = {}
     if not isinstance(index_data, dict):
-        return entries
+        return []
 
     for key in ("days", "dates", "files", "entries", "archives"):
         val = index_data.get(key)
@@ -69,20 +70,21 @@ def extract_archive_entries(index_data: Any) -> list[tuple[str, str]]:
                 if item.endswith(".json.gz"):
                     dt = Path(item).name.replace(".json.gz", "")
                     p = item if item.startswith("data/") else f"data/archive/{item.lstrip('/')}"
-                    entries.append((dt, p))
+                    entries_map[dt] = (p, 0)
                 elif len(item) == 10:
-                    entries.append((item, f"data/archive/{item[:7]}/{item}.json.gz"))
+                    entries_map[item] = (f"data/archive/{item[:7]}/{item}.json.gz", 0)
             elif isinstance(item, dict):
                 dt = item.get("date") or item.get("trade_date")
                 p = item.get("file") or item.get("path")
+                br_cnt = int(item.get("broker_branches") or 0)
                 if dt:
                     if not p:
                         p = f"data/archive/{dt[:7]}/{dt}.json.gz"
                     elif not p.startswith("data/"):
                         p = f"data/archive/{p.lstrip('/')}"
-                    entries.append((dt, p))
+                    entries_map[dt] = (p, br_cnt)
 
-    return sorted(dict(entries).items())
+    return [(dt, p, br_cnt) for dt, (p, br_cnt) in sorted(entries_map.items())]
 
 
 def load_gz_json(path: Path, default: dict[str, Any]) -> dict[str, Any]:
@@ -233,6 +235,18 @@ def grade_broker_dna(
     return "短線活躍分點", "neutral"
 
 
+def build_authoritative_roles(dates: list[str], days_map: dict[str, Any]) -> dict[str, str]:
+    """以最新一日的主站分點角色為權威標準，避免舊日期的舊分類名（如波段主力／總公司/法人）殘留污染篩選按鈕。"""
+    auth: dict[str, str] = {}
+    for dt in dates:
+        for br in days_map[dt].get("branches") or []:
+            bname = br.get("name", "")
+            role = br.get("role", "")
+            if bname and role:
+                auth[bname] = role
+    return auth
+
+
 def compute_broker_dna(
     dates: list[str],
     days_map: dict[str, Any],
@@ -241,6 +255,7 @@ def compute_broker_dna(
     exclude_etf: bool,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
+    auth_roles = build_authoritative_roles(dates, days_map)
     broker_stats: dict[str, dict[str, Any]] = {}
     cobuy_stats: dict[tuple[str, str], dict[str, Any]] = defaultdict(
         lambda: {"count": 0, "t1_rets": [], "t3_rets": []}
@@ -272,12 +287,13 @@ def compute_broker_dna(
 
         for br in day_obj.get("branches") or []:
             bname = br.get("name", "未命名分點")
+            norm_role = auth_roles.get(bname, br.get("role", "VIP"))
             if bname not in broker_stats:
                 broker_stats[bname] = {
                     "name": bname,
                     "hq": br.get("hq") or br.get("brokerCode") or "",
                     "b": br.get("b") or br.get("branchCode") or "",
-                    "role": br.get("role", "VIP"),
+                    "role": norm_role,
                     "buy_events": 0,
                     "t1_price_samples": 0,
                     "t1_dump_samples": 0,
@@ -289,9 +305,7 @@ def compute_broker_dna(
                     "latest_buys": [],
                 }
             st = broker_stats[bname]
-            # 若較新日期的角色標籤有更新，保持同步
-            if br.get("role"):
-                st["role"] = br["role"]
+            st["role"] = norm_role
 
             picked = 0
             for item in br.get("buy") or []:
@@ -449,8 +463,6 @@ def build_track_b_report(
     archive_days_map: dict[str, Any] = cache.get("days") or {}
     archive_dates = sorted(archive_days_map.keys())
 
-    # 合併「本機歷史回補分點（broker_history）」＋「主站每日冷備份（daily_cache）」
-    # 同一天若兩邊都有，優先採用主站冷備份（含完整事件與價格）
     merged_broker_days: dict[str, Any] = {}
     backfill_only_count = 0
     for dt, h_obj in ((broker_hist or {}).get("days") or {}).items():
@@ -486,7 +498,12 @@ def build_track_b_report(
         broker_dates, merged_broker_days, all_dates, merged_prices, exclude_etf=True
     )
 
-    roles_set = sorted({b["role"] for b in brokers_all if b.get("role")})
+    # 依主站習慣排序角色膠囊（外資券商 → 波段型分點 → 隔日沖 → 其他）
+    role_priority = {"外資券商": 0, "波段型分點": 1, "隔日沖": 2}
+    roles_set = sorted(
+        {b["role"] for b in brokers_all if b.get("role")},
+        key=lambda r: (role_priority.get(r, 99), r),
+    )
 
     ev_keys = [
         ("notice", "注意股"),
@@ -571,8 +588,8 @@ def build_track_b_report(
 
 def main() -> None:
     session = requests.Session()
-    cache = load_gz_json(CACHE_FILE, {"schema_version": "3.5", "days": {}})
-    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.5", "days": {}})
+    cache = load_gz_json(CACHE_FILE, {"schema_version": "3.5.2", "days": {}})
+    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.5.2", "days": {}})
     tdcc_cache = load_gz_json(TDCC_CACHE_FILE, {"schema_version": "1.0", "weeks": {}})
     days_map: dict[str, Any] = cache.setdefault("days", {})
     weeks_map: dict[str, Any] = tdcc_cache.setdefault("weeks", {})
@@ -584,18 +601,26 @@ def main() -> None:
 
     if index_data:
         entries = extract_archive_entries(index_data)
+        recent_dates = {dt for dt, _, _ in entries[-2:]}
         print(f"主站冷備份索引共發現 {len(entries)} 個交易日。")
-        for trade_date, rel_path in entries:
-            need_upgrade = trade_date not in days_map or "mops_events" not in days_map[trade_date]
+        for trade_date, rel_path, expected_br in entries:
+            cached = days_map.get(trade_date)
+            cached_br = len(cached.get("branches") or []) if cached else 0
+            need_upgrade = (
+                cached is None
+                or "mops_events" not in cached
+                or (expected_br > 0 and cached_br != expected_br)
+                or trade_date in recent_dates
+            )
             if not need_upgrade:
                 continue
-            print(f"→ 同步主站冷備份：{trade_date}")
+            print(f"→ 同步／更新主站冷備份：{trade_date}（本機 {cached_br} 家 → 主站 {expected_br or '?'} 家）")
             raw_day = fetch_with_fallback(session, rel_path, is_gzip=True)
             if raw_day:
                 days_map[trade_date] = extract_compact_day(raw_day)
                 updated += 1
         if updated > 0:
-            cache["schema_version"] = "3.5"
+            cache["schema_version"] = "3.5.2"
             save_gz_json(CACHE_FILE, cache)
 
         for w in index_data.get("tdcc_weeks") or []:
@@ -637,7 +662,7 @@ def main() -> None:
     BROKER_API_FILE.write_text(json.dumps(api_payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
         f"軌道 B 完成：冷備份+{updated}、集保+{tdcc_updated}｜"
-        f"分點累計 {report['days_count']} 天（含歷史追溯 {report['broker_backfill_days']} 天），共 {report['broker_count']} 家分點。"
+        f"分點累計 {report['days_count']} 天（含歷史追溯 {report['broker_backfill_days']} 天），共 {report['broker_count']} 家分點（分類：{report['roles']}）。"
     )
 
 
