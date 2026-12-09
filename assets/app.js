@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.0 旗艦版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.5 金融專業版) */
 (function () {
   "use strict";
 
@@ -15,6 +15,7 @@
     slippagePct: 0.2,
     tradeQuery: "",
     brokerQuery: "",
+    brokerRoleFilter: "全部",
     excludeEtf: true,
     expandedBroker: null,
     portSelected: new Set(["inst_sync_breakout", "foreign_pullback_buy", "quiet_new_high"]),
@@ -103,18 +104,23 @@
       healthEl.innerHTML = "";
     } else {
       banner.className = "rounded-2xl border border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 px-4 py-3.5 text-xs sm:text-sm space-y-2";
-      const h = a.data_health || { days_count: a.days_count, target_days: 245, progress_pct: Math.min(100, Math.round(a.days_count / 245 * 100)), extra_days_count: 0 };
+      const targetDays = a.data_health?.target_days || 490;
+      const daysCount = a.data_health?.days_count || a.days_count || 0;
+      const pct = Math.min(100, +(daysCount / targetDays * 100).toFixed(1));
+      const oneYrDone = daysCount >= 245 ? "（已突破 1 年門檻，持續往 2025 年回補）" : "（每 3 小時自動補 18 天，目標 2 年 490 交易日）";
+      const extraCnt = a.data_health?.extra_days_count || 0;
       const rng = a.date_range?.length === 2 ? `${a.date_range[0]} ～ ${a.date_range[1]}` : "—";
       const bench = typeof a.benchmark_total_ret === "number" ? ` · 大盤等權基準 ${fmtPct(a.benchmark_total_ret)}` : "";
-      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span><strong>真實歷史回測</strong>：已累積 ${h.days_count} / ${h.target_days} 交易日（${rng}${bench}）</span>`;
+      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span><strong>真實歷史回測</strong>：已累積 ${daysCount} / ${targetDays} 交易日（${rng}${bench}）</span>`;
       metaEl.textContent = `更新時間：${a.generated_at}`;
       healthEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between text-[11px] opacity-85">
-          <span>1 年自動衝刺回補進度：<strong>${h.progress_pct}%</strong>（每 3 小時自動補 18 天，滿 1 年自動煞車）</span>
-          <span>含融資/當沖進階欄位：<strong>${h.extra_days_count}</strong> 天</span>
+          <span>2 年自動衝刺回補進度：<strong>${pct}%</strong> ${oneYrDone}</span>
+          <span>含融資/當沖進階欄位：<strong>${extraCnt}</strong> 天</span>
         </div>
-        <div class="w-full h-1.5 rounded-full bg-emerald-900/15 dark:bg-emerald-950 overflow-hidden">
-          <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${Math.min(100, h.progress_pct)}%"></div>
+        <div class="relative w-full h-1.5 rounded-full bg-emerald-900/15 dark:bg-emerald-950 overflow-hidden">
+          <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pct}%"></div>
+          <div class="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-300/70" style="left:50%" title="1年里程碑 (245交易日)"></div>
         </div>
       `;
     }
@@ -168,26 +174,28 @@
       renderRank();
     }));
 
-    const bench = typeof a.benchmark_total_ret === "number" ? a.benchmark_total_ret : 0;
     const rows = a.strategies.map((s) => ({ s, r: getStratHorizonRes(s, state.rankHorizon) }))
       .filter((x) => x.r)
       .sort((x, y) => y.r.total_ret_pct - x.r.total_ret_pct);
 
     const tbody = document.getElementById("rankTableBody");
     tbody.innerHTML = rows.map(({ s, r }) => {
-      const alpha = +(r.total_ret_pct - bench).toFixed(2);
       const wf = r.walk_forward?.verdict || "—";
       const wfShort = wf.includes("皆正") ? "前後穩健" : (wf.includes("轉弱") ? "後半轉弱" : (wf.includes("轉強") ? "近期轉強" : (wf.includes("累積") ? "累積中" : "偏弱")));
       const wfCls = wfShort === "前後穩健" ? "bg-rose-500/15 text-rose-600 dark:text-rose-300" : (wfShort === "累積中" ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "bg-slate-500/15 text-slate-500 dark:text-slate-400");
+      const cagr = typeof r.cagr_pct === "number" ? fmtPct(r.cagr_pct) : "—";
+      const calmar = typeof r.calmar_ratio === "number" ? r.calmar_ratio.toFixed(2) : "—";
+      const streak = typeof r.max_losing_streak === "number" ? `${r.max_losing_streak}連虧` : "—";
+      const kelly = typeof r.half_kelly_pct === "number" ? `${r.half_kelly_pct.toFixed(1)}%` : "—";
       return `
         <tr data-jump="${esc(s.id)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
           <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white">${esc(s.name)}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
           <td class="py-3 px-2 font-mono font-bold text-right ${twCls(r.total_ret_pct)}">${fmtPct(r.total_ret_pct)}</td>
-          <td class="py-3 px-2 font-mono font-semibold text-right ${twCls(alpha)}">${fmtPct(alpha)}</td>
+          <td class="py-3 px-2 font-mono font-semibold text-right ${twCls(r.cagr_pct)}">${cagr}</td>
           <td class="py-3 px-2 font-mono text-right tw-down">${fmtPct(r.mdd_pct, false)}</td>
-          <td class="py-3 px-2 font-mono text-right ${r.win_rate_pct >= 50 ? "tw-up" : "tw-down"}">${fmtRate(r.win_rate_pct)}</td>
-          <td class="py-3 px-2 font-mono text-right">${r.profit_factor ?? "—"}</td>
-          <td class="py-3 px-2 font-mono text-right">${r.sharpe_est ?? "—"}</td>
+          <td class="py-3 px-2 font-mono text-right"><span>${calmar}</span> <span class="text-slate-400 text-[11px]">/ ${r.sharpe_est ?? "—"}</span></td>
+          <td class="py-3 px-2 font-mono text-right"><span class="${r.win_rate_pct >= 50 ? "tw-up" : "tw-down"}">${fmtRate(r.win_rate_pct)}</span> <span class="text-slate-400 text-[11px]">/ ${r.profit_factor ?? "—"}</span></td>
+          <td class="py-3 px-2 font-mono text-right"><span class="tw-down">${streak}</span> <span class="text-slate-400 text-[11px]">/ ${kelly}</span></td>
           <td class="py-3 px-2 font-mono text-right">${r.trades} 筆 <span class="text-amber-500 text-[11px]">(漏${r.missed_limit_up})</span></td>
           <td class="py-3 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${wfCls}" title="${esc(wf)}">${wfShort}</span></td>
         </tr>
@@ -320,6 +328,22 @@
         <div class="text-xs text-slate-500 dark:text-slate-400">${k.label}</div>
         <div class="mt-1 text-xl font-bold font-mono ${k.cls}">${k.val}</div>
         <div class="mt-1 text-[11px] text-slate-400">${k.sub}</div>
+      </div>
+    `).join("");
+
+    // v3.5 機構級量化風控列
+    const riskCards = [
+      { label: "年化報酬率 (CAGR)", val: typeof res.cagr_pct === "number" ? fmtPct(res.cagr_pct) : "—", cls: twCls(res.cagr_pct), sub: "以 252 交易日折算" },
+      { label: "卡爾瑪比率 (Calmar)", val: typeof res.calmar_ratio === "number" ? res.calmar_ratio.toFixed(2) : "—", cls: (res.calmar_ratio || 0) >= 1 ? "tw-up" : "text-slate-700 dark:text-slate-200", sub: "年化報酬 ÷ |最大回撤|" },
+      { label: "歷史最大連虧", val: typeof res.max_losing_streak === "number" ? `${res.max_losing_streak} 連敗` : "—", cls: "tw-down", sub: "心理抗壓底線指標" },
+      { label: "半凱利建議單筆倉位", val: typeof res.half_kelly_pct === "number" ? `${res.half_kelly_pct.toFixed(1)}%` : "—", cls: "text-sky-600 dark:text-sky-400", sub: "保守資金控管參考上限" },
+      { label: "除權息缺口防護略過", val: `${res.corp_action_skipped ?? 0} 筆`, cls: "text-slate-700 dark:text-slate-300", sub: "排除未還原跳空假停損" },
+    ];
+    document.getElementById("riskStripA").innerHTML = riskCards.map((k) => `
+      <div class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 px-3.5 py-2.5">
+        <div class="text-[11px] text-slate-500 dark:text-slate-400">${k.label}</div>
+        <div class="mt-0.5 text-base font-bold font-mono ${k.cls}">${k.val}</div>
+        <div class="text-[10px] text-slate-400">${k.sub}</div>
       </div>
     `).join("");
 
@@ -533,7 +557,6 @@
     const stdD = Math.sqrt(blendedDaily.reduce((x, y) => x + (y - meanD) ** 2, 0) / nDays);
     const sharpe = stdD > 1e-9 ? +((meanD / stdD) * Math.sqrt(252)).toFixed(2) : 0;
 
-    // 計算單一策略平均 MDD 以顯示分散效益
     const avgSingleMdd = selectedIds.length
       ? +(selectedIds.reduce((s, id) => {
           const st = a.strategies.find((x) => x.id === id);
@@ -554,7 +577,6 @@
       </div>
     `).join("");
 
-    // 繪製混搭曲線
     const canvas = document.getElementById("portChart");
     if (canvas && typeof Chart !== "undefined") {
       const isDark = document.documentElement.classList.contains("dark");
@@ -581,7 +603,6 @@
       });
     }
 
-    // 相關性矩陣
     const strats = a.strategies;
     const head = strats.map((s) => `<th class="p-1.5 text-[11px] font-medium text-center text-slate-500 whitespace-nowrap">${esc(s.name.slice(0, 4))}</th>`).join("");
     const body = strats.map((s1) => {
@@ -676,23 +697,32 @@
     const target = b.unlock_target_days || 30;
     const pct = Math.min(100, Math.round((b.days_count / target) * 100));
     const rng = b.date_range?.length === 2 ? `${b.date_range[0]} ～ ${b.date_range[1]}` : "尚未有資料";
+    const brCount = b.broker_count || (b.brokers ? b.brokers.length : 27);
+    const countBadge = document.getElementById("brokerCountBadge");
+    if (countBadge) countBadge.textContent = String(brCount);
+
+    const archDays = typeof b.archive_days_count === "number" ? b.archive_days_count : b.days_count;
+    const bfDays = typeof b.broker_backfill_days === "number" ? b.broker_backfill_days : 0;
+    const breakdown = bfDays > 0
+      ? `（主站每日冷備份 ${archDays} 天 ＋ 歷史自動追溯 ${bfDays} 天）`
+      : `（含自動分批歷史追溯排程，每 4 小時補 3 天，目標近 45 個交易日）`;
 
     document.getElementById("trackBProgressCard").innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="flex items-center gap-2">
-            <h2 class="text-base font-bold">主站 v6.6 冷備份唯讀同步進度</h2>
+            <h2 class="text-base font-bold">軌道 B：VIP 分點歷史追溯與冷備份同步進度</h2>
             <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${b.sample_warning ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"}">
               ${b.sample_warning ? "樣本累積中／僅供參考" : "樣本達標（≥30天）"}
             </span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            已同步 <strong>${b.days_count}</strong> 個交易日（${rng}）· 滿 30 天自動解鎖高信度分點 DNA 評級。
+            目前追蹤 <strong>${brCount}</strong> 家 VIP 分點，已累計 <strong>${b.days_count}</strong> 個交易日（${rng}）${breakdown}
           </p>
         </div>
         <div class="text-right font-mono">
           <div class="text-xl font-bold">${b.days_count} / ${target} <span class="text-xs font-normal text-slate-400">天</span></div>
-          <div class="text-[11px] text-slate-400">完成度 ${pct}%</div>
+          <div class="text-[11px] text-slate-400">解鎖進度 ${pct}%</div>
         </div>
       </div>
       <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
@@ -700,9 +730,37 @@
       </div>
     `;
 
+    renderBrokerRolePills();
     renderBrokerTable();
     renderTdcc();
     renderCobuyAndEvents();
+  }
+
+  function renderBrokerRolePills() {
+    const b = state.trackB;
+    const wrap = document.getElementById("brokerRolePills");
+    if (!wrap || !b) return;
+    const rawList = (state.excludeEtf && b.brokers_no_etf) ? b.brokers_no_etf : (b.brokers || []);
+    const roleCounts = {};
+    rawList.forEach((x) => {
+      const r = x.role || "VIP";
+      roleCounts[r] = (roleCounts[r] || 0) + 1;
+    });
+    const roles = ["全部", ...(b.roles && b.roles.length ? b.roles : Object.keys(roleCounts))];
+    wrap.innerHTML = roles.map((r) => {
+      const cnt = r === "全部" ? rawList.length : (roleCounts[r] || 0);
+      const active = state.brokerRoleFilter === r;
+      const cls = active
+        ? "px-3 py-1 rounded-full text-xs font-semibold bg-rose-600 text-white shadow-sm"
+        : "px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
+      return `<button type="button" data-brole="${esc(r)}" class="${cls} transition">${esc(r)} <span class="opacity-75 font-mono">(${cnt})</span></button>`;
+    }).join("");
+
+    wrap.querySelectorAll("button[data-brole]").forEach((btn) => btn.addEventListener("click", () => {
+      state.brokerRoleFilter = btn.getAttribute("data-brole");
+      renderBrokerRolePills();
+      renderBrokerTable();
+    }));
   }
 
   function gradeBadgeHtml(code, label) {
@@ -719,7 +777,12 @@
     const b = state.trackB;
     const rawList = (state.excludeEtf && b.brokers_no_etf) ? b.brokers_no_etf : (b.brokers || []);
     const q = state.brokerQuery.trim().toLowerCase();
-    const list = q ? rawList.filter((x) => `${x.name} ${x.role} ${x.grade_label || ""} ${x.hq || ""}`.toLowerCase().includes(q)) : rawList;
+    const roleF = state.brokerRoleFilter;
+    const list = rawList.filter((x) => {
+      if (roleF !== "全部" && x.role !== roleF) return false;
+      if (q && !`${x.name} ${x.role} ${x.grade_label || ""} ${x.hq || ""}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
 
     const tbody = document.getElementById("brokerTableBody");
     if (!list.length) { tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">尚無符合條件之 VIP 分點統計</td></tr>`; return; }
@@ -868,6 +931,7 @@
     });
     document.getElementById("brokerExcludeEtf")?.addEventListener("change", (e) => {
       state.excludeEtf = e.target.checked;
+      renderBrokerRolePills();
       renderBrokerTable();
       renderCobuyAndEvents();
     });

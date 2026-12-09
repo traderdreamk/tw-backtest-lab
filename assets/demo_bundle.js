@@ -1,4 +1,4 @@
-/* v3.0 離線示範資料包（當真實資料尚未產出時自動啟用預覽） */
+/* v3.5 離線示範資料包（當真實資料尚未產出時自動啟用預覽） */
 (function () {
   function makeCurve(points, baseRet, ddFloor) {
     const out = [];
@@ -17,7 +17,8 @@
   const cfg = {
     initial_capital: 1000000, max_positions: 5, fee_rate: 0.001425, fee_discount: 0.28,
     min_fee: 20, tax_stock: 0.003, tax_etf: 0.001, slippage: 0.002,
-    stop_loss_pct: -7.0, take_profit_pct: 15.0, horizons: [1, 3, 5, 10],
+    stop_loss_pct: -7.0, take_profit_pct: 15.0, min_price: 10.0, min_turnover_twd: 20000000,
+    corp_action_gap_pct: -10.5, horizons: [1, 3, 5, 10],
   };
 
   function makeHorizon(base, h, idx, filtered) {
@@ -25,12 +26,18 @@
     const total = +(base.ret * mult).toFixed(2);
     const mdd = +(base.mdd * (0.65 + idx * 0.15) * (filtered ? 0.68 : 1.0)).toFixed(2);
     const trades = Math.max(15, Math.round(base.trades * (1.25 - idx * 0.12) * (filtered ? 0.82 : 1.0)));
+    const cagr = +(total * 1.03).toFixed(2);
+    const calmar = mdd < -0.1 ? +(cagr / Math.abs(mdd)).toFixed(2) : 0;
     return {
-      total_ret_pct: total, mdd_pct: mdd, win_rate_pct: +(base.wr + (idx - 1) * 1.6 + (filtered ? 2.1 : 0)).toFixed(1),
+      total_ret_pct: total, cagr_pct: cagr, mdd_pct: mdd, calmar_ratio: calmar,
+      win_rate_pct: +(base.wr + (idx - 1) * 1.6 + (filtered ? 2.1 : 0)).toFixed(1),
       avg_ret_pct: +(total / trades * 4.5).toFixed(2), avg_win_pct: 4.8, avg_loss_pct: -3.1,
       profit_factor: +(base.pf + (idx - 1) * 0.08 + (filtered ? 0.14 : 0)).toFixed(2),
       sharpe_est: +(1.1 + idx * 0.15 + (filtered ? 0.25 : 0)).toFixed(2),
-      trades, missed_limit_up: Math.max(1, Math.round(trades * 0.06)), skipped_bear: filtered ? 12 : 0, low_sample: trades < 30,
+      max_losing_streak: Math.max(2, 5 - (filtered ? 1 : 0)),
+      half_kelly_pct: +(Math.max(4, Math.min(22, (base.wr - 42) * 0.9))).toFixed(1),
+      trades, missed_limit_up: Math.max(1, Math.round(trades * 0.06)),
+      corp_action_skipped: 2, skipped_bear: filtered ? 12 : 0, low_sample: trades < 30,
       regime_stats: {
         "多頭": { trades: Math.round(trades * 0.52), win_rate: +(base.wr + 6.5).toFixed(1), avg_ret: +(1.9 + idx * 0.4).toFixed(2) },
         "盤整": { trades: Math.round(trades * 0.30), win_rate: +(base.wr - 2.0).toFixed(1), avg_ret: +(0.4 + idx * 0.15).toFixed(2) },
@@ -96,7 +103,7 @@
   window.DEMO_TRACK_A = {
     generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 245,
     date_range: ["2025-12-08", "2026-12-08"],
-    data_health: { days_count: 245, target_days: 245, progress_pct: 100, extra_days_count: 245, date_range: ["2025-12-08", "2026-12-08"] },
+    data_health: { days_count: 245, target_days: 490, one_year_target: 245, progress_pct: 50.0, extra_days_count: 245, date_range: ["2025-12-08", "2026-12-08"] },
     benchmark_total_ret: 8.5, config: cfg,
     portfolio: { horizon: "T+5", dates: demoDates, benchmark_daily_rets: demoDates.map((_, t) => +(Math.cos(t * 0.4) * 0.5 + 0.05).toFixed(3)), strategy_daily_rets: stratDaily },
     strategies: stratDefs.map((d) => makeStrat(...d)),
@@ -112,18 +119,22 @@
   };
 
   window.DEMO_TRACK_B = {
-    generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 1,
-    date_range: ["2026-12-07", "2026-12-07"], unlock_target_days: 30, sample_warning: true,
+    generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 5,
+    archive_days_count: 2, broker_backfill_days: 3, broker_count: 27,
+    roles: ["外資券商", "波段型分點", "隔日沖"],
+    date_range: ["2026-12-02", "2026-12-08"], unlock_target_days: 30, sample_warning: true,
     brokers: [
-      { name: "凱基-永和（示範）", hq: "9200", b: "9207", role: "波段主力", grade_label: "觀察累積中", grade_code: "accumulating", buy_events: 15, t1_samples: 10, reverse_dump_pct: 20.0, open_high_close_low_pct: 40.0, t1_avg_ret: 0.65, t3_avg_ret: 1.9, t5_avg_ret: 2.8, t3_win_rate: 60.0, low_sample: true, latest_buys: [{ code: "2330", name: "台積電", net: 420 }] },
-      { name: "元大-土城永寧（示範）", hq: "9800", b: "9812", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", buy_events: 15, t1_samples: 35, reverse_dump_pct: 78.0, open_high_close_low_pct: 68.0, t1_avg_ret: -1.1, t3_avg_ret: -0.5, t5_avg_ret: 0.2, t3_win_rate: 40.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
+      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", grade_label: "短線活躍分點", grade_code: "neutral", buy_events: 45, t1_samples: 36, reverse_dump_pct: 48.0, open_high_close_low_pct: 51.0, t1_avg_ret: 0.25, t3_avg_ret: 0.9, t5_avg_ret: 1.4, t3_win_rate: 54.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
+      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", grade_label: "波段護盤主力", grade_code: "swing_star", buy_events: 40, t1_samples: 34, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
+      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", buy_events: 55, t1_samples: 45, reverse_dump_pct: 78.0, open_high_close_low_pct: 68.0, t1_avg_ret: -1.1, t3_avg_ret: -0.5, t5_avg_ret: 0.2, t3_win_rate: 40.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
     ],
     brokers_no_etf: [
-      { name: "凱基-永和（示範）", hq: "9200", b: "9207", role: "波段主力", grade_label: "波段護盤主力", grade_code: "swing_star", buy_events: 11, t1_samples: 32, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 420 }] },
-      { name: "元大-土城永寧（示範）", hq: "9800", b: "9812", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", buy_events: 14, t1_samples: 35, reverse_dump_pct: 80.0, open_high_close_low_pct: 70.0, t1_avg_ret: -1.25, t3_avg_ret: -0.6, t5_avg_ret: 0.1, t3_win_rate: 38.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
+      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", grade_label: "短線活躍分點", grade_code: "neutral", buy_events: 40, t1_samples: 32, reverse_dump_pct: 46.0, open_high_close_low_pct: 50.0, t1_avg_ret: 0.30, t3_avg_ret: 1.0, t5_avg_ret: 1.6, t3_win_rate: 55.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
+      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", grade_label: "波段護盤主力", grade_code: "swing_star", buy_events: 36, t1_samples: 32, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
+      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", buy_events: 50, t1_samples: 42, reverse_dump_pct: 80.0, open_high_close_low_pct: 70.0, t1_avg_ret: -1.25, t3_avg_ret: -0.6, t5_avg_ret: 0.1, t3_win_rate: 38.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
     ],
-    cobuy_top: [{ pair: "凱基-永和 ＋ 永豐金-敦北", count: 3, t1_avg_ret: 0.9, t3_avg_ret: 2.1, t3_win_rate: 66.7, low_sample: true }],
-    cobuy_no_etf: [{ pair: "凱基-永和 ＋ 永豐金-敦北", count: 2, t1_avg_ret: 1.1, t3_avg_ret: 2.4, t3_win_rate: 66.7, low_sample: true }],
+    cobuy_top: [{ pair: "美林 ＋ 凱基-信義", count: 6, t1_avg_ret: 0.9, t3_avg_ret: 2.1, t3_win_rate: 66.7, low_sample: true }],
+    cobuy_no_etf: [{ pair: "美林 ＋ 凱基-信義", count: 5, t1_avg_ret: 1.1, t3_avg_ret: 2.4, t3_win_rate: 66.7, low_sample: true }],
     events: {
       notice: { label: "注意股", count: 35, t1_samples: 12, t1_avg_ret: -0.45, t3_avg_ret: 0.5, t5_avg_ret: 1.1, low_sample: true },
       disposal: { label: "處置股", count: 11, t1_samples: 5, t1_avg_ret: -1.1, t3_avg_ret: -0.7, t5_avg_ret: 0.2, low_sample: true },

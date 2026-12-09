@@ -32,10 +32,10 @@ jobs:
       - name: 更新近 5 日完整行情（日K+三大法人+融資融券+當沖比）
         run: python scripts/backfill_history.py --mode daily --max-days 5 --with-extra
 
-      - name: 唯讀同步主站 v6.6 冷備份、每週集保與 VIP 分點評級
+      - name: 唯讀同步主站冷備份、每週集保與動態 VIP 分點 DNA
         run: python scripts/sync_archive.py
 
-      - name: 重跑 v3.0 8 組策略、大盤濾網、樣本外驗證與沙盒股池
+      - name: 重跑 v3.5 8 組策略、專業風控指標與沙盒股池
         run: python scripts/run_backtest.py
 
       - name: 提交更新資料
@@ -46,6 +46,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "今日無新資料變更"
           else
-            git commit -m "data: 每日盤後同步行情、冷備份、集保與 v3.0 報表"
+            git commit -m "data: 每日盤後同步行情、冷備份、集保與 v3.5 報表"
             git push
           fi

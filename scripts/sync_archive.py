@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-軌道 B（v3.0）：唯讀同步主站 v6.6 壓縮冷備份與每週集保（TDCC）並計算：
-  1. 21 大 VIP 分點 DNA 自動評級（隔日沖警戒／波段護盤主力／短線活躍／觀察中）＋ 排除 ETF 雙視角
-  2. 輸出跨站共用輕量 API：data/results/broker_dna_api.json（供主站未來唯讀掛載分點勝率標籤）
-  3. 唯讀同步每週集保（data/archive/tdcc/YYYYMMDD.json.gz），追蹤千張大戶籌碼集中與發散
-  4. 注意股／處置股／MOPS 重大訊息事件研究 ＋ ETF 折溢價異常觀察
+軌道 B（v3.5 金融專業完全體）：
+  1. 唯讀同步主站 v6.6 壓縮冷備份與每週集保（TDCC）
+  2. 自動合併「本機歷史回補分點（broker_history.json.gz）」＋「主站每日冷備份（daily_cache.json.gz）」，
+     讓 27+ 家 VIP 分點 DNA 畫像與自動評級（隔日沖警戒／波段護盤主力／短線活躍）能快速累積至 ≥30 筆有效樣本
+  3. 動態偵測追蹤分點總數與角色分類（外資券商／波段型分點／隔日沖），不再寫死 21 家
+  4. 輸出跨站共用輕量 API：data/results/broker_dna_api.json
+  5. 注意股／處置股／MOPS 重大訊息事件研究 ＋ ETF 折溢價異常觀察
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 HISTORY_DIR = ROOT_DIR / "data" / "history"
 SYNC_DIR = ROOT_DIR / "data" / "archive_sync"
 CACHE_FILE = SYNC_DIR / "daily_cache.json.gz"
+BROKER_HIST_FILE = SYNC_DIR / "broker_history.json.gz"
 TDCC_CACHE_FILE = SYNC_DIR / "tdcc_cache.json.gz"
 RESULTS_DIR = ROOT_DIR / "data" / "results"
 OUT_FILE = RESULTS_DIR / "track_b.json"
@@ -32,7 +35,7 @@ PRIMARY_BASE = "https://traderdreamk.github.io/tw-stock-screener"
 FALLBACK_BASE = "https://raw.githubusercontent.com/traderdreamk/tw-stock-screener/main"
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/3.0 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/3.5 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -286,6 +289,9 @@ def compute_broker_dna(
                     "latest_buys": [],
                 }
             st = broker_stats[bname]
+            # 若較新日期的角色標籤有更新，保持同步
+            if br.get("role"):
+                st["role"] = br["role"]
 
             picked = 0
             for item in br.get("buy") or []:
@@ -434,13 +440,36 @@ def build_tdcc_summary(tdcc_cache: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_track_b_report(cache: dict[str, Any], tdcc_cache: dict[str, Any], sync_ok: bool) -> dict[str, Any]:
-    days_map: dict[str, Any] = cache.get("days") or {}
-    dates = sorted(days_map.keys())
-    n_days = len(dates)
+def build_track_b_report(
+    cache: dict[str, Any],
+    tdcc_cache: dict[str, Any],
+    sync_ok: bool,
+    broker_hist: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    archive_days_map: dict[str, Any] = cache.get("days") or {}
+    archive_dates = sorted(archive_days_map.keys())
+
+    # 合併「本機歷史回補分點（broker_history）」＋「主站每日冷備份（daily_cache）」
+    # 同一天若兩邊都有，優先採用主站冷備份（含完整事件與價格）
+    merged_broker_days: dict[str, Any] = {}
+    backfill_only_count = 0
+    for dt, h_obj in ((broker_hist or {}).get("days") or {}).items():
+        if h_obj.get("branches"):
+            merged_broker_days[dt] = {"branches": h_obj["branches"]}
+    for dt, d_obj in archive_days_map.items():
+        if d_obj.get("branches"):
+            merged_broker_days[dt] = d_obj
+
+    for dt in merged_broker_days:
+        if dt not in archive_days_map:
+            backfill_only_count += 1
+
+    broker_dates = sorted(merged_broker_days.keys())
+    n_broker_days = len(broker_dates)
+    n_archive_days = len(archive_dates)
 
     merged_prices = load_track_a_prices()
-    for dt, d_obj in days_map.items():
+    for dt, d_obj in archive_days_map.items():
         if dt not in merged_prices:
             merged_prices[dt] = d_obj.get("prices") or {}
         else:
@@ -450,8 +479,14 @@ def build_track_b_report(cache: dict[str, Any], tdcc_cache: dict[str, Any], sync
     all_dates = sorted(merged_prices.keys())
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
 
-    brokers_all, cobuy_all = compute_broker_dna(dates, days_map, all_dates, merged_prices, exclude_etf=False)
-    brokers_no_etf, cobuy_no_etf = compute_broker_dna(dates, days_map, all_dates, merged_prices, exclude_etf=True)
+    brokers_all, cobuy_all = compute_broker_dna(
+        broker_dates, merged_broker_days, all_dates, merged_prices, exclude_etf=False
+    )
+    brokers_no_etf, cobuy_no_etf = compute_broker_dna(
+        broker_dates, merged_broker_days, all_dates, merged_prices, exclude_etf=True
+    )
+
+    roles_set = sorted({b["role"] for b in brokers_all if b.get("role")})
 
     ev_keys = [
         ("notice", "注意股"),
@@ -463,8 +498,8 @@ def build_track_b_report(cache: dict[str, Any], tdcc_cache: dict[str, Any], sync
     ]
     ev_acc = {k: {"label": lbl, "count": 0, "t1": [], "t3": [], "t5": []} for k, lbl in ev_keys}
 
-    for dt in dates:
-        day_obj = days_map[dt]
+    for dt in archive_dates:
+        day_obj = archive_days_map[dt]
         d_idx = date_to_idx.get(dt, -1)
         p_t1 = merged_prices.get(all_dates[d_idx + 1]) if (d_idx >= 0 and d_idx + 1 < len(all_dates)) else None
         p_t3 = merged_prices.get(all_dates[d_idx + 3]) if (d_idx >= 0 and d_idx + 3 < len(all_dates)) else None
@@ -510,15 +545,20 @@ def build_track_b_report(cache: dict[str, Any], tdcc_cache: dict[str, Any], sync
         for k, est in ev_acc.items()
     }
 
-    latest_etf = days_map[dates[-1]].get("etf_anomalies", []) if dates else []
+    latest_etf = archive_days_map[archive_dates[-1]].get("etf_anomalies", []) if archive_dates else []
+    display_dates = broker_dates if broker_dates else archive_dates
 
     return {
         "generated_at": datetime.now(TZ_TW).strftime("%Y-%m-%d %H:%M"),
         "sync_ok": sync_ok,
-        "days_count": n_days,
-        "date_range": [dates[0], dates[-1]] if dates else [],
+        "days_count": n_broker_days,
+        "archive_days_count": n_archive_days,
+        "broker_backfill_days": backfill_only_count,
+        "broker_count": len(brokers_all),
+        "roles": roles_set,
+        "date_range": [display_dates[0], display_dates[-1]] if display_dates else [],
         "unlock_target_days": 30,
-        "sample_warning": n_days < 30,
+        "sample_warning": n_broker_days < 30,
         "brokers": brokers_all,
         "brokers_no_etf": brokers_no_etf,
         "cobuy_top": cobuy_all,
@@ -531,7 +571,8 @@ def build_track_b_report(cache: dict[str, Any], tdcc_cache: dict[str, Any], sync
 
 def main() -> None:
     session = requests.Session()
-    cache = load_gz_json(CACHE_FILE, {"schema_version": "3.0", "days": {}})
+    cache = load_gz_json(CACHE_FILE, {"schema_version": "3.5", "days": {}})
+    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.5", "days": {}})
     tdcc_cache = load_gz_json(TDCC_CACHE_FILE, {"schema_version": "1.0", "weeks": {}})
     days_map: dict[str, Any] = cache.setdefault("days", {})
     weeks_map: dict[str, Any] = tdcc_cache.setdefault("weeks", {})
@@ -554,10 +595,9 @@ def main() -> None:
                 days_map[trade_date] = extract_compact_day(raw_day)
                 updated += 1
         if updated > 0:
-            cache["schema_version"] = "3.0"
+            cache["schema_version"] = "3.5"
             save_gz_json(CACHE_FILE, cache)
 
-        # 同步每週集保（TDCC）
         for w in index_data.get("tdcc_weeks") or []:
             w_str = w.get("week") if isinstance(w, dict) else str(w)
             if not w_str or w_str in weeks_map:
@@ -570,14 +610,14 @@ def main() -> None:
         if tdcc_updated > 0:
             save_gz_json(TDCC_CACHE_FILE, tdcc_cache)
 
-    report = build_track_b_report(cache, tdcc_cache, sync_ok)
+    report = build_track_b_report(cache, tdcc_cache, sync_ok, broker_hist=broker_hist)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     OUT_FILE.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 產出跨站精簡分點 DNA API（供主站選股戰情室未來唯讀引用）
     api_payload = {
         "generated_at": report["generated_at"],
         "days_count": report["days_count"],
+        "broker_count": report["broker_count"],
         "sample_warning": report["sample_warning"],
         "brokers": {
             b["name"]: {
@@ -595,7 +635,10 @@ def main() -> None:
         },
     }
     BROKER_API_FILE.write_text(json.dumps(api_payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"軌道 B 完成：日備份+{updated}、集保+{tdcc_updated}，累計 {report['days_count']} 天。")
+    print(
+        f"軌道 B 完成：冷備份+{updated}、集保+{tdcc_updated}｜"
+        f"分點累計 {report['days_count']} 天（含歷史追溯 {report['broker_backfill_days']} 天），共 {report['broker_count']} 家分點。"
+    )
 
 
 if __name__ == "__main__":

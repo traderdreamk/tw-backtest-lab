@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-軌道 A（v3.0 旗艦版）：寫實台股策略回測引擎
-新增功能：
-  1. data_health：1 年歷史回補進度條與進階欄位（融資/當沖）覆蓋率
-  2. 大盤空頭濾網對照（regime_filter=False 全時段 vs regime_filter=True 空頭段空手）
-  3. 前後半段樣本外驗證（Walk-Forward Split：IS vs OOS 穩健度自動評語）
-  4. 多策略混搭資料輸出（對齊每日報酬序列，供前端即時計算合併權益曲線與相關性矩陣）
-  5. 近 90 日自訂沙盒特徵池（含融資增減與當沖比）
+軌道 A（v3.5 金融專業完全體）：寫實台股策略回測引擎
+v3.5 專業量化風控升級：
+  1. 目標回測深度升級至 2 年（490 交易日，涵蓋 2025～2026 完整多空頭循環）
+  2. 流動性與雞蛋水餃股濾網（股價 ≥ 10 元 且 日成交值 ≥ 2,000 萬元），排除低價冷門股假績效
+  3. 除權息／減資未還原跳空防護網（隔夜開盤跳空 ≤ -10.5% 自動略過並計數，杜絕假停損污染 MDD）
+  4. 機構級風控指標：年化報酬率（CAGR）、卡爾瑪比率（Calmar Ratio）、最大連虧筆數、半凱利建議單筆倉位 %
+  5. 保留大盤空頭濾網、前後半段樣本外驗證（Walk-Forward）、多策略混搭與近 90 日自訂沙盒池
 """
 
 from __future__ import annotations
@@ -37,6 +37,9 @@ DEFAULT_CONFIG = {
     "slippage": 0.002,
     "stop_loss_pct": -7.0,
     "take_profit_pct": 15.0,
+    "min_price": 10.0,
+    "min_turnover_twd": 20_000_000,
+    "corp_action_gap_pct": -10.5,
     "horizons": [1, 3, 5, 10],
 }
 
@@ -112,6 +115,7 @@ def build_market_regime_and_benchmark(
             (bar["c"] - prev_day[code]["c"]) / prev_day[code]["c"]
             for code, bar in cur_day.items()
             if code in prev_day and prev_day[code]["c"] > 0 and bar["vol"] >= 300
+            and abs((bar["c"] - prev_day[code]["c"]) / prev_day[code]["c"]) <= 0.105
         ]
         avg_ret = sum(rets) / len(rets) if rets else 0.0
         cur_val *= (1.0 + avg_ret)
@@ -142,8 +146,16 @@ def is_limit_up_locked(bar: dict[str, Any], prev_close: float) -> bool:
     return (bar["o"] == bar["h"] == bar["l"]) and ((bar["o"] - prev_close) / prev_close * 100.0 >= 9.5)
 
 
+def is_corp_action_gap(bar: dict[str, Any], prev_close: float, threshold_pct: float = -10.5) -> bool:
+    """台股單日漲跌幅上限為 ±10%；若隔夜開盤跳空跌逾 10.5%，幾乎必為除權息或減資未還原缺口。"""
+    if prev_close <= 0 or bar["o"] <= 0:
+        return False
+    gap_pct = (bar["o"] - prev_close) / prev_close * 100.0
+    return gap_pct <= threshold_pct
+
+
 def precompute_signals_and_sandbox(
-    dates: list[str], market_data: dict[str, dict[str, dict[str, Any]]]
+    dates: list[str], market_data: dict[str, dict[str, dict[str, Any]]], cfg: dict[str, Any] = DEFAULT_CONFIG
 ) -> tuple[dict[str, dict[str, list[tuple[str, float]]]], list[list[Any]]]:
     signals: dict[str, dict[str, list[tuple[str, float]]]] = {
         m["id"]: defaultdict(list) for m in STRATEGIES_META
@@ -153,6 +165,8 @@ def precompute_signals_and_sandbox(
         for code, bar in market_data[dt].items():
             stock_series[code].append((d_idx, bar))
 
+    min_price = float(cfg.get("min_price", 10.0))
+    min_turnover = float(cfg.get("min_turnover_twd", 20_000_000))
     sandbox_start_idx = max(20, len(dates) - 90)
     sandbox_rows: list[list[Any]] = []
 
@@ -172,6 +186,11 @@ def precompute_signals_and_sandbox(
             dt = dates[d_idx]
             prev_c = closes[i - 1]
             if prev_c <= 0 or bar["c"] <= 0:
+                continue
+
+            # v3.5 流動性與雞蛋水餃股濾網：排除股價 < 10 元或日成交值 < 2,000 萬元的冷門低價股
+            turnover_twd = bar["c"] * bar["vol"] * 1000.0
+            if bar["c"] < min_price or turnover_twd < min_turnover:
                 continue
 
             pct = (bar["c"] - prev_c) / prev_c * 100.0
@@ -217,6 +236,8 @@ def precompute_signals_and_sandbox(
 
             if d_idx >= sandbox_start_idx and bar["vol"] >= 1500 and i + 1 < n and seq[i + 1][0] == d_idx + 1:
                 b1 = seq[i + 1][1]
+                if is_corp_action_gap(b1, bar["c"], float(cfg.get("corp_action_gap_pct", -10.5))):
+                    continue
                 locked = 1 if is_limit_up_locked(b1, bar["c"]) else 0
                 o1 = b1["o"]
                 if o1 > 0:
@@ -268,11 +289,13 @@ def simulate_strategy(
 ) -> dict[str, Any]:
     max_pos = cfg["max_positions"]
     slot_budget = cfg["initial_capital"] / max_pos
+    gap_thresh = float(cfg.get("corp_action_gap_pct", -10.5))
 
     active_positions: list[dict[str, Any]] = []
     closed_trades: list[dict[str, Any]] = []
     missed_limit_up = 0
     skipped_bear = 0
+    corp_action_skipped = 0
     equity = float(cfg["initial_capital"])
     peak_equity = equity
     max_dd = 0.0
@@ -282,6 +305,7 @@ def simulate_strategy(
 
     for d_idx, dt in enumerate(dates):
         cur_day = market_data[dt]
+        prev_day = market_data[dates[d_idx - 1]] if d_idx > 0 else {}
 
         still_open = []
         for pos in active_positions:
@@ -289,6 +313,13 @@ def simulate_strategy(
             bar = cur_day.get(code)
             if not bar:
                 still_open.append(pos)
+                continue
+
+            # v3.5 除權息／減資未還原跳空防護網：持倉期間若遇非自然跌停跳空（≤ -10.5%），
+            # 中性排除該筆未還原失真交易，避免假停損扭曲勝率與 MDD
+            prev_bar = prev_day.get(code)
+            if prev_bar and is_corp_action_gap(bar, prev_bar["c"], gap_thresh):
+                corp_action_skipped += 1
                 continue
 
             pos["held_days"] += 1
@@ -327,7 +358,6 @@ def simulate_strategy(
 
         if d_idx > 0:
             prev_dt = dates[d_idx - 1]
-            prev_day = market_data[prev_dt]
             held_codes = {p["code"] for p in active_positions}
 
             if avoid_bear and regime.get(prev_dt) == "空頭":
@@ -344,6 +374,9 @@ def simulate_strategy(
                         continue
                     if is_limit_up_locked(bar, prev_bar["c"]):
                         missed_limit_up += 1
+                        continue
+                    if is_corp_action_gap(bar, prev_bar["c"], gap_thresh):
+                        corp_action_skipped += 1
                         continue
                     active_positions.append({
                         "code": code, "name": bar["name"],
@@ -382,6 +415,29 @@ def simulate_strategy(
     avg_win = round(sum(wins) / len(wins), 2) if wins else 0.0
     avg_loss = round(sum(losses) / len(losses), 2) if losses else 0.0
 
+    # v3.5 機構級風控指標：年化報酬率（CAGR）、卡爾瑪比率（Calmar）、最大連虧筆數、半凱利倉位 %
+    n_days = max(len(dates), 1)
+    eq_ratio = max(equity / cfg["initial_capital"], 0.01)
+    cagr_pct = round((eq_ratio ** (252.0 / n_days) - 1.0) * 100.0, 2)
+    calmar_ratio = round(cagr_pct / abs(max_dd), 2) if max_dd < -0.1 else (9.99 if cagr_pct > 0 else 0.0)
+
+    max_losing_streak = 0
+    cur_streak = 0
+    for t in closed_trades:
+        if t["net_ret"] <= 0:
+            cur_streak += 1
+            max_losing_streak = max(max_losing_streak, cur_streak)
+        else:
+            cur_streak = 0
+
+    if n_trades >= 10 and avg_win > 0 and avg_loss < 0:
+        p = len(wins) / n_trades
+        b = avg_win / abs(avg_loss)
+        full_kelly = p - (1.0 - p) / b
+        half_kelly_pct = round(max(0.0, min(50.0, full_kelly * 50.0)), 1)
+    else:
+        half_kelly_pct = 0.0
+
     daily_rets_pct = [0.0]
     for i in range(1, len(daily_eq_vals)):
         prev_e = daily_eq_vals[i - 1]
@@ -403,7 +459,6 @@ def simulate_strategy(
             "avg_ret": round(sum(sub) / len(sub), 2) if sub else None,
         }
 
-    # 前後半段樣本外驗證（Walk-Forward Split）
     mid_date = dates[len(dates) // 2]
     is_trades = [t["net_ret"] for t in closed_trades if t["entry_date"] < mid_date]
     oos_trades = [t["net_ret"] for t in closed_trades if t["entry_date"] >= mid_date]
@@ -438,15 +493,20 @@ def simulate_strategy(
 
     res = {
         "total_ret_pct": total_ret,
+        "cagr_pct": cagr_pct,
         "mdd_pct": round(max_dd, 2),
+        "calmar_ratio": calmar_ratio,
         "win_rate_pct": win_rate,
         "avg_ret_pct": avg_ret,
         "avg_win_pct": avg_win,
         "avg_loss_pct": avg_loss,
         "profit_factor": profit_factor,
         "sharpe_est": sharpe,
+        "max_losing_streak": max_losing_streak,
+        "half_kelly_pct": half_kelly_pct,
         "trades": n_trades,
         "missed_limit_up": missed_limit_up,
+        "corp_action_skipped": corp_action_skipped,
         "skipped_bear": skipped_bear,
         "low_sample": n_trades < 30,
         "regime_stats": regime_stats,
@@ -468,11 +528,12 @@ def simulate_strategy(
 def main() -> None:
     dates, market_data, extra_days = load_all_history()
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    target_days = 245
+    target_days = 490  # 2 年（涵蓋 2025 + 2026 約 490 個交易日）
 
     data_health = {
         "days_count": len(dates),
         "target_days": target_days,
+        "one_year_target": 245,
         "progress_pct": min(100, round(len(dates) / target_days * 100, 1)) if target_days else 0,
         "extra_days_count": extra_days,
         "date_range": [dates[0], dates[-1]] if dates else [],
@@ -494,9 +555,9 @@ def main() -> None:
         print(out["message"])
         return
 
-    print(f"載入 {len(dates)} 個交易日（含進階欄位 {extra_days} 天），開始計算 v3.0 旗艦回測...")
+    print(f"載入 {len(dates)} 個交易日（含進階欄位 {extra_days} 天），開始計算 v3.5 金融專業回測...")
     regime, bench_ret, bench_daily = build_market_regime_and_benchmark(dates, market_data)
-    signals, sandbox_rows = precompute_signals_and_sandbox(dates, market_data)
+    signals, sandbox_rows = precompute_signals_and_sandbox(dates, market_data, DEFAULT_CONFIG)
 
     sl_grid = [-4.0, -7.0, -10.0, -15.0]
     h_grid = DEFAULT_CONFIG["horizons"]
@@ -577,7 +638,7 @@ def main() -> None:
         "rows": sandbox_rows,
     }
     SANDBOX_FILE.write_text(json.dumps(sandbox_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"v3.0 回測完成！報表：{OUT_FILE}｜沙盒池：{len(sandbox_rows)} 筆")
+    print(f"v3.5 回測完成！報表：{OUT_FILE}｜沙盒池：{len(sandbox_rows)} 筆")
 
 
 if __name__ == "__main__":

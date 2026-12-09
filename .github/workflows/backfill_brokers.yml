@@ -1,0 +1,64 @@
+name: 軌道B 分點歷史分批回補 (Backfill VIP Brokers)
+
+on:
+  schedule:
+    # 每 4 小時自動往回補 3 個交易日的全名單 VIP 分點（目標近 45 個交易日），補滿後 5 秒自動煞車
+    - cron: '45 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      max_days:
+        description: '本次最多往回補幾個交易日（27家分點×3天約 4~5 分鐘）'
+        required: false
+        default: '3'
+      target_days:
+        description: '最多往回追溯幾個交易日（建議 40~60，免費源保留近2~3個月）'
+        required: false
+        default: '45'
+
+concurrency:
+  group: tw-lab-data-lock
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  backfill-brokers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: 取得最新程式碼
+        uses: actions/checkout@v4
+
+      - name: 設定 Python 環境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安裝套件
+        run: pip install -r requirements.txt
+
+      - name: 分批追溯 27+ 家 VIP 分點歷史買賣超
+        id: bfb
+        run: |
+          python scripts/backfill_brokers.py \
+            --max-days "${{ github.event.inputs.max_days || '3' }}" \
+            --target-days "${{ github.event.inputs.target_days || '45' }}" \
+            --write-status-file /tmp/bfb_added.txt
+          echo "added=$(cat /tmp/bfb_added.txt 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
+
+      - name: 重新彙整軌道 B 分點 DNA 與評級（僅於有新資料時執行）
+        if: steps.bfb.outputs.added != '0'
+        run: python scripts/sync_archive.py
+
+      - name: 提交更新資料
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --staged --quiet; then
+            echo "分點歷史已達目標或無新資料（自動煞車）"
+          else
+            git commit -m "data: 軌道B追溯分點歷史 (+${{ steps.bfb.outputs.added }}天) 並更新 DNA 評級"
+            git push
+          fi
