@@ -1,216 +1,217 @@
 {
-  "generated_at": "2026-12-09 12:56",
+  "generated_at": "2026-12-09 16:30",
   "days_count": 2,
+  "broker_count": 21,
   "sample_warning": true,
   "brokers": {
     "凱基-永和": {
       "hq": "9200",
       "b": "9207",
       "role": "波段主力",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 20.0,
-      "t1_avg_ret": 3.08,
+      "t1_avg_ret": 1.96,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "永豐金-敦北": {
       "hq": "9A00",
       "b": "0039004100380039",
       "role": "主力分點",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 26.7,
-      "t1_avg_ret": 2.41,
+      "t1_avg_ret": 0.42,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "元大-土城永寧": {
       "hq": "9800",
       "b": "9875",
       "role": "隔日沖",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 40.0,
-      "t1_avg_ret": 3.22,
+      "t1_avg_ret": 1.85,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "富邦": {
       "hq": "9600",
       "b": "9600",
       "role": "總公司/法人",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 0.0,
-      "t1_avg_ret": 2.32,
+      "t1_avg_ret": 0.24,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "凱基-松山": {
       "hq": "9200",
       "b": "9217",
       "role": "隔日沖",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 46.7,
-      "t1_avg_ret": 2.14,
+      "t1_avg_ret": 1.21,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "凱基": {
       "hq": "9200",
       "b": "9200",
       "role": "總公司/法人",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 6.7,
-      "t1_avg_ret": 1.45,
+      "t1_avg_ret": 0.46,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "凱基-市政": {
       "hq": "9200",
       "b": "9239",
       "role": "隔日沖",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 26.7,
-      "t1_avg_ret": 2.15,
+      "t1_avg_ret": 1.65,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "凱基-信義": {
       "hq": "9200",
       "b": "9216",
       "role": "波段主力",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 33.3,
-      "t1_avg_ret": 4.41,
+      "t1_avg_ret": 2.11,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "富邦-建國": {
       "hq": "9600",
       "b": "9658",
       "role": "隔日沖",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 13.3,
-      "t1_avg_ret": 2.18,
+      "t1_avg_ret": 1.31,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "群益金鼎-大安": {
       "hq": "9100",
       "b": "0039003100380065",
       "role": "主力分點",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 40.0,
-      "t1_avg_ret": 2.81,
+      "t1_avg_ret": 1.27,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "國票-安和": {
       "hq": "7790",
       "b": "003700370039005a",
       "role": "隔日沖",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 20.0,
-      "t1_avg_ret": 3.73,
+      "t1_avg_ret": 2.23,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "元大": {
       "hq": "9800",
       "b": "9800",
       "role": "總公司/法人",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 26.7,
-      "t1_avg_ret": 1.49,
+      "t1_avg_ret": 0.07,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "統一": {
       "hq": "5850",
       "b": "5850",
       "role": "總公司/法人",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 26.7,
-      "t1_avg_ret": 1.84,
+      "t1_avg_ret": 1.18,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "統一-台中": {
       "hq": "5850",
       "b": "5852",
       "role": "主力分點",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 26.7,
-      "t1_avg_ret": 1.78,
+      "t1_avg_ret": 1.42,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "凱基-三多": {
       "hq": "9200",
       "b": "9275",
       "role": "隔日沖",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 20.0,
-      "t1_avg_ret": 2.19,
+      "t1_avg_ret": 0.78,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "國票-敦北法人": {
       "hq": "7790",
       "b": "0037003700390063",
       "role": "外資/法人",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 40.0,
-      "t1_avg_ret": 1.17,
+      "t1_avg_ret": 0.46,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "凱基-城中": {
       "hq": "9200",
       "b": "9227",
       "role": "隔日沖",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 46.7,
-      "t1_avg_ret": 1.74,
+      "t1_avg_ret": 0.95,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "統一-城中": {
       "hq": "5850",
       "b": "5854",
       "role": "波段主力",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 33.3,
-      "t1_avg_ret": 2.01,
+      "t1_avg_ret": 0.43,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "富邦-新店": {
       "hq": "9600",
       "b": "9661",
       "role": "主力分點",
-      "grade": "觀察累積中",
-      "grade_code": "accumulating",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "reverse_dump_pct": 20.0,
-      "t1_avg_ret": 2.35,
+      "t1_avg_ret": 0.94,
       "t3_avg_ret": null,
-      "samples": 15
+      "samples": 30
     },
     "凱基-台北": {
       "hq": "9200",
@@ -219,9 +220,9 @@
       "grade": "觀察累積中",
       "grade_code": "accumulating",
       "reverse_dump_pct": 14.3,
-      "t1_avg_ret": 1.59,
+      "t1_avg_ret": 0.46,
       "t3_avg_ret": null,
-      "samples": 14
+      "samples": 27
     },
     "群益金鼎": {
       "hq": "9100",
@@ -230,9 +231,9 @@
       "grade": "觀察累積中",
       "grade_code": "accumulating",
       "reverse_dump_pct": 14.3,
-      "t1_avg_ret": 1.74,
+      "t1_avg_ret": 1.01,
       "t3_avg_ret": null,
-      "samples": 7
+      "samples": 14
     }
   }
 }
