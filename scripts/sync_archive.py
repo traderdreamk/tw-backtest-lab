@@ -22,7 +22,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "3.7"
+ENGINE_VERSION = "3.8"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -40,7 +40,7 @@ PRIMARY_BASE = "https://traderdreamk.github.io/tw-stock-screener"
 FALLBACK_BASE = "https://raw.githubusercontent.com/traderdreamk/tw-stock-screener/main"
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/3.7 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/3.8 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 

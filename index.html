@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v3.7｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v3.8｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -44,7 +44,7 @@
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v3.7 可信度強化版</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v3.8 機構級雙口徑校準版</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
             TW Chip &amp; Broker Backtest Lab · 100% 免費量化研究站
@@ -100,6 +100,7 @@
           <p class="text-xs text-slate-500 dark:text-slate-400">嚴格整張現金帳本（100萬分5檔、買不起1張跳過）、除權息前結算、一字跌停延後出場、MTM 淨值全口徑一致；點任一列可深檢</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
+          <div id="globalSizingPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1" title="切換 100 萬嚴格整張實戰模式 vs 零股等額研究模式（消除 200 元低價股選擇偏差）"></div>
           <label class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 cursor-pointer">
             <input id="globalRegimeFilter" type="checkbox" class="accent-sky-500 w-4 h-4" />
             <span>開啟大盤濾網（空頭段空手）</span>
@@ -148,6 +149,7 @@
             <div id="strategyPills" class="mt-2 flex flex-wrap gap-2"></div>
           </div>
           <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <div id="deepSizingPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1"></div>
             <label class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 cursor-pointer">
               <input id="deepRegimeFilter" type="checkbox" class="accent-sky-500 w-4 h-4" />
               <span>空頭段空手</span>
@@ -483,7 +485,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v3.7 回測引擎採用<strong>嚴格整張現金帳本</strong>（100 萬分 5 檔，單張買不起即跳過）、除權息前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與全市場等權重基準；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v3.8 機構級雙口徑回測引擎提供「嚴格整張（100萬小資）」與「零股等額（無200元高價股偏差）」雙模式對照，並採用<strong>嚴格整張現金帳本</strong>（100 萬分 5 檔，單張買不起即跳過）、除權息前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與全市場等權重基準；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
     </footer>
   </main>
 

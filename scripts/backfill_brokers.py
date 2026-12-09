@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-軌道 B（v3.5.2）：27+ 家 VIP 分點歷史買賣超分批追溯器（100% 免費免金鑰）
-修正：優先從主站遠端最新冷備份即時讀取分點名單（確保包含最新 5 家外資券商與正確角色分類），
-      且若本機某日歷史分點家數不足（例如舊版只抓到 21 家），會自動重補齊至最新全名單。
+軌道 B（v3.8）：27+ 家 VIP 分點歷史買賣超分批追溯器（100% 免費免金鑰，多鏡像備援）
+v3.8 升級：
+  - 新增 3 組 MoneyDJ 體系券商分點鏡像自動備援（富邦 → 國泰 → MoneyDJ），防止單一鏡像擋 GitHub 雲端 IP 導致 bf=0
+  - 保留主站遠端最新名單同步與分點家數不足自動補齊機制
 """
 
 from __future__ import annotations
@@ -29,20 +30,23 @@ BROKER_HIST_FILE = SYNC_DIR / "broker_history.json.gz"
 PRIMARY_BASE = "https://traderdreamk.github.io/tw-stock-screener"
 FALLBACK_BASE = "https://raw.githubusercontent.com/traderdreamk/tw-stock-screener/main"
 
-FUBON_URL = "https://fubon-ebrokerdj.fbs.com.tw/z/zg/zgb/zgb0.djhtm"
+BROKER_MIRRORS = [
+    "https://fubon-ebrokerdj.fbs.com.tw/z/zg/zgb/zgb0.djhtm",
+    "https://djinfo.cathaysec.com.tw/z/zg/zgb/zgb0.djhtm",
+    "https://justdata.moneydj.com/z/zg/zgb/zgb0.djhtm",
+]
 
 HEADERS_WEB = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
     ),
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.5",
-    "Referer": "https://fubon-ebrokerdj.fbs.com.tw/z/zg/zgb/zgb0.djhtm",
 }
 
 HEADERS_ARCHIVE = {
-    "User-Agent": "tw-backtest-lab/3.5.2 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/3.8 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -112,8 +116,6 @@ def load_trading_dates_from_history(target_days: int) -> list[str]:
 
 
 def discover_vip_brokers(session: requests.Session) -> list[dict[str, str]]:
-    """優先從主站遠端最新冷備份即時取得最新 VIP 分點名單，確保外資券商與角色分類永遠與主站一致。"""
-    # 1. 優先讀取主站遠端最新冷備份
     for base in (PRIMARY_BASE, FALLBACK_BASE):
         try:
             idx_resp = session.get(f"{base}/data/archive/index.json", headers=HEADERS_ARCHIVE, timeout=20)
@@ -150,7 +152,6 @@ def discover_vip_brokers(session: requests.Session) -> list[dict[str, str]]:
         except Exception:
             continue
 
-    # 2. 次選本機 daily_cache.json.gz
     daily_cache = load_gz_json(DAILY_CACHE_FILE, {})
     days_map = daily_cache.get("days") or {}
     if days_map:
@@ -262,9 +263,11 @@ def fetch_broker_day(
         "e": trade_date,
         "f": trade_date,
     }
-    for attempt in range(2):
+    for mirror_url in BROKER_MIRRORS:
+        hdrs = dict(HEADERS_WEB)
+        hdrs["Referer"] = mirror_url
         try:
-            resp = session.get(FUBON_URL, params=params, headers=HEADERS_WEB, timeout=20)
+            resp = session.get(mirror_url, params=params, headers=hdrs, timeout=18)
             if resp.status_code == 200 and resp.content:
                 try:
                     text = resp.content.decode("cp950", errors="replace")
@@ -280,16 +283,13 @@ def fetch_broker_day(
                         "buy": buys,
                         "sell": sells,
                     }
-                return None
         except Exception:
-            pass
-        if attempt == 0:
-            time.sleep(2.0)
+            continue
     return None
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="軌道 B VIP 分點歷史買賣超分批追溯器")
+    parser = argparse.ArgumentParser(description="軌道 B VIP 分點歷史買賣超分批追溯器 (v3.8 多鏡像)")
     parser.add_argument("--max-days", type=int, default=3, help="本次最多往回補幾個交易日（預設 3）")
     parser.add_argument("--target-days", type=int, default=45, help="目標追溯交易日數（預設 45）")
     parser.add_argument("--write-status-file", type=str, default="", help="將本次新增天數寫入指定文字檔")
@@ -304,8 +304,8 @@ def main() -> None:
             Path(args.write_status_file).write_text("0", encoding="utf-8")
         return
 
-    daily_cache = load_gz_json(DAILY_CACHE_FILE, {"schema_version": "3.5.2", "days": {}})
-    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.5.2", "days": {}})
+    daily_cache = load_gz_json(DAILY_CACHE_FILE, {"schema_version": "3.8", "days": {}})
+    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.8", "days": {}})
 
     min_complete_cnt = max(3, len(brokers) - 3)
     existing_dates: set[str] = set()
@@ -335,19 +335,19 @@ def main() -> None:
     hist_days = broker_hist.setdefault("days", {})
 
     for dt in missing_dates[: args.max_days]:
-        print(f"→ 開始追溯 {dt}（共 {len(brokers)} 家 VIP 分點）...")
+        print(f"→ 開始追溯 {dt}（共 {len(brokers)} 家 VIP 分點，3 鏡像備援）...")
         day_branches: list[dict[str, Any]] = []
         for idx, br in enumerate(brokers, start=1):
             rec = fetch_broker_day(session, br, dt)
             if rec:
                 day_branches.append(rec)
             if idx < len(brokers):
-                time.sleep(random.uniform(1.6, 2.8))
+                time.sleep(random.uniform(1.4, 2.4))
 
         if len(day_branches) >= max(3, len(brokers) // 4):
             hist_days[dt] = {
                 "trade_date": dt,
-                "source": "fubon_backfill",
+                "source": "moneydj_multi_mirror_backfill",
                 "branches": day_branches,
             }
             broker_hist["updated_at"] = datetime.now(TZ_TW).strftime("%Y-%m-%d %H:%M")

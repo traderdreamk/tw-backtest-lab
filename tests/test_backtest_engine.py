@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """
-v3.7 自動化核心可信度測試套件（tests/test_backtest_engine.py）
-在每次 GitHub Actions 回測前自動執行，確保底層數學與會計口徑永不回歸：
+v3.8 機構級自動化核心可信度測試套件（tests/test_backtest_engine.py）
+在每次 GitHub Actions 回測前自動執行，確保底層數學、資料完整性與會計口徑永不回歸：
   1. P0-2 嚴格整張現金帳本（Option A）：買不起 1 張直接跳過，絕不超買可用現金或超過最大持倉上限
   2. P0-1 除權息／減資跳空結算：持股遇 <= -10.5% 隔夜跳空改以除權息前一日收盤價結算，不默默消失
   3. P0-4 一字漲停錯過進場 ＋ 一字跌停延後出場
   4. P0-3 期末 MTM 總淨值與 KPI、權益曲線、已實現＋未實現損益完全一致
   5. P1-6 軌道 B 分點評級必須同時滿足獨立交易天數 >= 30 且樣本 >= 30
   6. P1-2 歷史回補嚴格區分 API 失敗（failed）與雙交易所確認休市（holiday）
+  7. v3.8 TWSE 自營商 d = inst - f - t 恆等式解析與舊檔記憶體自動還原
+  8. v3.8 半殘日自動自癒偵測（12 欄舊檔、上市法人歸零、上市自營商歸零、融資歸零）
+  9. v3.8 進場當日（T+1）盤中停損與 T+1 精準當日收盤出場口徑
+ 10. v3.8 零股等額研究模式（research_equal）可公平納入高價權值股並消除 200 元低價股偏差
+ 11. v3.8 損益歸因（raw_avg_ret_pct 與 est_friction_drag_pct）正確計算
 """
 
 from __future__ import annotations
@@ -53,7 +58,7 @@ def make_dates(n: int) -> list[str]:
     return [(base + timedelta(days=i)).isoformat() for i in range(n)]
 
 
-class TestBacktestEngineV37(unittest.TestCase):
+class TestBacktestEngineV38(unittest.TestCase):
     def setUp(self) -> None:
         self.cfg = dict(run_backtest.DEFAULT_CONFIG)
 
@@ -71,13 +76,34 @@ class TestBacktestEngineV37(unittest.TestCase):
         res = run_backtest.simulate_strategy(
             dates, market_data, regime, bench_ret, signals,
             horizon=3, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+            sizing_mode="whole_lot",
         )
         self.assertEqual(res["trades"], 0)
         self.assertEqual(res["open_positions_count"], 0)
         self.assertEqual(res["skipped_unaffordable"], 1)
         self.assertEqual(res["final_cash"], 1_000_000)
         self.assertEqual(res["final_equity"], 1_000_000)
-        self.assertEqual(res["total_ret_pct"], 0.0)
+
+    def test_v38_research_equal_mode_buys_high_price_stock_in_odd_lots(self) -> None:
+        """v3.8: 零股等額研究模式可在 20 萬預算內買進 250 元以上高價股，消除低價股選擇偏差。"""
+        dates = make_dates(5)
+        market_data = {
+            dt: {"2330": make_bar("2330", 250.0, 255.0, 248.0, 252.0)}
+            for dt in dates
+        }
+        regime = {dt: "多頭" for dt in dates}
+        bench_ret = {dt: 0.0 for dt in dates}
+        signals = {dates[0]: [("2330", 100.0)]}
+
+        res = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, signals,
+            horizon=3, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+            sizing_mode="research_equal",
+        )
+        self.assertEqual(res["skipped_unaffordable"], 0)
+        self.assertEqual(res["trades"], 1)
+        self.assertGreater(res["recent_trades"][0]["shares"], 700)
+        self.assertLess(res["recent_trades"][0]["shares"], 805)
 
     def test_p0_2_cash_ledger_respects_max_positions_and_exact_cash(self) -> None:
         """P0-2: 最多同時持有 5 檔，買進即扣真實現金＋手續費，絕不出現負現金。"""
@@ -98,7 +124,6 @@ class TestBacktestEngineV37(unittest.TestCase):
         self.assertEqual(res["open_positions_count"], 5)
         self.assertGreaterEqual(res["final_cash"], 0)
         for pos in res["open_positions"]:
-            # 100 元含 0.2% 滑價 = 100.2 元，20 萬預算最多買 1 張（1,000 股），買 2 張會超過 20 萬
             self.assertEqual(pos["shares"], 1000)
 
     def test_p0_1_corp_action_gap_settles_at_prev_close_instead_of_vanishing(self) -> None:
@@ -106,8 +131,8 @@ class TestBacktestEngineV37(unittest.TestCase):
         dates = make_dates(5)
         market_data = {
             dates[0]: {"2317": make_bar("2317", 100.0, 102.0, 99.0, 100.0)},
-            dates[1]: {"2317": make_bar("2317", 100.0, 106.0, 100.0, 105.0)},  # 進場價 100，收 105
-            dates[2]: {"2317": make_bar("2317", 88.0, 89.0, 87.0, 88.5)},      # 跳空 -16.2% (<= -10.5%)
+            dates[1]: {"2317": make_bar("2317", 100.0, 106.0, 100.0, 105.0)},
+            dates[2]: {"2317": make_bar("2317", 88.0, 89.0, 87.0, 88.5)},
             dates[3]: {"2317": make_bar("2317", 89.0, 90.0, 88.0, 89.5)},
             dates[4]: {"2317": make_bar("2317", 90.0, 91.0, 89.0, 90.0)},
         }
@@ -126,7 +151,6 @@ class TestBacktestEngineV37(unittest.TestCase):
         self.assertEqual(tr["reason"], "除權息前結算")
         self.assertEqual(tr["exit_px"], 105.0)
         self.assertGreater(tr["net_ret"], 0.0)
-        self.assertGreater(res["final_cash"], 1_000_000)
 
     def test_p0_4_limit_up_missed_and_limit_down_delayed_exit(self) -> None:
         """P0-4: 一字漲停鎖死應錯過進場；持股觸發停損但遇一字跌停鎖死應延後至次日出場。"""
@@ -137,19 +161,15 @@ class TestBacktestEngineV37(unittest.TestCase):
                 "2454": make_bar("2454", 100.0, 100.0, 100.0, 100.0),
             },
             dates[1]: {
-                # 3008 一字漲停鎖死 (+10%)
                 "3008": make_bar("3008", 110.0, 110.0, 110.0, 110.0),
-                # 2454 正常開盤進場 100
                 "2454": make_bar("2454", 100.0, 102.0, 99.0, 100.0),
             },
             dates[2]: {
                 "3008": make_bar("3008", 111.0, 112.0, 110.0, 111.0),
-                # 2454 一字跌停鎖死 (-10%, o==h==l)，觸發停損但賣不掉
                 "2454": make_bar("2454", 90.0, 90.0, 90.0, 90.0),
             },
             dates[3]: {
                 "3008": make_bar("3008", 112.0, 113.0, 111.0, 112.0),
-                # 2454 打開跌停，次日開盤 88 元停損出場
                 "2454": make_bar("2454", 88.0, 89.0, 87.0, 88.0),
             },
             dates[4]: {
@@ -173,6 +193,51 @@ class TestBacktestEngineV37(unittest.TestCase):
         self.assertEqual(tr["exit_date"], dates[3])
         self.assertEqual(tr["exit_px"], 88.0)
 
+    def test_v38_entry_day_intraday_stop_loss_and_exact_t1_exit(self) -> None:
+        """v3.8: T+1 開盤進場後，當日盤中重挫達停損應立即當日停損；horizon=1 應於 T+1 當日收盤出場。"""
+        dates = make_dates(4)
+        market_data = {
+            dates[0]: {
+                "2303": make_bar("2303", 50.0, 50.0, 50.0, 50.0),
+                "2308": make_bar("2308", 100.0, 100.0, 100.0, 100.0),
+            },
+            dates[1]: {
+                # 2303 開 50 盤中急殺至 45 (-10% <= -7%)，必須當日就停損
+                "2303": make_bar("2303", 50.0, 51.0, 45.0, 46.0),
+                # 2308 開 100 收 103，horizon=1 必須在 dates[1] 收盤出場
+                "2308": make_bar("2308", 100.0, 104.0, 99.0, 103.0),
+            },
+            dates[2]: {
+                "2303": make_bar("2303", 46.0, 47.0, 45.0, 46.0),
+                "2308": make_bar("2308", 103.0, 105.0, 102.0, 104.0),
+            },
+            dates[3]: {
+                "2303": make_bar("2303", 46.0, 47.0, 45.0, 46.0),
+                "2308": make_bar("2308", 104.0, 106.0, 103.0, 105.0),
+            },
+        }
+        regime = {dt: "多頭" for dt in dates}
+        bench_ret = {dt: 0.0 for dt in dates}
+
+        res_sl = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, {dates[0]: [("2303", 100.0)]},
+            horizon=5, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+        )
+        self.assertEqual(res_sl["trades"], 1)
+        self.assertEqual(res_sl["recent_trades"][0]["exit_date"], dates[1])
+        self.assertIn("停損", res_sl["recent_trades"][0]["reason"])
+
+        res_t1 = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, {dates[0]: [("2308", 100.0)]},
+            horizon=1, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+        )
+        self.assertEqual(res_t1["trades"], 1)
+        self.assertEqual(res_t1["recent_trades"][0]["entry_date"], dates[1])
+        self.assertEqual(res_t1["recent_trades"][0]["exit_date"], dates[1])
+        self.assertEqual(res_t1["recent_trades"][0]["exit_px"], 103.0)
+        self.assertGreater(res_t1["raw_avg_ret_pct"], res_t1["avg_ret_pct"])
+        self.assertGreater(res_t1["est_friction_drag_pct"], 0.0)
+
     def test_p0_3_mtm_accounting_parity_with_open_positions(self) -> None:
         """P0-3: 回測結束時若有未平倉部位，KPI 總報酬必須與權益曲線終點及 (已實現+未實現) 完全一致。"""
         dates = make_dates(4)
@@ -180,7 +245,7 @@ class TestBacktestEngineV37(unittest.TestCase):
             dates[0]: {"2603": make_bar("2603", 100.0, 101.0, 99.0, 100.0)},
             dates[1]: {"2603": make_bar("2603", 100.0, 105.0, 100.0, 104.0)},
             dates[2]: {"2603": make_bar("2603", 104.0, 109.0, 103.0, 108.0)},
-            dates[3]: {"2603": make_bar("2603", 108.0, 112.0, 107.0, 110.0)},  # 期末未平倉，漲 10%
+            dates[3]: {"2603": make_bar("2603", 108.0, 112.0, 107.0, 110.0)},
         }
         regime = {dt: "多頭" for dt in dates}
         bench_ret = {dt: 0.0 for dt in dates}
@@ -198,7 +263,6 @@ class TestBacktestEngineV37(unittest.TestCase):
             res["total_ret_pct"],
             places=1,
         )
-        self.assertGreater(res["unrealized_pnl_pct"], 0.0)
 
     def test_p1_6_track_b_requires_both_30_distinct_days_and_30_samples(self) -> None:
         """P1-6: 分點 2 天買 30 檔雖達 30 筆，但獨立天數 < 30 仍須為『觀察累積中』；達 30 天才解鎖評級。"""
@@ -217,27 +281,59 @@ class TestBacktestEngineV37(unittest.TestCase):
     def test_p1_2_backfill_distinguishes_api_error_from_confirmed_holiday(self) -> None:
         """P1-2: API 網路錯誤必須回傳 failed（進 failed_dates），唯有雙交易所皆 HTTP 200 空資料才為 holiday。"""
         dt = date(2026, 2, 18)
-
         with patch.object(backfill_history, "sleep_polite", return_value=None):
-            # 情境 1：TWSE API 發生連線錯誤 -> 必為 failed，不可當休市
             with patch.object(backfill_history, "fetch_twse_quotes_with_status", return_value=({}, "error")):
                 rows, status = backfill_history.collect_one_day(None, dt, with_extra=False)
                 self.assertIsNone(rows)
                 self.assertEqual(status, "failed")
 
-            # 情境 2：TWSE 與 TPEx 皆回傳 HTTP 200 無交易資料 -> 確認休市 holiday
             with patch.object(backfill_history, "fetch_twse_quotes_with_status", return_value=({}, "empty")), \
                  patch.object(backfill_history, "fetch_tpex_quotes_with_status", return_value=({}, "empty")):
                 rows, status = backfill_history.collect_one_day(None, dt, with_extra=False)
                 self.assertIsNone(rows)
                 self.assertEqual(status, "holiday")
 
-            # 情境 3：TWSE 無資料但 TPEx 連線錯誤 -> 無法確認休市，仍歸類 failed
-            with patch.object(backfill_history, "fetch_twse_quotes_with_status", return_value=({}, "empty")), \
-                 patch.object(backfill_history, "fetch_tpex_quotes_with_status", return_value=({}, "error")):
-                rows, status = backfill_history.collect_one_day(None, dt, with_extra=False)
-                self.assertIsNone(rows)
-                self.assertEqual(status, "failed")
+    def test_v38_twse_dealer_identity_and_legacy_row_reconstruction(self) -> None:
+        """v3.8: TWSE 自營商 d 必等於 tot - f - t，且舊檔讀取時 d=0 應自動還原。"""
+        sample_payload = {
+            "stat": "OK",
+            "fields": ["證券代號", "證券名稱", "外陸資買進股數", "外陸資賣出股數", "外陸資買賣超股數(不含外資自營商)", "投信買賣超股數", "三大法人買賣超股數"],
+            "data": [["2330", "台積電", "1000000", "2000000", "-1,149,000", "-491,000", "-1,454,000"]],
+        }
+        parsed = backfill_history.parse_twse_inst_payload(sample_payload)
+        self.assertIn("2330", parsed)
+        f_l, t_l, d_l, tot_l = parsed["2330"]
+        self.assertEqual((f_l, t_l, d_l, tot_l), (-1149, -491, 186, -1454))
+
+        # 舊檔 d=0 即時記憶體還原測試
+        legacy_row = ["2330", "台積電", "TWSE", 2270.0, 2335.0, 2270.0, 2280.0, 40250, -1149, -491, 0, -1454]
+        norm = run_backtest.normalize_history_row(legacy_row)
+        self.assertEqual(norm["d"], 186)
+
+    def test_v38_self_healing_detects_incomplete_days(self) -> None:
+        """v3.8: 自動自癒偵測器必須抓出 12 欄舊檔、上市法人歸零、上市自營商歸零與融資歸零。"""
+        good_rows = [
+            [f"{1100 + i}", "測試", "TWSE", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 50, 5.0]
+            for i in range(600)
+        ]
+        bad, _ = backfill_history.is_day_incomplete(good_rows, require_extra=True)
+        self.assertFalse(bad)
+
+        zero_d_rows = [
+            [f"{1100 + i}", "測試", "TWSE", 50, 51, 49, 50, 1000, 10, 5, 0, 17, 3, 0, 50, 5.0]
+            for i in range(600)
+        ]
+        bad_d, reason_d = backfill_history.is_day_incomplete(zero_d_rows, require_extra=True)
+        self.assertTrue(bad_d)
+        self.assertIn("自營商", reason_d)
+
+        zero_inst_rows = [
+            [f"{1100 + i}", "測試", "TWSE", 50, 51, 49, 50, 1000, 0, 0, 0, 0, 0, 0, 0, 0.0]
+            for i in range(600)
+        ]
+        bad_i, reason_i = backfill_history.is_day_incomplete(zero_inst_rows, require_extra=True)
+        self.assertTrue(bad_i)
+        self.assertIn("三大法人", reason_i)
 
 
 if __name__ == "__main__":

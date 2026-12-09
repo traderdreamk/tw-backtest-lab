@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.7 可信度強化版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.8 機構級雙口徑校準版) */
 (function () {
   "use strict";
 
@@ -12,6 +12,7 @@
     rankHorizon: "T+5",
     rankGroupFilter: "全部",
     useRegimeFilter: false,
+    sizingMode: "whole_lot", // whole_lot | research_equal
     feeDiscount: 2.8,
     slippagePct: 0.2,
     tradeQuery: "",
@@ -83,6 +84,7 @@
     if (state.trackA.strategies?.length) state.selectedStrategyId = state.trackA.strategies[0].id;
 
     renderStatusBanner(realA);
+    renderSizingPills();
     renderRank();
     renderDeep();
     renderPortfolio();
@@ -152,10 +154,41 @@
   }
 
   function getStratHorizonRes(s, horizonKey) {
+    if (state.sizingMode === "research_equal") {
+      if (state.useRegimeFilter && s.horizons_research_filtered && s.horizons_research_filtered[horizonKey]) {
+        return s.horizons_research_filtered[horizonKey];
+      }
+      if (s.horizons_research && s.horizons_research[horizonKey]) {
+        return s.horizons_research[horizonKey];
+      }
+    }
     if (state.useRegimeFilter && s.horizons_filtered && s.horizons_filtered[horizonKey]) {
       return s.horizons_filtered[horizonKey];
     }
     return s.horizons ? s.horizons[horizonKey] : null;
+  }
+
+  function renderSizingPills() {
+    const opts = [
+      { key: "whole_lot", label: "100萬嚴格整張" },
+      { key: "research_equal", label: "零股等額研究" },
+    ];
+    ["globalSizingPills", "deepSizingPills"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = opts.map((o) => {
+        const cls = state.sizingMode === o.key
+          ? "px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500 text-white shadow-sm"
+          : "px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+        return `<button type="button" data-smode="${o.key}" class="${cls} transition">${o.label}</button>`;
+      }).join("");
+      el.querySelectorAll("button[data-smode]").forEach((btn) => btn.addEventListener("click", () => {
+        state.sizingMode = btn.getAttribute("data-smode");
+        renderSizingPills();
+        renderRank();
+        renderDeep();
+      }));
+    });
   }
 
   /* ---------------- 分頁 1：策略總覽與排行 ---------------- */
@@ -362,7 +395,7 @@
       { label: "卡爾瑪比率 (Calmar)", val: typeof res.calmar_ratio === "number" ? res.calmar_ratio.toFixed(2) : "—", cls: (res.calmar_ratio || 0) >= 1 ? "tw-up" : "text-slate-700 dark:text-slate-200", sub: "年化報酬 ÷ |最大回撤|" },
       { label: "歷史最大連虧", val: typeof res.max_losing_streak === "number" ? `${res.max_losing_streak} 連敗` : "—", cls: "tw-down", sub: "心理抗壓底線指標" },
       { label: "半凱利參考倉位", val: typeof res.half_kelly_pct === "number" ? `${res.half_kelly_pct.toFixed(1)}%` : "—", cls: "text-sky-600 dark:text-sky-400", sub: kellyReliable ? "樣本 ≥ 100 筆參考上限" : "樣本 < 100 筆，僅供觀察" },
-      { label: "寫實成交防護明細", val: `無錢${res.skipped_unaffordable ?? 0}｜跌停${res.limit_down_delayed ?? 0}`, cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `除權息結算 ${res.corp_action_settled ?? 0}｜進場略過 ${res.corp_action_skipped ?? 0}` },
+      { label: "歸因：扣費前均報 / 摩擦損耗", val: typeof res.raw_avg_ret_pct === "number" ? `${fmtPct(res.raw_avg_ret_pct)} / -${Number(res.est_friction_drag_pct || 0).toFixed(1)}%` : "—", cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `無錢${res.skipped_unaffordable ?? 0}｜跌停${res.limit_down_delayed ?? 0}｜除權息${res.corp_action_settled ?? 0}` },
     ];
     document.getElementById("riskStripA").innerHTML = riskCards.map((k) => `
       <div class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 px-3.5 py-2.5">

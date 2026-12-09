@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-軌道 A（v3.7）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動衝刺回補腳本（免金鑰）
-v3.7 升級（P1-2 資料可靠性強化）：
-  - 嚴格區分「確認休市（TWSE 與 TPEx 皆回傳 HTTP 200 無交易資料）」與「API／網路失敗（HTTP 錯誤、逾時或格式異常）」
-  - 只有雙交易所皆確認無資料且距今 >= 3 天才寫入 holidays.json
-  - 任何連線失敗或檔數異常一律寫入 failed_dates.json，並在後續排程自動重試補抓，絕不永久誤判休市
+軌道 A（v3.8 機構級資料自癒版）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動回補腳本（免金鑰）
+v3.8 關鍵升級：
+  1. 修復 TWSE 上市自營商（d）欄位全年歸零問題：改採會計恆等式 d = tot - f - t（與 TPEx 一致），確保 f + t + d == inst 100% 吻合
+  2. 強化 TPEx 上櫃三大法人（P1-3）：優先依 tables[0].fields 動態對齊欄位名稱，不再單靠硬編碼索引
+  3. 修正當日資料切點：由台灣時間 16:00 延後至 21:00（等融資融券與三大法人全數公告），避免 17:20 抓到半殘 0 籌碼日
+  4. 新增「半殘日自動自癒（Self-Healing）」：自動掃描既有壓縮檔，凡發現舊版 12 欄、上市法人全 0、上市自營商全 0、或融資全 0 之日期，自動排入優先重抓佇列覆寫修復
+  5. 嚴格保存門檻：若上市有 > 500 檔報價但三大法人回傳空值（0 檔），絕不寫入歷史檔，改進 failed_dates.json 下次重試
 """
 
 from __future__ import annotations
@@ -123,6 +125,34 @@ def to_roc_slash(dt: date) -> str:
     return f"{dt.year - 1911}/{dt.month:02d}/{dt.day:02d}"
 
 
+def is_day_incomplete(rows: list[list[Any]], require_extra: bool = True) -> tuple[bool, str]:
+    """
+    檢查單日資料是否為半殘日（供自動自癒機制重抓覆寫）：
+      1. 總檔數 < 500
+      2. 上市 (TWSE) 三大法人全為 0
+      3. 上市 (TWSE) 自營商 (d) 全為 0 但三大法人合計非 0（歷史欄位錯位 bug）
+      4. 若 require_extra=True：仍為舊版 12 欄，或上市融資增減全為 0
+    """
+    if not rows or len(rows) < 500:
+        return True, "檔數過少"
+    tw = [r for r in rows if len(r) >= 12 and r[2] == "TWSE"]
+    if not tw:
+        return True, "缺少上市資料"
+    tw_inst_nz = sum(1 for r in tw if int(r[11]) != 0)
+    if tw_inst_nz == 0:
+        return True, "上市三大法人全為0"
+    tw_d_nz = sum(1 for r in tw if int(r[10]) != 0)
+    if tw_d_nz == 0:
+        return True, "上市自營商欄位歸零"
+    if require_extra:
+        if len(tw[0]) < 16:
+            return True, "舊版12欄缺融資當沖"
+        tw_mb_nz = sum(1 for r in tw if len(r) > 12 and int(r[12]) != 0)
+        if tw_mb_nz == 0:
+            return True, "上市融資增減全為0"
+    return False, "OK"
+
+
 # ---------------- TWSE 上市抓取 ----------------
 def fetch_twse_quotes_with_status(session: requests.Session, dt: date) -> tuple[dict[str, dict[str, Any]], str]:
     """回傳 (quotes_dict, status)，status 為 'ok' | 'empty' | 'error'。"""
@@ -137,7 +167,6 @@ def fetch_twse_quotes_with_status(session: requests.Session, dt: date) -> tuple[
 
     stat_str = str(data.get("stat") or "")
     if stat_str != "OK":
-        # TWSE 休市日會回傳 HTTP 200 且 stat="很抱歉，沒有符合條件的資料!"
         if "沒有符合" in stat_str or "查無資料" in stat_str or "no data" in stat_str.lower():
             return {}, "empty"
         return {}, "error"
@@ -182,13 +211,8 @@ def fetch_twse_quotes(session: requests.Session, dt: date) -> dict[str, dict[str
     return res
 
 
-def fetch_twse_inst(session: requests.Session, dt: date) -> dict[str, tuple[int, int, int, int]]:
-    ymd = dt.strftime("%Y%m%d")
-    data = fetch_json_with_retry(
-        session,
-        "https://www.twse.com.tw/rwd/zh/fund/T86",
-        params={"date": ymd, "selectType": "ALLBUT0999", "response": "json"},
-    )
+def parse_twse_inst_payload(data: dict[str, Any]) -> dict[str, tuple[int, int, int, int]]:
+    """解析 TWSE T86 JSON；自營商統一採會計恆等式 d = tot - f - t，杜絕欄位索引錯位歸零。"""
     if not data or data.get("stat") != "OK":
         return {}
     fields = data.get("fields") or []
@@ -196,25 +220,41 @@ def fetch_twse_inst(session: requests.Session, dt: date) -> dict[str, tuple[int,
     if not rows:
         return {}
 
-    idx_f = next((i for i, f in enumerate(fields) if "外陸資買賣超股數" in f), 4)
+    idx_f = next((i for i, f in enumerate(fields) if "外陸資買賣超股數" in f and "不含" in f), None)
+    if idx_f is None:
+        idx_f = next((i for i, f in enumerate(fields) if "外陸資買賣超股數" in f), 4)
+    idx_f_self = next((i for i, f in enumerate(fields) if "外資自營商買賣超股數" in f), None)
     idx_t = next((i for i, f in enumerate(fields) if "投信買賣超股數" in f), 10)
-    idx_d = next((i for i, f in enumerate(fields) if "自營商買賣超股數" in f and "自行" not in f and "避險" not in f), 11)
     idx_tot = next((i for i, f in enumerate(fields) if "三大法人買賣超股數" in f), len(fields) - 1)
 
     res: dict[str, tuple[int, int, int, int]] = {}
     for r in rows:
-        if len(r) <= max(idx_f, idx_t, idx_d, idx_tot):
+        if len(r) <= max(idx_f, idx_t, idx_tot):
             continue
         code = str(r[0]).strip()
         if not is_target_security(code):
             continue
+        f_sh = parse_int(r[idx_f]) + (parse_int(r[idx_f_self]) if (idx_f_self is not None and len(r) > idx_f_self) else 0)
+        t_sh = parse_int(r[idx_t])
+        tot_sh = parse_int(r[idx_tot])
+        d_sh = tot_sh - f_sh - t_sh
         res[code] = (
-            int(round(parse_int(r[idx_f]) / 1000.0)),
-            int(round(parse_int(r[idx_t]) / 1000.0)),
-            int(round(parse_int(r[idx_d]) / 1000.0)),
-            int(round(parse_int(r[idx_tot]) / 1000.0)),
+            int(round(f_sh / 1000.0)),
+            int(round(t_sh / 1000.0)),
+            int(round(d_sh / 1000.0)),
+            int(round(tot_sh / 1000.0)),
         )
     return res
+
+
+def fetch_twse_inst(session: requests.Session, dt: date) -> dict[str, tuple[int, int, int, int]]:
+    ymd = dt.strftime("%Y%m%d")
+    data = fetch_json_with_retry(
+        session,
+        "https://www.twse.com.tw/rwd/zh/fund/T86",
+        params={"date": ymd, "selectType": "ALLBUT0999", "response": "json"},
+    )
+    return parse_twse_inst_payload(data or {})
 
 
 def fetch_twse_margin(session: requests.Session, dt: date) -> dict[str, tuple[int, int]]:
@@ -336,16 +376,25 @@ def fetch_tpex_inst(session: requests.Session, dt: date) -> dict[str, tuple[int,
         ("https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_hedge_result.php", {"l": "zh-tw", "se": "AL", "t": "D", "d": roc, "o": "json"}),
     ]
     rows = []
+    fields: list[str] = []
     for url, params in endpoints:
         data = fetch_json_with_retry(session, url, params=params)
         if not data:
             continue
         if "tables" in data and data["tables"]:
+            fields = data["tables"][0].get("fields") or []
             rows = data["tables"][0].get("data") or []
         elif "aaData" in data:
             rows = data.get("aaData") or []
         if rows:
             break
+
+    # P1-3: 優先依動態欄位名稱對齊，無 fields 時才退回經驗位置
+    idx_f = next((i for i, f in enumerate(fields) if "外資及陸資" in f and "買賣超" in f and "合計" in f), None)
+    if idx_f is None:
+        idx_f = next((i for i, f in enumerate(fields) if "外資及陸資" in f and "買賣超" in f and "自營" not in f), 10)
+    idx_t = next((i for i, f in enumerate(fields) if "投信" in f and "買賣超" in f), 13)
+    idx_tot = next((i for i, f in enumerate(fields) if "三大法人" in f and "買賣超" in f), -1)
 
     res: dict[str, tuple[int, int, int, int]] = {}
     for r in rows:
@@ -354,9 +403,9 @@ def fetch_tpex_inst(session: requests.Session, dt: date) -> dict[str, tuple[int,
         code = str(r[0]).strip()
         if not is_target_security(code):
             continue
-        f_sh = parse_int(r[10]) if len(r) > 10 else 0
-        t_sh = parse_int(r[13]) if len(r) > 13 else 0
-        tot_sh = parse_int(r[-1])
+        f_sh = parse_int(r[idx_f]) if len(r) > idx_f else 0
+        t_sh = parse_int(r[idx_t]) if len(r) > idx_t else 0
+        tot_sh = parse_int(r[idx_tot]) if (idx_tot < 0 or len(r) > idx_tot) else parse_int(r[-1])
         d_sh = tot_sh - f_sh - t_sh
         res[code] = (
             int(round(f_sh / 1000.0)),
@@ -460,18 +509,25 @@ def save_json_set(path: Path, items: set[str]) -> None:
     path.write_text(json.dumps(sorted(items), ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def get_existing_dates() -> set[str]:
-    existing: set[str] = set()
+def scan_existing_and_incomplete_dates(require_extra: bool) -> tuple[set[str], dict[str, str]]:
+    """掃描既有歷史檔，回傳 (完整日期集合, {半殘需自癒日期: 原因})。"""
+    complete: set[str] = set()
+    incomplete: dict[str, str] = {}
     if not HISTORY_DIR.exists():
-        return existing
-    for p in HISTORY_DIR.glob("*.json.gz"):
+        return complete, incomplete
+    for p in sorted(HISTORY_DIR.glob("*.json.gz")):
         try:
             with gzip.open(p, "rt", encoding="utf-8") as fp:
                 obj = json.load(fp)
-                existing.update(obj.get("days", {}).keys())
+            for dt, rows in (obj.get("days") or {}).items():
+                bad, reason = is_day_incomplete(rows, require_extra=require_extra)
+                if bad:
+                    incomplete[dt] = reason
+                else:
+                    complete.add(dt)
         except Exception as exc:
             print(f"[警告] 讀取 {p.name} 失敗：{exc}")
-    return existing
+    return complete, incomplete
 
 
 def collect_one_day(
@@ -479,9 +535,9 @@ def collect_one_day(
 ) -> tuple[list[list[Any]] | None, str]:
     """
     回傳 (rows, day_status)：
-      - 'ok'：成功取得上市櫃行情
+      - 'ok'：成功取得完整上市櫃行情與三大法人
       - 'holiday'：TWSE 與 TPEx 皆回傳 HTTP 200 且確認無交易資料（真正休市日）
-      - 'failed'：HTTP 錯誤、連線逾時、或單邊異常（不可寫入 holidays.json，需進 failed_dates.json 重試）
+      - 'failed'：HTTP 錯誤、連線逾時、或三大法人尚未公布（不可寫入 holidays.json，需進 failed_dates.json 重試）
     """
     twse_q, twse_status = fetch_twse_quotes_with_status(session, dt)
     sleep_polite()
@@ -498,6 +554,11 @@ def collect_one_day(
 
     twse_i = fetch_twse_inst(session, dt)
     sleep_polite()
+    # 嚴格防呆：上市有行情但 T86 三大法人空回傳（例如盤後尚未發布），絕不寫入 0 籌碼毒資料
+    if len(twse_q) >= 500 and len(twse_i) == 0:
+        print(f"  [防呆攔截] {dt.isoformat()} 上市行情已出但 T86 三大法人為空，暫不入庫。")
+        return None, "failed"
+
     tpex_q, tpex_status = fetch_tpex_quotes_with_status(session, dt)
     sleep_polite()
     if tpex_status == "error":
@@ -547,48 +608,53 @@ def collect_one_day(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="台股上市櫃日K、三大法人、融資融券與當沖比自動回補 (v3.7)")
+    parser = argparse.ArgumentParser(description="台股上市櫃日K、三大法人、融資融券與當沖比自動回補與自癒 (v3.8)")
     parser.add_argument("--mode", choices=["backfill", "daily"], default="backfill")
     parser.add_argument("--max-days", type=int, default=18, help="本次最多處理幾個交易日")
     parser.add_argument("--lookback-days", type=int, default=365, help="往回追溯日曆天數")
     parser.add_argument("--with-extra", action="store_true", help="同步抓取融資融券與當沖比")
-    parser.add_argument("--write-status-file", type=str, default="", help="將本次新增天數寫入指定暫存檔供 Actions 判斷自動煞車")
+    parser.add_argument("--write-status-file", type=str, default="", help="將本次新增/修復天數寫入指定暫存檔")
     args = parser.parse_args()
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
     now_tw = datetime.now(TZ_TW)
-    end_date = now_tw.date() if now_tw.hour >= 16 else (now_tw.date() - timedelta(days=1))
+    # 台灣時間 21:00 後三大法人＋融資融券＋當沖比才全數公告，避免 17:00 抓到 0 籌碼半殘日
+    end_date = now_tw.date() if now_tw.hour >= 21 else (now_tw.date() - timedelta(days=1))
 
-    lookback = 10 if args.mode == "daily" else max(30, args.lookback_days)
+    lookback = 35 if args.mode == "daily" else max(30, args.lookback_days)
     start_date = end_date - timedelta(days=lookback)
 
-    existing_dates = get_existing_dates()
+    complete_dates, incomplete_map = scan_existing_and_incomplete_dates(require_extra=args.with_extra)
     holidays = load_json_set(HOLIDAYS_FILE)
     failed_dates = load_json_set(FAILED_FILE)
 
-    # 先將歷史失敗日期中尚未補齊的日期納入優先重試，再接續一般候選日期
     retry_candidates: list[date] = []
+    heal_candidates: list[date] = []
     regular_candidates: list[date] = []
+
     cur = end_date
     while cur >= start_date:
         if cur.weekday() < 5:
             iso = cur.isoformat()
-            if iso not in existing_dates and iso not in holidays:
+            if iso not in complete_dates and iso not in holidays:
                 if iso in failed_dates:
                     retry_candidates.append(cur)
+                elif iso in incomplete_map:
+                    heal_candidates.append(cur)
                 else:
                     regular_candidates.append(cur)
         cur -= timedelta(days=1)
 
-    candidates = retry_candidates + regular_candidates
+    candidates = retry_candidates + heal_candidates + regular_candidates
 
     print(
         f"模式：{args.mode}｜16欄完整：{args.with_extra}｜範圍：{start_date} ~ {end_date}｜"
-        f"已存在：{len(existing_dates)} 天｜待重試失敗：{len(retry_candidates)} 天｜待補：{len(candidates)} 天｜上限：{args.max_days} 天"
+        f"完整日：{len(complete_dates)}｜待自癒半殘日：{len(heal_candidates)}｜待重試失敗：{len(retry_candidates)}｜"
+        f"新缺漏：{len(regular_candidates)}｜上限：{args.max_days} 天"
     )
 
     if not candidates:
-        print("目標區間已全數補齊（0 缺漏），自動煞車結束。")
+        print("目標區間已全數補齊且 0 半殘日，自動煞車結束。")
         if args.write_status_file:
             Path(args.write_status_file).write_text("0", encoding="utf-8")
         return
@@ -603,7 +669,8 @@ def main() -> None:
             break
         iso = dt.isoformat()
         ym = dt.strftime("%Y-%m")
-        print(f"→ 抓取 {iso} ...")
+        heal_note = f"（自癒：{incomplete_map[iso]}）" if iso in incomplete_map else ""
+        print(f"→ 抓取 {iso}{heal_note} ...")
         rows, day_status = collect_one_day(session, dt, with_extra=args.with_extra)
 
         if day_status == "holiday":
@@ -617,7 +684,7 @@ def main() -> None:
 
         if day_status == "failed" or rows is None:
             failed_dates.add(iso)
-            print(f"  [抓取失敗] API／連線異常，已寫入 failed_dates.json 供下次自動重試：{iso}")
+            print(f"  [抓取失敗] API／連線異常或籌碼尚未發布，已寫入 failed_dates.json：{iso}")
             continue
 
         if len(rows) < 500:
@@ -646,7 +713,7 @@ def main() -> None:
     save_json_set(FAILED_FILE, failed_dates)
     if args.write_status_file:
         Path(args.write_status_file).write_text(str(processed), encoding="utf-8")
-    print(f"本次回補結束：共新增 {processed} 個交易日（待重試失敗日期：{len(failed_dates)} 天）。")
+    print(f"本次回補／自癒結束：共處理 {processed} 個交易日（待重試失敗：{len(failed_dates)} 天）。")
 
 
 if __name__ == "__main__":
