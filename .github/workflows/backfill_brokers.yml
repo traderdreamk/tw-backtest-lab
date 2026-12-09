@@ -51,7 +51,7 @@ jobs:
         if: steps.bfb.outputs.added != '0'
         run: python scripts/sync_archive.py
 
-      - name: 提交更新資料
+      - name: 提交更新資料（自動防撞 rebase 推送）
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -60,5 +60,9 @@ jobs:
             echo "分點歷史已達目標或無新資料（自動煞車）"
           else
             git commit -m "data: 軌道B追溯分點歷史 (+${{ steps.bfb.outputs.added }}天) 並更新 DNA 評級"
-            git push
+            for i in 1 2 3; do
+              git pull --rebase --autostash origin main || (git rebase --abort && git pull --no-rebase -X ours origin main)
+              git push && break
+              sleep 3
+            done
           fi

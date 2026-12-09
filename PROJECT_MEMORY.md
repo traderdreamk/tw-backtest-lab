@@ -40,3 +40,5 @@
 - **v2.0（2026-12-08）**：擴充融資融券/當沖比、8 組策略、大盤基準、排行榜、即時成本滑桿、自訂沙盒與軌道 B 強化。
 - **v3.0（2026-12-08）**：3 天自動衝刺回補、防衝突鎖、大盤濾網、Walk-Forward、多策略混搭與相關性矩陣、分點評級與集保同步。
 - **v3.5（2026-12-09）**：金融專業完全體 — 軌道 A 自動接力擴充至 2 年（涵蓋 2025 全年）、新增 27 家分點近 45 日歷史回補排程、軌道 B 動態分點家數＋角色篩選（外資/波段/隔日沖）、加入流動性與低價濾網、除權息異常跳空防護、以及專業風險指標（CAGR、Calmar、最大連虧筆數、半凱利建議倉位）。
+
+- **v3.5.1（防撞推送修補）**：三支 GitHub Actions 排程（`backfill.yml` / `backfill_brokers.yml` / `daily_lab.yml`）於 `git push` 前加上 `git pull --rebase --autostash origin main` 與重試迴圈，避免排程跑 10+ 分鐘期間若使用者剛好透過 GitHub Desktop 推送程式碼，導致 `failed to push some refs (fetch first)` 被拒。

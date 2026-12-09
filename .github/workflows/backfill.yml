@@ -65,7 +65,7 @@ jobs:
         if: steps.bf.outputs.added != '0'
         run: python scripts/run_backtest.py
 
-      - name: 提交更新資料
+      - name: 提交更新資料（自動防撞 rebase 推送）
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -74,5 +74,9 @@ jobs:
             echo "已達 2 年目標區間或無新資料（自動煞車）"
           else
             git commit -m "data: 軌道A衝刺回補 (+${{ steps.bf.outputs.added }}天) 並更新 v3.5 報表"
-            git push
+            for i in 1 2 3; do
+              git pull --rebase --autostash origin main || (git rebase --abort && git pull --no-rebase -X ours origin main)
+              git push && break
+              sleep 3
+            done
           fi
