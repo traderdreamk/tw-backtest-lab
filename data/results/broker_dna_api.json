@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-09 16:30",
+  "generated_at": "2026-12-09 16:44",
   "days_count": 2,
-  "broker_count": 21,
+  "broker_count": 27,
   "sample_warning": true,
   "brokers": {
     "凱基-永和": {
       "hq": "9200",
       "b": "9207",
-      "role": "波段主力",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 20.0,
@@ -18,7 +18,7 @@
     "永豐金-敦北": {
       "hq": "9A00",
       "b": "0039004100380039",
-      "role": "主力分點",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 26.7,
@@ -40,7 +40,7 @@
     "富邦": {
       "hq": "9600",
       "b": "9600",
-      "role": "總公司/法人",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 0.0,
@@ -62,7 +62,7 @@
     "凱基": {
       "hq": "9200",
       "b": "9200",
-      "role": "總公司/法人",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 6.7,
@@ -84,7 +84,7 @@
     "凱基-信義": {
       "hq": "9200",
       "b": "9216",
-      "role": "波段主力",
+      "role": "波段型分點",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 33.3,
@@ -106,7 +106,7 @@
     "群益金鼎-大安": {
       "hq": "9100",
       "b": "0039003100380065",
-      "role": "主力分點",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 40.0,
@@ -128,7 +128,7 @@
     "元大": {
       "hq": "9800",
       "b": "9800",
-      "role": "總公司/法人",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 26.7,
@@ -139,7 +139,7 @@
     "統一": {
       "hq": "5850",
       "b": "5850",
-      "role": "總公司/法人",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 26.7,
@@ -150,7 +150,7 @@
     "統一-台中": {
       "hq": "5850",
       "b": "5852",
-      "role": "主力分點",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 26.7,
@@ -161,7 +161,7 @@
     "凱基-三多": {
       "hq": "9200",
       "b": "9275",
-      "role": "隔日沖",
+      "role": "波段型分點",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 20.0,
@@ -172,7 +172,7 @@
     "國票-敦北法人": {
       "hq": "7790",
       "b": "0037003700390063",
-      "role": "外資/法人",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 40.0,
@@ -194,7 +194,7 @@
     "統一-城中": {
       "hq": "5850",
       "b": "5854",
-      "role": "波段主力",
+      "role": "隔日沖",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 33.3,
@@ -205,7 +205,7 @@
     "富邦-新店": {
       "hq": "9600",
       "b": "9661",
-      "role": "主力分點",
+      "role": "波段型分點",
       "grade": "短線活躍分點",
       "grade_code": "neutral",
       "reverse_dump_pct": 20.0,
@@ -224,10 +224,76 @@
       "t3_avg_ret": null,
       "samples": 27
     },
+    "美林": {
+      "hq": "1440",
+      "b": "1440",
+      "role": "外資券商",
+      "grade": "觀察累積中",
+      "grade_code": "accumulating",
+      "reverse_dump_pct": null,
+      "t1_avg_ret": 0.32,
+      "t3_avg_ret": null,
+      "samples": 15
+    },
+    "大摩-摩根士丹利": {
+      "hq": "1470",
+      "b": "1470",
+      "role": "外資券商",
+      "grade": "觀察累積中",
+      "grade_code": "accumulating",
+      "reverse_dump_pct": null,
+      "t1_avg_ret": 0.11,
+      "t3_avg_ret": null,
+      "samples": 15
+    },
+    "小摩-摩根大通": {
+      "hq": "8440",
+      "b": "8440",
+      "role": "外資券商",
+      "grade": "觀察累積中",
+      "grade_code": "accumulating",
+      "reverse_dump_pct": null,
+      "t1_avg_ret": 0.07,
+      "t3_avg_ret": null,
+      "samples": 15
+    },
+    "高盛": {
+      "hq": "1480",
+      "b": "1480",
+      "role": "外資券商",
+      "grade": "觀察累積中",
+      "grade_code": "accumulating",
+      "reverse_dump_pct": null,
+      "t1_avg_ret": -0.31,
+      "t3_avg_ret": null,
+      "samples": 15
+    },
+    "瑞銀": {
+      "hq": "1650",
+      "b": "1650",
+      "role": "外資券商",
+      "grade": "觀察累積中",
+      "grade_code": "accumulating",
+      "reverse_dump_pct": null,
+      "t1_avg_ret": -0.57,
+      "t3_avg_ret": null,
+      "samples": 15
+    },
+    "凱基-站前": {
+      "hq": "9200",
+      "b": "0039003200300046",
+      "role": "隔日沖",
+      "grade": "觀察累積中",
+      "grade_code": "accumulating",
+      "reverse_dump_pct": null,
+      "t1_avg_ret": -2.21,
+      "t3_avg_ret": null,
+      "samples": 15
+    },
     "群益金鼎": {
       "hq": "9100",
       "b": "9100",
-      "role": "總公司/法人",
+      "role": "隔日沖",
       "grade": "觀察累積中",
       "grade_code": "accumulating",
       "reverse_dump_pct": 14.3,
