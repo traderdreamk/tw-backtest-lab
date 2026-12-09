@@ -43,3 +43,4 @@
 
 - **v3.5.1（防撞推送修補）**：三支 GitHub Actions 排程（`backfill.yml` / `backfill_brokers.yml` / `daily_lab.yml`）於 `git push` 前加上 `git pull --rebase --autostash origin main` 與重試迴圈，避免排程跑 10+ 分鐘期間若使用者剛好透過 GitHub Desktop 推送程式碼，導致 `failed to push some refs (fetch first)` 被拒。
 - **v3.5.2（分點名單與分類同步修補）**：`sync_archive.py` 比對主站 `index.json` 的 `broker_branches` 家數並強制重抓最新 2 日冷備份，同時以最新一日主站分類為權威標準統一歷史舊分類（`外資券商`／`波段型分點`／`隔日沖`）；`backfill_brokers.py` 改為優先讀取主站遠端最新名單並自動重補家數不足之日期。
+- **v3.6（主站動能策略 1-to-1 對齊）**：從主站 `tw-stock-screener` 移植 4 組核心短線動能策略（`底部放量首根漲停`、`高人氣鎖漲停`、`放量長紅轉強`、`金包銀續攻`）進軌道 A 回測引擎，與原有 8 組籌碼波段策略並列為 **12 組策略**，排行榜新增「全部／主站動能／籌碼波段」分類快篩。

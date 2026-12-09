@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """
-軌道 A（v3.5 金融專業完全體）：寫實台股策略回測引擎
-v3.5 專業量化風控升級：
-  1. 目標回測深度升級至 2 年（490 交易日，涵蓋 2025～2026 完整多空頭循環）
-  2. 流動性與雞蛋水餃股濾網（股價 ≥ 10 元 且 日成交值 ≥ 2,000 萬元），排除低價冷門股假績效
-  3. 除權息／減資未還原跳空防護網（隔夜開盤跳空 ≤ -10.5% 自動略過並計數，杜絕假停損污染 MDD）
-  4. 機構級風控指標：年化報酬率（CAGR）、卡爾瑪比率（Calmar Ratio）、最大連虧筆數、半凱利建議單筆倉位 %
-  5. 保留大盤空頭濾網、前後半段樣本外驗證（Walk-Forward）、多策略混搭與近 90 日自訂沙盒池
+軌道 A（v3.6 動能＋波段雙軌完全體）：寫實台股策略回測引擎
+v3.6 升級：
+  - 對齊主站（tw-stock-screener）一鍵動能選股，新增 4 組「主站動能」短線策略：
+    1. 底部放量首根漲停（main_first_limit）
+    2. 高人氣鎖漲停（main_all_limit）
+    3. 放量長紅轉強（main_vol_attack）
+    4. 金包銀續攻（main_jin_bao_yin）
+  - 加上原有 8 組「籌碼波段」策略，共 12 組策略可於排行榜、象限圖、多策略混搭室同場實測
+  - 保留 v3.5 機構級風控：2 年目標（490 日）、流動性濾網（≥10元 & ≥2,000萬）、除權息跳空防護（≤-10.5%）、
+    CAGR、Calmar Ratio、最大連虧筆數、半凱利倉位 %、大盤空頭濾網、Walk-Forward 樣本外驗證
 """
 
 from __future__ import annotations
@@ -44,14 +47,20 @@ DEFAULT_CONFIG = {
 }
 
 STRATEGIES_META = [
-    {"id": "inst_sync_breakout", "name": "土洋合買突破", "tag": "波段主流", "desc": "外資與投信同日淨買超且合計 > 500 張、收紅站上 20 日線、量 > 5 日均量 1.5 倍（日均量 ≥ 1,000 張）"},
-    {"id": "trust_streak_start", "name": "投信連買初起", "tag": "認養波段", "desc": "投信連買 ≥ 3 日、收在 20 日線上且乖離率 < 8%（防追高）、成交量 ≥ 800 張"},
-    {"id": "volume_surge_momentum", "name": "爆量長紅動能", "tag": "短線追強", "desc": "當日漲幅 4%～8.5%（避開已漲停）、量 ≥ 20 日均量 2.5 倍且 ≥ 2,000 張、創 20 日收盤新高、三大法人買超"},
-    {"id": "foreign_pullback_buy", "name": "外資回頭低接", "tag": "均線回測", "desc": "多頭排列（20 日線 > 60 日線）、前 3 日曾拉回但守住 20 日線、當日收紅且外資買超 > 300 張"},
-    {"id": "chip_squeeze_turn", "name": "籌碼集中轉強", "tag": "潛伏轉折", "desc": "近 5 日三大法人累計買超 > 1,000 張、近 5 日振幅 < 6%、當日量 > 5 日均量 1.3 倍收紅站上 5/10 日線"},
-    {"id": "triple_inst_resonance", "name": "三法人同步起漲", "tag": "強勢共振", "desc": "外資、投信、自營商同日皆為淨買超（合計 > 800 張）、收紅站上 20 日線、成交量 ≥ 1,200 張"},
-    {"id": "quiet_new_high", "name": "溫和量創高惜售", "tag": "低滑價波段", "desc": "收盤創近 20 日新高、量比溫和（5 日均量的 0.9～1.8 倍，避開爆量隔日沖）、三大法人淨買超 > 300 張"},
-    {"id": "margin_drop_inst_buy", "name": "融資減法人接手", "tag": "籌碼換手", "desc": "單日融資減少 > 100 張（散戶退場）且三大法人淨買超 > 300 張、收紅且成交量 ≥ 800 張（需融資資料）"},
+    # ---- 主站動能短線組（4 組，參數直接對齊 tw-stock-screener 一鍵策略） ----
+    {"id": "main_first_limit", "group": "主站動能", "name": "底部放量首根漲停", "tag": "主站動能", "desc": "對齊主站 first_limit：當日漲幅 ≥ 9.5% 且前日未漲停（首根）、前日位處近 20 日相對低檔、量 ≥ 1,000 張且量比 ≥ 1.5 倍（依成交值排序）"},
+    {"id": "main_all_limit", "group": "主站動能", "name": "高人氣鎖漲停", "tag": "主站動能", "desc": "對齊主站 all_limit：當日漲幅 ≥ 9.5% 且收盤鎖死漲停、成交值 ≥ 1 億元（依成交值排序，實測 T+1 開盤追強與一字鎖錯過率）"},
+    {"id": "main_vol_attack", "group": "主站動能", "name": "放量長紅轉強", "tag": "主站動能", "desc": "對齊主站 vol_attack：當日漲幅 ≥ 4% 收實體紅 K、成交量 ≥ 1,500 張、成交值 ≥ 2 億元、量比 ≥ 1.5 倍（依量比排序）"},
+    {"id": "main_jin_bao_yin", "group": "主站動能", "name": "金包銀續攻", "tag": "主站動能", "desc": "對齊主站 jin_bao_yin：前日強勢長紅（≥ 5%），當日開高洗盤收小黑但死守前日紅 K 上半部與 5 日線、量 ≥ 1,000 張（依成交值排序）"},
+    # ---- 籌碼波段組（8 組） ----
+    {"id": "inst_sync_breakout", "group": "籌碼波段", "name": "土洋合買突破", "tag": "波段主流", "desc": "外資與投信同日淨買超且合計 > 500 張、收紅站上 20 日線、量 > 5 日均量 1.5 倍（日均量 ≥ 1,000 張）"},
+    {"id": "trust_streak_start", "group": "籌碼波段", "name": "投信連買初起", "tag": "認養波段", "desc": "投信連買 ≥ 3 日、收在 20 日線上且乖離率 < 8%（防追高）、成交量 ≥ 800 張"},
+    {"id": "volume_surge_momentum", "group": "籌碼波段", "name": "爆量長紅動能", "tag": "短線追強", "desc": "當日漲幅 4%～8.5%（避開已漲停）、量 ≥ 20 日均量 2.5 倍且 ≥ 2,000 張、創 20 日收盤新高、三大法人買超"},
+    {"id": "foreign_pullback_buy", "group": "籌碼波段", "name": "外資回頭低接", "tag": "均線回測", "desc": "多頭排列（20 日線 > 60 日線）、前 3 日曾拉回但守住 20 日線、當日收紅且外資買超 > 300 張"},
+    {"id": "chip_squeeze_turn", "group": "籌碼波段", "name": "籌碼集中轉強", "tag": "潛伏轉折", "desc": "近 5 日三大法人累計買超 > 1,000 張、近 5 日振幅 < 6%、當日量 > 5 日均量 1.3 倍收紅站上 5/10 日線"},
+    {"id": "triple_inst_resonance", "group": "籌碼波段", "name": "三法人同步起漲", "tag": "強勢共振", "desc": "外資、投信、自營商同日皆為淨買超（合計 > 800 張）、收紅站上 20 日線、成交量 ≥ 1,200 張"},
+    {"id": "quiet_new_high", "group": "籌碼波段", "name": "溫和量創高惜售", "tag": "低滑價波段", "desc": "收盤創近 20 日新高、量比溫和（5 日均量的 0.9～1.8 倍，避開爆量隔日沖）、三大法人淨買超 > 300 張"},
+    {"id": "margin_drop_inst_buy", "group": "籌碼波段", "name": "融資減法人接手", "tag": "籌碼換手", "desc": "單日融資減少 > 100 張（散戶退場）且三大法人淨買超 > 300 張、收紅且成交量 ≥ 800 張（需融資資料）"},
 ]
 
 
@@ -147,7 +156,6 @@ def is_limit_up_locked(bar: dict[str, Any], prev_close: float) -> bool:
 
 
 def is_corp_action_gap(bar: dict[str, Any], prev_close: float, threshold_pct: float = -10.5) -> bool:
-    """台股單日漲跌幅上限為 ±10%；若隔夜開盤跳空跌逾 10.5%，幾乎必為除權息或減資未還原缺口。"""
     if prev_close <= 0 or bar["o"] <= 0:
         return False
     gap_pct = (bar["o"] - prev_close) / prev_close * 100.0
@@ -185,15 +193,18 @@ def precompute_signals_and_sandbox(
             d_idx, bar = seq[i]
             dt = dates[d_idx]
             prev_c = closes[i - 1]
+            prev_bar = seq[i - 1][1]
+            prev2_c = closes[i - 2] if i >= 2 else 0.0
             if prev_c <= 0 or bar["c"] <= 0:
                 continue
 
-            # v3.5 流動性與雞蛋水餃股濾網：排除股價 < 10 元或日成交值 < 2,000 萬元的冷門低價股
+            # 流動性與雞蛋水餃股濾網
             turnover_twd = bar["c"] * bar["vol"] * 1000.0
             if bar["c"] < min_price or turnover_twd < min_turnover:
                 continue
 
             pct = (bar["c"] - prev_c) / prev_c * 100.0
+            prev_pct = ((prev_c - prev2_c) / prev2_c * 100.0) if prev2_c > 0 else 0.0
             ma5 = sum(closes[i - 4 : i + 1]) / 5.0
             ma10 = sum(closes[i - 9 : i + 1]) / 10.0
             ma20 = sum(closes[i - 19 : i + 1]) / 20.0
@@ -201,8 +212,50 @@ def precompute_signals_and_sandbox(
             vol5 = sum(vols[i - 4 : i + 1]) / 5.0
             vol20 = sum(vols[i - 19 : i + 1]) / 20.0
             high20_prev = max(closes[i - 20 : i])
+            low20_prev = min(closes[i - 20 : i])
             vol_ratio5 = (bar["vol"] / vol5) if vol5 > 0 else 0.0
 
+            # ==== 主站動能短線組（4 組，排除 ETF） ====
+            if not code.startswith("00"):
+                # 1. 底部放量首根漲停 (main_first_limit)
+                if (
+                    pct >= 9.5
+                    and prev_pct < 9.5
+                    and bar["vol"] >= 1000
+                    and vol_ratio5 >= 1.5
+                    and low20_prev > 0
+                    and prev_c <= low20_prev * 1.25
+                ):
+                    signals["main_first_limit"][dt].append((code, turnover_twd))
+
+                # 2. 高人氣鎖漲停 (main_all_limit)
+                if pct >= 9.5 and bar["c"] >= bar["h"] * 0.995 and turnover_twd >= 100_000_000:
+                    signals["main_all_limit"][dt].append((code, turnover_twd))
+
+                # 3. 放量長紅轉強 (main_vol_attack)
+                if (
+                    pct >= 4.0
+                    and bar["c"] > bar["o"]
+                    and bar["vol"] >= 1500
+                    and turnover_twd >= 200_000_000
+                    and vol_ratio5 >= 1.5
+                ):
+                    signals["main_vol_attack"][dt].append((code, vol_ratio5))
+
+                # 4. 金包銀續攻 (main_jin_bao_yin)
+                prev_body_mid = prev_bar["o"] + (prev_bar["c"] - prev_bar["o"]) * 0.5
+                if (
+                    prev_pct >= 5.0
+                    and prev_bar["c"] > prev_bar["o"]
+                    and bar["o"] >= prev_bar["c"] * 0.995
+                    and bar["c"] < bar["o"]
+                    and bar["c"] >= prev_body_mid
+                    and bar["c"] >= ma5
+                    and bar["vol"] >= 1000
+                ):
+                    signals["main_jin_bao_yin"][dt].append((code, turnover_twd))
+
+            # ==== 籌碼波段組（8 組） ====
             if bar["f"] > 0 and bar["t"] > 0 and (bar["f"] + bar["t"]) > 500 and bar["c"] > bar["o"] and bar["c"] > ma20 and vol5 >= 1000 and bar["vol"] > vol5 * 1.5:
                 signals["inst_sync_breakout"][dt].append((code, float(bar["f"] + bar["t"])))
 
@@ -315,8 +368,6 @@ def simulate_strategy(
                 still_open.append(pos)
                 continue
 
-            # v3.5 除權息／減資未還原跳空防護網：持倉期間若遇非自然跌停跳空（≤ -10.5%），
-            # 中性排除該筆未還原失真交易，避免假停損扭曲勝率與 MDD
             prev_bar = prev_day.get(code)
             if prev_bar and is_corp_action_gap(bar, prev_bar["c"], gap_thresh):
                 corp_action_skipped += 1
@@ -415,7 +466,6 @@ def simulate_strategy(
     avg_win = round(sum(wins) / len(wins), 2) if wins else 0.0
     avg_loss = round(sum(losses) / len(losses), 2) if losses else 0.0
 
-    # v3.5 機構級風控指標：年化報酬率（CAGR）、卡爾瑪比率（Calmar）、最大連虧筆數、半凱利倉位 %
     n_days = max(len(dates), 1)
     eq_ratio = max(equity / cfg["initial_capital"], 0.01)
     cagr_pct = round((eq_ratio ** (252.0 / n_days) - 1.0) * 100.0, 2)
@@ -528,7 +578,7 @@ def simulate_strategy(
 def main() -> None:
     dates, market_data, extra_days = load_all_history()
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    target_days = 490  # 2 年（涵蓋 2025 + 2026 約 490 個交易日）
+    target_days = 490
 
     data_health = {
         "days_count": len(dates),
@@ -555,7 +605,7 @@ def main() -> None:
         print(out["message"])
         return
 
-    print(f"載入 {len(dates)} 個交易日（含進階欄位 {extra_days} 天），開始計算 v3.5 金融專業回測...")
+    print(f"載入 {len(dates)} 個交易日（含進階欄位 {extra_days} 天），開始計算 v3.6 動能＋波段 12 策略回測...")
     regime, bench_ret, bench_daily = build_market_regime_and_benchmark(dates, market_data)
     signals, sandbox_rows = precompute_signals_and_sandbox(dates, market_data, DEFAULT_CONFIG)
 
@@ -638,7 +688,7 @@ def main() -> None:
         "rows": sandbox_rows,
     }
     SANDBOX_FILE.write_text(json.dumps(sandbox_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"v3.5 回測完成！報表：{OUT_FILE}｜沙盒池：{len(sandbox_rows)} 筆")
+    print(f"v3.6 動能＋波段 12 策略回測完成！報表：{OUT_FILE}｜沙盒池：{len(sandbox_rows)} 筆")
 
 
 if __name__ == "__main__":

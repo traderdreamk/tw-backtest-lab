@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v3.5｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v3.6｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -44,7 +44,7 @@
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v3.5 金融專業版</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v3.6 動能×波段</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
             TW Chip &amp; Broker Backtest Lab · 100% 免費量化研究站
@@ -96,7 +96,7 @@
     <section id="panelRank" class="space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-bold">8 組內建策略橫向比較排行</h2>
+          <h2 class="text-base font-bold">12 組策略橫向比較排行（4 組主站動能 ＋ 8 組籌碼波段）</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">已自動過濾股價 &lt;10 元與日成交值 &lt;2,000 萬冷門股，並防護除權息未還原缺口；點任一列可深檢</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
@@ -108,6 +108,7 @@
         </div>
       </div>
 
+      <div id="rankGroupPills" class="flex flex-wrap items-center gap-2"></div>
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm overflow-x-auto scroll-thin">
         <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[960px]">
           <thead>
@@ -143,7 +144,7 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 space-y-4 shadow-sm">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">選擇研究策略（8 組濾網）</div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">選擇研究策略（🔥 主站動能 4 組 ＋ 📈 籌碼波段 8 組）</div>
             <div id="strategyPills" class="mt-2 flex flex-wrap gap-2"></div>
           </div>
           <div class="flex flex-wrap items-center gap-3 shrink-0">

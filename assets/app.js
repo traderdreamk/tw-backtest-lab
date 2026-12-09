@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.5 金融專業版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.6 動能×波段) */
 (function () {
   "use strict";
 
@@ -10,6 +10,7 @@
     selectedStrategyId: null,
     selectedHorizon: "T+5",
     rankHorizon: "T+5",
+    rankGroupFilter: "全部",
     useRegimeFilter: false,
     feeDiscount: 2.8,
     slippagePct: 0.2,
@@ -174,7 +175,30 @@
       renderRank();
     }));
 
-    const rows = a.strategies.map((s) => ({ s, r: getStratHorizonRes(s, state.rankHorizon) }))
+    const gEl = document.getElementById("rankGroupPills");
+    if (gEl) {
+      const mCnt = a.strategies.filter((s) => s.group === "主站動能").length;
+      const wCnt = a.strategies.length - mCnt;
+      const groups = [
+        { key: "全部", label: `全部策略 (${a.strategies.length})` },
+        { key: "主站動能", label: `🔥 主站動能 (${mCnt})` },
+        { key: "籌碼波段", label: `📈 籌碼波段 (${wCnt})` },
+      ];
+      gEl.innerHTML = groups.map((g) => {
+        const cls = state.rankGroupFilter === g.key
+          ? "px-3 py-1 rounded-full text-xs font-semibold bg-rose-600 text-white shadow-sm"
+          : "px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
+        return `<button type="button" data-rg="${g.key}" class="${cls} transition">${g.label}</button>`;
+      }).join("");
+      gEl.querySelectorAll("button[data-rg]").forEach((btn) => btn.addEventListener("click", () => {
+        state.rankGroupFilter = btn.getAttribute("data-rg");
+        renderRank();
+      }));
+    }
+
+    const rows = a.strategies
+      .filter((s) => state.rankGroupFilter === "全部" || (s.group || "籌碼波段") === state.rankGroupFilter)
+      .map((s) => ({ s, r: getStratHorizonRes(s, state.rankHorizon) }))
       .filter((x) => x.r)
       .sort((x, y) => y.r.total_ret_pct - x.r.total_ret_pct);
 
@@ -189,7 +213,7 @@
       const kelly = typeof r.half_kelly_pct === "number" ? `${r.half_kelly_pct.toFixed(1)}%` : "—";
       return `
         <tr data-jump="${esc(s.id)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-          <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white">${esc(s.name)}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
+          <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">${s.group === "主站動能" ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300">動能</span>` : ""}${esc(s.name)}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
           <td class="py-3 px-2 font-mono font-bold text-right ${twCls(r.total_ret_pct)}">${fmtPct(r.total_ret_pct)}</td>
           <td class="py-3 px-2 font-mono font-semibold text-right ${twCls(r.cagr_pct)}">${cagr}</td>
           <td class="py-3 px-2 font-mono text-right tw-down">${fmtPct(r.mdd_pct, false)}</td>
@@ -271,7 +295,7 @@
       const cls = s.id === state.selectedStrategyId
         ? "px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white shadow-sm"
         : "px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
-      return `<button type="button" data-sid="${esc(s.id)}" class="${cls} transition">${esc(s.name)}</button>`;
+      const prefix = s.group === "主站動能" ? "🔥 " : ""; return `<button type="button" data-sid="${esc(s.id)}" class="${cls} transition">${prefix}${esc(s.name)}</button>`;
     }).join("");
     pillsEl.querySelectorAll("button[data-sid]").forEach((b) => b.addEventListener("click", () => {
       state.selectedStrategyId = b.getAttribute("data-sid");

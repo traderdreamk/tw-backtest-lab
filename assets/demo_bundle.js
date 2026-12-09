@@ -61,14 +61,14 @@
     };
   }
 
-  function makeStrat(id, name, tag, desc, base) {
+  function makeStrat(id, group, name, tag, desc, base) {
     const hMap = {}, hFilt = {};
     [1, 3, 5, 10].forEach((h, idx) => {
       hMap[`T+${h}`] = makeHorizon(base, h, idx, false);
       hFilt[`T+${h}`] = makeHorizon(base, h, idx, true);
     });
     return {
-      id, name, tag, desc, horizons: hMap, horizons_filtered: hFilt,
+      id, group, name, tag, desc, horizons: hMap, horizons_filtered: hFilt,
       heatmap: {
         x_labels: ["T+1", "T+3", "T+5", "T+10"],
         rows: [-4, -7, -10, -15].map((sl, rIdx) => ({
@@ -85,14 +85,18 @@
 
   const demoDates = Array.from({ length: 40 }, (_, i) => new Date(new Date("2026-10-15").getTime() + i * 86400000).toISOString().slice(0, 10));
   const stratDefs = [
-    ["inst_sync_breakout", "土洋合買突破", "波段主流", "外資與投信同日淨買超合計 > 500 張、收紅站上 20 日線", { ret: 18.4, mdd: -9.6, wr: 54.2, pf: 1.48, trades: 64 }],
-    ["trust_streak_start", "投信連買初起", "認養波段", "投信連買 ≥ 3 日、收在 20 日線上且乖離率 < 8%", { ret: 14.2, mdd: -8.1, wr: 56.0, pf: 1.52, trades: 52 }],
-    ["volume_surge_momentum", "爆量長紅動能", "短線追強", "漲幅 4%～8.5%、爆量 2.5 倍、創 20 日新高、法人買超", { ret: 9.8, mdd: -13.5, wr: 48.5, pf: 1.18, trades: 78 }],
-    ["foreign_pullback_buy", "外資回頭低接", "均線回測", "20 日線 > 60 日線、拉回守月線、外資買超 > 300 張", { ret: 12.6, mdd: -6.8, wr: 55.4, pf: 1.44, trades: 46 }],
-    ["chip_squeeze_turn", "籌碼集中轉強", "潛伏轉折", "近 5 日三大法人買超 > 1,000 張、量縮整理轉強", { ret: 15.9, mdd: -7.4, wr: 57.1, pf: 1.61, trades: 38 }],
-    ["triple_inst_resonance", "三法人同步起漲", "強勢共振", "外資、投信、自營同日淨買超合計 > 800 張", { ret: 16.5, mdd: -8.9, wr: 55.0, pf: 1.50, trades: 44 }],
-    ["quiet_new_high", "溫和量創高惜售", "低滑價波段", "創 20 日新高、量比溫和 0.9～1.8 倍、法人買超", { ret: 17.2, mdd: -6.4, wr: 58.3, pf: 1.68, trades: 41 }],
-    ["margin_drop_inst_buy", "融資減法人接手", "籌碼換手", "單日融資減 > 100 張且三大法人買超 > 300 張", { ret: 13.8, mdd: -7.2, wr: 56.5, pf: 1.55, trades: 35 }],
+    ["main_first_limit", "主站動能", "底部放量首根漲停", "主站動能", "對齊主站 first_limit：底部首根漲停＋量比放大", { ret: 21.5, mdd: -12.4, wr: 52.0, pf: 1.54, trades: 58 }],
+    ["main_all_limit", "主站動能", "高人氣鎖漲停", "主站動能", "對齊主站 all_limit：成交值 ≥ 1 億收盤鎖漲停", { ret: 15.6, mdd: -14.2, wr: 49.5, pf: 1.32, trades: 72 }],
+    ["main_vol_attack", "主站動能", "放量長紅轉強", "主站動能", "對齊主站 vol_attack：漲 ≥ 4%、量 ≥ 1500 張、值 ≥ 2 億", { ret: 16.8, mdd: -10.5, wr: 53.5, pf: 1.46, trades: 66 }],
+    ["main_jin_bao_yin", "主站動能", "金包銀續攻", "主站動能", "對齊主站 jin_bao_yin：長紅隔日開高量縮洗盤守實體", { ret: 19.2, mdd: -8.3, wr: 57.8, pf: 1.65, trades: 42 }],
+    ["inst_sync_breakout", "籌碼波段", "土洋合買突破", "波段主流", "外資與投信同日淨買超合計 > 500 張、收紅站上 20 日線", { ret: 18.4, mdd: -9.6, wr: 54.2, pf: 1.48, trades: 64 }],
+    ["trust_streak_start", "籌碼波段", "投信連買初起", "認養波段", "投信連買 ≥ 3 日、收在 20 日線上且乖離率 < 8%", { ret: 14.2, mdd: -8.1, wr: 56.0, pf: 1.52, trades: 52 }],
+    ["volume_surge_momentum", "籌碼波段", "爆量長紅動能", "短線追強", "漲幅 4%～8.5%、爆量 2.5 倍、創 20 日新高、法人買超", { ret: 9.8, mdd: -13.5, wr: 48.5, pf: 1.18, trades: 78 }],
+    ["foreign_pullback_buy", "籌碼波段", "外資回頭低接", "均線回測", "20 日線 > 60 日線、拉回守月線、外資買超 > 300 張", { ret: 12.6, mdd: -6.8, wr: 55.4, pf: 1.44, trades: 46 }],
+    ["chip_squeeze_turn", "籌碼波段", "籌碼集中轉強", "潛伏轉折", "近 5 日三大法人買超 > 1,000 張、量縮整理轉強", { ret: 15.9, mdd: -7.4, wr: 57.1, pf: 1.61, trades: 38 }],
+    ["triple_inst_resonance", "籌碼波段", "三法人同步起漲", "強勢共振", "外資、投信、自營同日淨買超合計 > 800 張", { ret: 16.5, mdd: -8.9, wr: 55.0, pf: 1.50, trades: 44 }],
+    ["quiet_new_high", "籌碼波段", "溫和量創高惜售", "低滑價波段", "創 20 日新高、量比溫和 0.9～1.8 倍、法人買超", { ret: 17.2, mdd: -6.4, wr: 58.3, pf: 1.68, trades: 41 }],
+    ["margin_drop_inst_buy", "籌碼波段", "融資減法人接手", "籌碼換手", "單日融資減 > 100 張且三大法人買超 > 300 張", { ret: 13.8, mdd: -7.2, wr: 56.5, pf: 1.55, trades: 35 }],
   ];
 
   const stratDaily = {};
