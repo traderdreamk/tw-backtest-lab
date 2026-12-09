@@ -42,6 +42,9 @@ jobs:
       - name: 安裝套件
         run: pip install -r requirements.txt
 
+      - name: 執行 v3.7 核心回測與資料邏輯單元測試
+        run: python -m unittest discover -s tests -v
+
       - name: 執行可續傳分批歷史回補（目標近 2 年含 2025）
         id: bf
         run: |
@@ -61,11 +64,11 @@ jobs:
         if: steps.bf.outputs.added != '0'
         run: python scripts/sync_archive.py
 
-      - name: 重新計算 v3.5 策略回測與沙盒股池（僅於有新資料時執行）
+      - name: 重新計算 v3.7 嚴格現金帳本 12 策略回測（僅於有新資料時執行）
         if: steps.bf.outputs.added != '0'
         run: python scripts/run_backtest.py
 
-      - name: 提交更新資料（自動防撞 rebase 推送）
+      - name: 提交更新資料（安全 rebase 防撞推送）
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -73,10 +76,11 @@ jobs:
           if git diff --staged --quiet; then
             echo "已達 2 年目標區間或無新資料（自動煞車）"
           else
-            git commit -m "data: 軌道A衝刺回補 (+${{ steps.bf.outputs.added }}天) 並更新 v3.5 報表"
+            git commit -m "data: 軌道A衝刺回補 (+${{ steps.bf.outputs.added }}天) 並更新 v3.7 報表"
             for i in 1 2 3; do
-              git pull --rebase --autostash origin main || (git rebase --abort && git pull --no-rebase -X ours origin main)
-              git push && break
-              sleep 3
+              git pull --rebase --autostash origin main
+              git push && exit 0
+              sleep 4
             done
+            exit 1
           fi

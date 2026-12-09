@@ -38,6 +38,9 @@ jobs:
       - name: 安裝套件
         run: pip install -r requirements.txt
 
+      - name: 執行 v3.7 核心邏輯單元測試
+        run: python -m unittest discover -s tests -v
+
       - name: 分批追溯 27+ 家 VIP 分點歷史買賣超
         id: bfb
         run: |
@@ -51,7 +54,7 @@ jobs:
         if: steps.bfb.outputs.added != '0'
         run: python scripts/sync_archive.py
 
-      - name: 提交更新資料（自動防撞 rebase 推送）
+      - name: 提交更新資料（安全 rebase 防撞推送）
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -59,10 +62,11 @@ jobs:
           if git diff --staged --quiet; then
             echo "分點歷史已達目標或無新資料（自動煞車）"
           else
-            git commit -m "data: 軌道B追溯分點歷史 (+${{ steps.bfb.outputs.added }}天) 並更新 DNA 評級"
+            git commit -m "data: 軌道B追溯分點歷史 (+${{ steps.bfb.outputs.added }}天) 並更新 v3.7 DNA 評級"
             for i in 1 2 3; do
-              git pull --rebase --autostash origin main || (git rebase --abort && git pull --no-rebase -X ours origin main)
-              git push && break
-              sleep 3
+              git pull --rebase --autostash origin main
+              git push && exit 0
+              sleep 4
             done
+            exit 1
           fi

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
-軌道 B（v3.5.2）：
+軌道 B（v3.7）：
   1. 唯讀同步主站 v6.6 壓縮冷備份與每週集保（TDCC）
   2. 智慧偵測主站改版重跑（若 index.json 的 broker_branches 數量變動，或為最新 2 個交易日，強制重新同步，
      確保主站新增外資分點與新角色分類即時生效，不卡舊快取）
   3. 以最新一日主站名單作為權威角色對照表（外資券商／波段型分點／隔日沖），自動統一歷史舊檔的角色標籤
   4. 自動合併「本機歷史回補分點（broker_history.json.gz）」＋「主站每日冷備份（daily_cache.json.gz）」
-  5. 輸出跨站共用輕量 API：data/results/broker_dna_api.json
+  5. v3.7 統計嚴謹性強化（P1-6）：分點 DNA 評級必須同時滿足「獨立交易天數 active_days >= 30」且「樣本筆數 t1_samples >= 30」，
+     避免 2 天 × 15 檔 = 30 筆就過早下定論；同時揭露統計範圍為「每日公開前 15 名」並加入版本元資料
+  6. 輸出跨站共用輕量 API：data/results/broker_dna_api.json
 """
 
 from __future__ import annotations
@@ -19,6 +21,9 @@ from pathlib import Path
 from typing import Any
 
 import requests
+
+ENGINE_VERSION = "3.7"
+DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -35,7 +40,7 @@ PRIMARY_BASE = "https://traderdreamk.github.io/tw-stock-screener"
 FALLBACK_BASE = "https://raw.githubusercontent.com/traderdreamk/tw-stock-screener/main"
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/3.5.2 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/3.7 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -221,12 +226,17 @@ def extract_item(item: Any) -> tuple[str | None, str, float]:
 
 def grade_broker_dna(
     samples: int,
+    active_days: int,
     dump_pct: float | None,
     ohcl_pct: float | None,
     t3_ret: float | None,
 ) -> tuple[str, str]:
-    """自動評定分點 DNA 等級：(等級標籤, 類型代碼)"""
-    if samples < 30:
+    """
+    自動評定分點 DNA 等級：(等級標籤, 類型代碼)
+    v3.7 嚴謹門檻：必須同時滿足「獨立交易天數 active_days >= 30」且「樣本筆數 samples >= 30」，
+    避免 2 天 × 15 檔 = 30 筆就過早評級。
+    """
+    if samples < 30 or active_days < 30:
         return "觀察累積中", "accumulating"
     if (dump_pct is not None and dump_pct >= 55.0) or (ohcl_pct is not None and ohcl_pct >= 60.0):
         return "隔日沖警戒", "daytrade_warn"
@@ -294,6 +304,7 @@ def compute_broker_dna(
                     "hq": br.get("hq") or br.get("brokerCode") or "",
                     "b": br.get("b") or br.get("branchCode") or "",
                     "role": norm_role,
+                    "active_dates": set(),
                     "buy_events": 0,
                     "t1_price_samples": 0,
                     "t1_dump_samples": 0,
@@ -317,6 +328,7 @@ def compute_broker_dna(
                 if picked >= 15:
                     break
                 picked += 1
+                st["active_dates"].add(dt)
                 st["buy_events"] += 1
                 stock_buyers[code].append(bname)
 
@@ -372,10 +384,11 @@ def compute_broker_dna(
     for st in broker_stats.values():
         p_n = st["t1_price_samples"]
         d_n = st["t1_dump_samples"]
+        active_days = len(st["active_dates"])
         dump_pct = round(st["reverse_dump_cnt"] / d_n * 100.0, 1) if d_n else None
         ohcl_pct = round(st["open_high_close_low_cnt"] / p_n * 100.0, 1) if p_n else None
         t3_r = avg(st["t3_rets"])
-        grade_lbl, grade_code = grade_broker_dna(p_n, dump_pct, ohcl_pct, t3_r)
+        grade_lbl, grade_code = grade_broker_dna(p_n, active_days, dump_pct, ohcl_pct, t3_r)
 
         brokers_out.append({
             "name": st["name"],
@@ -384,6 +397,7 @@ def compute_broker_dna(
             "role": st["role"],
             "grade_label": grade_lbl,
             "grade_code": grade_code,
+            "active_days": active_days,
             "buy_events": st["buy_events"],
             "t1_samples": p_n,
             "reverse_dump_pct": dump_pct,
@@ -392,7 +406,7 @@ def compute_broker_dna(
             "t3_avg_ret": t3_r,
             "t5_avg_ret": avg(st["t5_rets"]),
             "t3_win_rate": wr(st["t3_rets"]),
-            "low_sample": p_n < 30,
+            "low_sample": (p_n < 30 or active_days < 30),
             "latest_buys": st["latest_buys"],
         })
     brokers_out.sort(key=lambda x: x["buy_events"], reverse=True)
@@ -566,6 +580,9 @@ def build_track_b_report(
     display_dates = broker_dates if broker_dates else archive_dates
 
     return {
+        "engine_version": ENGINE_VERSION,
+        "data_version": DATA_VERSION,
+        "broker_scope_note": "每日公開買賣超前 15 名",
         "generated_at": datetime.now(TZ_TW).strftime("%Y-%m-%d %H:%M"),
         "sync_ok": sync_ok,
         "days_count": n_broker_days,
@@ -588,8 +605,8 @@ def build_track_b_report(
 
 def main() -> None:
     session = requests.Session()
-    cache = load_gz_json(CACHE_FILE, {"schema_version": "3.5.2", "days": {}})
-    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.5.2", "days": {}})
+    cache = load_gz_json(CACHE_FILE, {"schema_version": "3.7", "days": {}})
+    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.7", "days": {}})
     tdcc_cache = load_gz_json(TDCC_CACHE_FILE, {"schema_version": "1.0", "weeks": {}})
     days_map: dict[str, Any] = cache.setdefault("days", {})
     weeks_map: dict[str, Any] = tdcc_cache.setdefault("weeks", {})
@@ -620,7 +637,7 @@ def main() -> None:
                 days_map[trade_date] = extract_compact_day(raw_day)
                 updated += 1
         if updated > 0:
-            cache["schema_version"] = "3.5.2"
+            cache["schema_version"] = "3.7"
             save_gz_json(CACHE_FILE, cache)
 
         for w in index_data.get("tdcc_weeks") or []:
@@ -640,6 +657,9 @@ def main() -> None:
     OUT_FILE.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     api_payload = {
+        "engine_version": ENGINE_VERSION,
+        "data_version": DATA_VERSION,
+        "broker_scope_note": "每日公開買賣超前 15 名",
         "generated_at": report["generated_at"],
         "days_count": report["days_count"],
         "broker_count": report["broker_count"],
@@ -651,6 +671,7 @@ def main() -> None:
                 "role": b["role"],
                 "grade": b["grade_label"],
                 "grade_code": b["grade_code"],
+                "active_days": b["active_days"],
                 "reverse_dump_pct": b["reverse_dump_pct"],
                 "t1_avg_ret": b["t1_avg_ret"],
                 "t3_avg_ret": b["t3_avg_ret"],
@@ -661,7 +682,7 @@ def main() -> None:
     }
     BROKER_API_FILE.write_text(json.dumps(api_payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
-        f"軌道 B 完成：冷備份+{updated}、集保+{tdcc_updated}｜"
+        f"軌道 B (v{ENGINE_VERSION}) 完成：冷備份+{updated}、集保+{tdcc_updated}｜"
         f"分點累計 {report['days_count']} 天（含歷史追溯 {report['broker_backfill_days']} 天），共 {report['broker_count']} 家分點（分類：{report['roles']}）。"
     )
 

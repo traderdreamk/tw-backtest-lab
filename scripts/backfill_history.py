@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """
-軌道 A（v3.0）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動衝刺回補腳本（免金鑰）
-支援 --write-status-file 輸出本次新增天數，滿 1 年（或指定天數）後自動煞車不浪費 Actions 額度。
+軌道 A（v3.7）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動衝刺回補腳本（免金鑰）
+v3.7 升級（P1-2 資料可靠性強化）：
+  - 嚴格區分「確認休市（TWSE 與 TPEx 皆回傳 HTTP 200 無交易資料）」與「API／網路失敗（HTTP 錯誤、逾時或格式異常）」
+  - 只有雙交易所皆確認無資料且距今 >= 3 天才寫入 holidays.json
+  - 任何連線失敗或檔數異常一律寫入 failed_dates.json，並在後續排程自動重試補抓，絕不永久誤判休市
 """
 
 from __future__ import annotations
@@ -46,12 +49,13 @@ def sleep_polite(min_sec: float = 2.4, max_sec: float = 4.2) -> None:
     time.sleep(random.uniform(min_sec, max_sec))
 
 
-def fetch_json_with_retry(
+def fetch_json_with_status(
     session: requests.Session,
     url: str,
     params: dict[str, Any] | None = None,
     timeout: int = 25,
-) -> dict[str, Any] | None:
+) -> tuple[str, dict[str, Any] | None]:
+    """回傳 (status, data)，其中 status 為 'ok'（HTTP 200 合法 JSON）或 'error'（HTTP/網路/解析失敗）。"""
     backoff = [10, 30, 60]
     for attempt in range(len(backoff) + 1):
         try:
@@ -59,15 +63,15 @@ def fetch_json_with_retry(
             if resp.status_code == 200:
                 text = resp.text.strip()
                 if not text:
-                    return None
-                return resp.json()
+                    return "error", None
+                return "ok", resp.json()
             if resp.status_code in (403, 429, 500, 502, 503, 504):
                 if attempt < len(backoff):
                     wait = backoff[attempt] + random.uniform(1, 5)
                     print(f"  [重試] HTTP {resp.status_code}，等待 {wait:.1f} 秒：{url}")
                     time.sleep(wait)
                     continue
-            return None
+            return "error", None
         except (requests.RequestException, ValueError) as exc:
             if attempt < len(backoff):
                 wait = backoff[attempt] + random.uniform(1, 5)
@@ -75,8 +79,18 @@ def fetch_json_with_retry(
                 time.sleep(wait)
             else:
                 print(f"  [失敗] 無法取得：{url} ({exc})")
-                return None
-    return None
+                return "error", None
+    return "error", None
+
+
+def fetch_json_with_retry(
+    session: requests.Session,
+    url: str,
+    params: dict[str, Any] | None = None,
+    timeout: int = 25,
+) -> dict[str, Any] | None:
+    status, data = fetch_json_with_status(session, url, params=params, timeout=timeout)
+    return data if status == "ok" else None
 
 
 def parse_float(val: Any) -> float | None:
@@ -110,15 +124,23 @@ def to_roc_slash(dt: date) -> str:
 
 
 # ---------------- TWSE 上市抓取 ----------------
-def fetch_twse_quotes(session: requests.Session, dt: date) -> dict[str, dict[str, Any]]:
+def fetch_twse_quotes_with_status(session: requests.Session, dt: date) -> tuple[dict[str, dict[str, Any]], str]:
+    """回傳 (quotes_dict, status)，status 為 'ok' | 'empty' | 'error'。"""
     ymd = dt.strftime("%Y%m%d")
-    data = fetch_json_with_retry(
+    status, data = fetch_json_with_status(
         session,
         "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX",
         params={"date": ymd, "type": "ALLBUT0999", "response": "json"},
     )
-    if not data or data.get("stat") != "OK":
-        return {}
+    if status != "ok" or not isinstance(data, dict):
+        return {}, "error"
+
+    stat_str = str(data.get("stat") or "")
+    if stat_str != "OK":
+        # TWSE 休市日會回傳 HTTP 200 且 stat="很抱歉，沒有符合條件的資料!"
+        if "沒有符合" in stat_str or "查無資料" in stat_str or "no data" in stat_str.lower():
+            return {}, "empty"
+        return {}, "error"
 
     rows = []
     for tbl in data.get("tables", []):
@@ -152,7 +174,12 @@ def fetch_twse_quotes(session: requests.Session, dt: date) -> dict[str, dict[str
             "c": round(c, 2),
             "vol": int(round(vol_shares / 1000.0)),
         }
-    return result
+    return (result, "ok") if result else ({}, "empty")
+
+
+def fetch_twse_quotes(session: requests.Session, dt: date) -> dict[str, dict[str, Any]]:
+    res, _ = fetch_twse_quotes_with_status(session, dt)
+    return res
 
 
 def fetch_twse_inst(session: requests.Session, dt: date) -> dict[str, tuple[int, int, int, int]]:
@@ -245,7 +272,8 @@ def fetch_twse_daytrade(session: requests.Session, dt: date) -> dict[str, int]:
 
 
 # ---------------- TPEx 上櫃抓取 ----------------
-def fetch_tpex_quotes(session: requests.Session, dt: date) -> dict[str, dict[str, Any]]:
+def fetch_tpex_quotes_with_status(session: requests.Session, dt: date) -> tuple[dict[str, dict[str, Any]], str]:
+    """回傳 (quotes_dict, status)，status 為 'ok' | 'empty' | 'error'。"""
     roc = to_roc_slash(dt)
     ymd_slash = dt.strftime("%Y/%m/%d")
     endpoints = [
@@ -253,16 +281,21 @@ def fetch_tpex_quotes(session: requests.Session, dt: date) -> dict[str, dict[str
         ("https://www.tpex.org.tw/web/stock/aftertrading/daily_close_quotes/stk_quote_result.php", {"l": "zh-tw", "d": roc, "o": "json"}),
     ]
     rows = []
+    saw_valid_http200 = False
     for url, params in endpoints:
-        data = fetch_json_with_retry(session, url, params=params)
-        if not data:
+        status, data = fetch_json_with_status(session, url, params=params)
+        if status != "ok" or not isinstance(data, dict):
             continue
+        saw_valid_http200 = True
         if "tables" in data and data["tables"]:
             rows = data["tables"][0].get("data") or []
         elif "aaData" in data:
             rows = data.get("aaData") or []
         if rows:
             break
+
+    if not rows:
+        return {}, ("empty" if saw_valid_http200 else "error")
 
     result: dict[str, dict[str, Any]] = {}
     for r in rows:
@@ -287,7 +320,12 @@ def fetch_tpex_quotes(session: requests.Session, dt: date) -> dict[str, dict[str
             "c": round(c, 2),
             "vol": int(round(vol_shares / 1000.0)),
         }
-    return result
+    return (result, "ok") if result else ({}, "empty")
+
+
+def fetch_tpex_quotes(session: requests.Session, dt: date) -> dict[str, dict[str, Any]]:
+    res, _ = fetch_tpex_quotes_with_status(session, dt)
+    return res
 
 
 def fetch_tpex_inst(session: requests.Session, dt: date) -> dict[str, tuple[int, int, int, int]]:
@@ -436,16 +474,34 @@ def get_existing_dates() -> set[str]:
     return existing
 
 
-def collect_one_day(session: requests.Session, dt: date, with_extra: bool) -> list[list[Any]] | None:
-    twse_q = fetch_twse_quotes(session, dt)
+def collect_one_day(
+    session: requests.Session, dt: date, with_extra: bool
+) -> tuple[list[list[Any]] | None, str]:
+    """
+    回傳 (rows, day_status)：
+      - 'ok'：成功取得上市櫃行情
+      - 'holiday'：TWSE 與 TPEx 皆回傳 HTTP 200 且確認無交易資料（真正休市日）
+      - 'failed'：HTTP 錯誤、連線逾時、或單邊異常（不可寫入 holidays.json，需進 failed_dates.json 重試）
+    """
+    twse_q, twse_status = fetch_twse_quotes_with_status(session, dt)
     sleep_polite()
-    if not twse_q:
-        return None
+
+    if twse_status == "error":
+        return None, "failed"
+
+    if twse_status == "empty":
+        tpex_q_chk, tpex_status_chk = fetch_tpex_quotes_with_status(session, dt)
+        sleep_polite()
+        if tpex_status_chk == "empty" and not tpex_q_chk:
+            return None, "holiday"
+        return None, "failed"
 
     twse_i = fetch_twse_inst(session, dt)
     sleep_polite()
-    tpex_q = fetch_tpex_quotes(session, dt)
+    tpex_q, tpex_status = fetch_tpex_quotes_with_status(session, dt)
     sleep_polite()
+    if tpex_status == "error":
+        return None, "failed"
     tpex_i = fetch_tpex_inst(session, dt)
     sleep_polite()
 
@@ -487,11 +543,11 @@ def collect_one_day(session: requests.Session, dt: date, with_extra: bool) -> li
         ])
 
     rows.sort(key=lambda x: x[0])
-    return rows
+    return rows, "ok"
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="台股上市櫃日K、三大法人、融資融券與當沖比自動回補")
+    parser = argparse.ArgumentParser(description="台股上市櫃日K、三大法人、融資融券與當沖比自動回補 (v3.7)")
     parser.add_argument("--mode", choices=["backfill", "daily"], default="backfill")
     parser.add_argument("--max-days", type=int, default=18, help="本次最多處理幾個交易日")
     parser.add_argument("--lookback-days", type=int, default=365, help="往回追溯日曆天數")
@@ -510,18 +566,25 @@ def main() -> None:
     holidays = load_json_set(HOLIDAYS_FILE)
     failed_dates = load_json_set(FAILED_FILE)
 
-    candidates: list[date] = []
+    # 先將歷史失敗日期中尚未補齊的日期納入優先重試，再接續一般候選日期
+    retry_candidates: list[date] = []
+    regular_candidates: list[date] = []
     cur = end_date
     while cur >= start_date:
         if cur.weekday() < 5:
             iso = cur.isoformat()
             if iso not in existing_dates and iso not in holidays:
-                candidates.append(cur)
+                if iso in failed_dates:
+                    retry_candidates.append(cur)
+                else:
+                    regular_candidates.append(cur)
         cur -= timedelta(days=1)
+
+    candidates = retry_candidates + regular_candidates
 
     print(
         f"模式：{args.mode}｜16欄完整：{args.with_extra}｜範圍：{start_date} ~ {end_date}｜"
-        f"已存在：{len(existing_dates)} 天｜待補：{len(candidates)} 天｜上限：{args.max_days} 天"
+        f"已存在：{len(existing_dates)} 天｜待重試失敗：{len(retry_candidates)} 天｜待補：{len(candidates)} 天｜上限：{args.max_days} 天"
     )
 
     if not candidates:
@@ -541,19 +604,25 @@ def main() -> None:
         iso = dt.isoformat()
         ym = dt.strftime("%Y-%m")
         print(f"→ 抓取 {iso} ...")
-        rows = collect_one_day(session, dt, with_extra=args.with_extra)
+        rows, day_status = collect_one_day(session, dt, with_extra=args.with_extra)
 
-        if rows is None:
+        if day_status == "holiday":
             if (end_date - dt).days >= 3:
                 holidays.add(iso)
-                print(f"  [休市] 已寫入 holidays.json：{iso}")
+                failed_dates.discard(iso)
+                print(f"  [確認休市] 雙交易所皆無資料，已寫入 holidays.json：{iso}")
             else:
-                print(f"  [略過] 近期尚無完整資料：{iso}")
+                print(f"  [略過] 近期尚無完整資料，暫不標記休市：{iso}")
+            continue
+
+        if day_status == "failed" or rows is None:
+            failed_dates.add(iso)
+            print(f"  [抓取失敗] API／連線異常，已寫入 failed_dates.json 供下次自動重試：{iso}")
             continue
 
         if len(rows) < 500:
             failed_dates.add(iso)
-            print(f"  [異常] 檔數過少 ({len(rows)})，略過並記錄")
+            print(f"  [異常] 檔數過少 ({len(rows)})，略過並寫入 failed_dates.json：{iso}")
             continue
 
         if ym not in month_cache:
@@ -577,7 +646,7 @@ def main() -> None:
     save_json_set(FAILED_FILE, failed_dates)
     if args.write_status_file:
         Path(args.write_status_file).write_text(str(processed), encoding="utf-8")
-    print(f"本次回補結束：共新增 {processed} 個交易日。")
+    print(f"本次回補結束：共新增 {processed} 個交易日（待重試失敗日期：{len(failed_dates)} 天）。")
 
 
 if __name__ == "__main__":

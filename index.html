@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v3.6｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v3.7｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -44,7 +44,7 @@
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v3.6 動能×波段</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v3.7 可信度強化版</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
             TW Chip &amp; Broker Backtest Lab · 100% 免費量化研究站
@@ -97,7 +97,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-bold">12 組策略橫向比較排行（4 組主站動能 ＋ 8 組籌碼波段）</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">已自動過濾股價 &lt;10 元與日成交值 &lt;2,000 萬冷門股，並防護除權息未還原缺口；點任一列可深檢</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">嚴格整張現金帳本（100萬分5檔、買不起1張跳過）、除權息前結算、一字跌停延後出場、MTM 淨值全口徑一致；點任一列可深檢</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <label class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 cursor-pointer">
@@ -194,12 +194,12 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h2 class="text-sm sm:text-base font-bold">累計淨報酬 vs 大盤等權重基準＆回撤曲線</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">基準資金 100 萬元 · 最多同時持有 5 檔等權重 · T+1 開盤進場 · 已濾除低流動性股與除權息異常缺口</p>
+            <h2 class="text-sm sm:text-base font-bold">總帳戶淨值報酬（MTM）vs 全市場等權重基準＆回撤曲線</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">基準資金 100 萬元 · 嚴格整張最多 5 檔 · T+1 開盤進場 · 除權息前結算＆一字跌停延後出場</p>
           </div>
           <div class="flex flex-wrap items-center gap-4 text-xs">
             <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span>策略淨報酬 (%)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span>大盤基準 (%)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span>全市場等權重基準 (%)</span>
             <span class="flex items-center gap-1.5"><span class="w-3 h-2 bg-emerald-500/30 border border-emerald-500 inline-block"></span>回撤 MDD (%)</span>
           </div>
         </div>
@@ -234,6 +234,9 @@
           <div id="heatmapContainer" class="overflow-x-auto scroll-thin"></div>
         </div>
       </div>
+
+      <!-- 期末未平倉部位（若有） -->
+      <div id="openPositionsBox" class="hidden rounded-2xl border border-sky-200 dark:border-sky-800/80 bg-sky-50/60 dark:bg-sky-950/30 p-4 shadow-sm space-y-2.5"></div>
 
       <!-- 近期模擬交易明細 -->
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
@@ -287,12 +290,12 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 class="text-sm sm:text-base font-bold">混搭投資組合 vs 大盤基準累計報酬曲線</h3>
+            <h3 class="text-sm sm:text-base font-bold">混搭投資組合 vs 全市場等權重基準累計報酬曲線</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400">等權重每日再平衡模擬</p>
           </div>
           <div class="flex items-center gap-4 text-xs">
             <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span>混搭組合 (%)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span>大盤基準 (%)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span>全市場等權重基準 (%)</span>
           </div>
         </div>
         <div class="relative h-72 w-full"><canvas id="portChart"></canvas></div>
@@ -405,7 +408,7 @@
             <h2 class="text-sm sm:text-base font-bold">
               <span id="brokerCountBadge">27</span> 大 VIP 分點 DNA 自動評級（點擊列可展開最新焦點買超）
             </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">動態同步主站最新名單＋自動追溯過去買賣超，並串接軌道 A 股價產出跨站共用評級 API</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">統計範圍：各分點<strong>每日公開買賣超前 15 名</strong>；DNA 評級須同時滿足「獨立交易天數 ≥ 30 天」且「樣本 ≥ 30 筆」才解鎖</p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <label class="inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">
@@ -427,8 +430,8 @@
                 <th class="py-2 px-2">分點名稱（代碼）</th>
                 <th class="py-2 px-2">角色</th>
                 <th class="py-2 px-2 text-center">DNA 自動評級</th>
-                <th class="py-2 px-2 text-right">買超樣本</th>
-                <th class="py-2 px-2 text-right">隔日反手倒貨率</th>
+                <th class="py-2 px-2 text-right">樣本 / 交易天數</th>
+                <th class="py-2 px-2 text-right" title="依據每日公開買賣超前 15 名榜單計算">隔日賣超榜出現率</th>
                 <th class="py-2 px-2 text-right">T+1 開高走低率</th>
                 <th class="py-2 px-2 text-right">T+1 均報酬</th>
                 <th class="py-2 px-2 text-right">T+3 均報酬</th>
@@ -480,7 +483,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。回測引擎已內建流動性濾網（股價 ≥ 10 元、日成交值 ≥ 2,000 萬元）與除權息未還原缺口防護（隔夜跳空 ≤ -10.5% 自動排除），但歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>；盤中委買委賣滑價亦無法 100% 還原，樣本數低於 30 筆之統計結果不具統計顯著性。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v3.7 回測引擎採用<strong>嚴格整張現金帳本</strong>（100 萬分 5 檔，單張買不起即跳過）、除權息前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與全市場等權重基準；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
     </footer>
   </main>
 
