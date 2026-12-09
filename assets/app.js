@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.8 機構級雙口徑校準版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.9 機構級三口徑動態淨值版) */
 (function () {
   "use strict";
 
@@ -12,7 +12,7 @@
     rankHorizon: "T+5",
     rankGroupFilter: "全部",
     useRegimeFilter: false,
-    sizingMode: "whole_lot", // whole_lot | research_equal
+    sizingMode: "whole_lot", // whole_lot | whole_lot_10m | research_equal
     feeDiscount: 2.8,
     slippagePct: 0.2,
     tradeQuery: "",
@@ -154,6 +154,14 @@
   }
 
   function getStratHorizonRes(s, horizonKey) {
+    if (state.sizingMode === "whole_lot_10m") {
+      if (state.useRegimeFilter && s.horizons_10m_filtered && s.horizons_10m_filtered[horizonKey]) {
+        return s.horizons_10m_filtered[horizonKey];
+      }
+      if (s.horizons_10m && s.horizons_10m[horizonKey]) {
+        return s.horizons_10m[horizonKey];
+      }
+    }
     if (state.sizingMode === "research_equal") {
       if (state.useRegimeFilter && s.horizons_research_filtered && s.horizons_research_filtered[horizonKey]) {
         return s.horizons_research_filtered[horizonKey];
@@ -170,10 +178,11 @@
 
   function renderSizingPills() {
     const opts = [
-      { key: "whole_lot", label: "100萬嚴格整張" },
+      { key: "whole_lot", label: "100萬整張" },
+      { key: "whole_lot_10m", label: "1,000萬整張" },
       { key: "research_equal", label: "零股等額研究" },
     ];
-    ["globalSizingPills", "deepSizingPills"].forEach((id) => {
+    ["globalSizingPills", "deepSizingPills", "portSizingPills"].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.innerHTML = opts.map((o) => {
@@ -187,6 +196,7 @@
         renderSizingPills();
         renderRank();
         renderDeep();
+        renderPortfolio();
       }));
     });
   }
@@ -395,7 +405,7 @@
       { label: "卡爾瑪比率 (Calmar)", val: typeof res.calmar_ratio === "number" ? res.calmar_ratio.toFixed(2) : "—", cls: (res.calmar_ratio || 0) >= 1 ? "tw-up" : "text-slate-700 dark:text-slate-200", sub: "年化報酬 ÷ |最大回撤|" },
       { label: "歷史最大連虧", val: typeof res.max_losing_streak === "number" ? `${res.max_losing_streak} 連敗` : "—", cls: "tw-down", sub: "心理抗壓底線指標" },
       { label: "半凱利參考倉位", val: typeof res.half_kelly_pct === "number" ? `${res.half_kelly_pct.toFixed(1)}%` : "—", cls: "text-sky-600 dark:text-sky-400", sub: kellyReliable ? "樣本 ≥ 100 筆參考上限" : "樣本 < 100 筆，僅供觀察" },
-      { label: "歸因：扣費前均報 / 摩擦損耗", val: typeof res.raw_avg_ret_pct === "number" ? `${fmtPct(res.raw_avg_ret_pct)} / -${Number(res.est_friction_drag_pct || 0).toFixed(1)}%` : "—", cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `無錢${res.skipped_unaffordable ?? 0}｜跌停${res.limit_down_delayed ?? 0}｜除權息${res.corp_action_settled ?? 0}` },
+      { label: "歸因：扣費前均報 / 摩擦損耗", val: typeof res.raw_avg_ret_pct === "number" ? `${fmtPct(res.raw_avg_ret_pct)} / -${Number(res.est_friction_drag_pct || 0).toFixed(1)}%` : "—", cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `無錢${res.skipped_unaffordable ?? 0}｜限額${res.impact_capped ?? 0}｜跌停${res.limit_down_delayed ?? 0}｜除權息${res.corp_action_settled ?? 0}` },
     ];
     document.getElementById("riskStripA").innerHTML = riskCards.map((k) => `
       <div class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 px-3.5 py-2.5">
@@ -617,14 +627,15 @@
       renderPortfolio();
     }));
 
-    const selectedIds = Array.from(state.portSelected).filter((id) => p.strategy_daily_rets[id]);
+    const modeRetsMap = (p.strategy_daily_rets_by_mode && p.strategy_daily_rets_by_mode[state.sizingMode]) || p.strategy_daily_rets || {};
+    const selectedIds = Array.from(state.portSelected).filter((id) => modeRetsMap[id]);
     const nDays = p.dates.length;
     let eq = 100, peak = 100, maxDd = 0, bEq = 100;
     const portCurve = [], benchCurve = [], blendedDaily = [];
 
     for (let i = 0; i < nDays; i++) {
       const avgDaily = selectedIds.length
-        ? selectedIds.reduce((sum, id) => sum + (p.strategy_daily_rets[id][i] || 0), 0) / selectedIds.length
+        ? selectedIds.reduce((sum, id) => sum + (modeRetsMap[id][i] || 0), 0) / selectedIds.length
         : 0;
       blendedDaily.push(avgDaily);
       eq *= (1 + avgDaily / 100);
@@ -644,7 +655,7 @@
     const avgSingleMdd = selectedIds.length
       ? +(selectedIds.reduce((s, id) => {
           const st = a.strategies.find((x) => x.id === id);
-          return s + (st?.horizons["T+5"]?.mdd_pct || 0);
+          return s + (getStratHorizonRes(st, "T+5")?.mdd_pct || 0);
         }, 0) / selectedIds.length).toFixed(2)
       : 0;
 
@@ -691,7 +702,7 @@
     const head = strats.map((s) => `<th class="p-1.5 text-[11px] font-medium text-center text-slate-500 whitespace-nowrap">${esc(s.name.slice(0, 4))}</th>`).join("");
     const body = strats.map((s1) => {
       const cells = strats.map((s2) => {
-        const c = s1.id === s2.id ? 1.0 : pearsonCorr(p.strategy_daily_rets[s1.id] || [], p.strategy_daily_rets[s2.id] || []);
+        const c = s1.id === s2.id ? 1.0 : pearsonCorr(modeRetsMap[s1.id] || [], modeRetsMap[s2.id] || []);
         let bg = "bg-slate-100 dark:bg-slate-800 text-slate-500";
         if (s1.id === s2.id) bg = "bg-slate-200 dark:bg-slate-700 text-slate-400";
         else if (c >= 0.65) bg = "bg-rose-500/40 text-rose-800 dark:text-rose-200 font-bold";

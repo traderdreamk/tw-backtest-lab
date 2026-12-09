@@ -22,7 +22,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "3.8"
+ENGINE_VERSION = "3.9"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))

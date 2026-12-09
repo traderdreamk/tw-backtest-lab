@@ -58,7 +58,7 @@ def make_dates(n: int) -> list[str]:
     return [(base + timedelta(days=i)).isoformat() for i in range(n)]
 
 
-class TestBacktestEngineV38(unittest.TestCase):
+class TestBacktestEngineV39(unittest.TestCase):
     def setUp(self) -> None:
         self.cfg = dict(run_backtest.DEFAULT_CONFIG)
 
@@ -334,6 +334,46 @@ class TestBacktestEngineV38(unittest.TestCase):
         bad_i, reason_i = backfill_history.is_day_incomplete(zero_inst_rows, require_extra=True)
         self.assertTrue(bad_i)
         self.assertIn("三大法人", reason_i)
+
+
+
+    def test_v39_t1_same_day_slot_cap_and_cash_lock(self) -> None:
+        """v3.9: T+1 同日出現 10 檔訊號，當日最多僅能進場 max_positions=5 檔，不可同日回收資金重複下單。"""
+        dates = ["2026-06-01", "2026-06-02"]
+        codes = [f"23{10 + i}" for i in range(10)]
+        mkt = {
+            "2026-06-01": {c: make_bar(c, 50, 51, 49, 50, vol=5000) for c in codes},
+            "2026-06-02": {c: make_bar(c, 50, 52, 49, 51, vol=5000) for c in codes},
+        }
+        sigs = {"2026-06-01": [(c, 100.0 - i) for i, c in enumerate(codes)]}
+        res = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            sigs, horizon=1, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=run_backtest.DEFAULT_CONFIG, sizing_mode="whole_lot",
+        )
+        self.assertEqual(res["trades"], 5)
+        self.assertGreaterEqual(res["final_cash"], 0.0)
+
+    def test_v39_odd_lot_min_fee_1_and_no_negative_cash(self) -> None:
+        """v3.9: 零股模式採 1 元低消且設最低下單門檻，極端小資金下絕不出現負現金死亡螺旋。"""
+        _, buy_fee, _ = run_backtest.calc_entry_cost(14.0, 10, run_backtest.DEFAULT_CONFIG, sizing_mode="research_equal")
+        self.assertEqual(buy_fee, 1.0)
+        # 預算低於 min_odd_order_twd (5000) 時應跳過，不可硬買 1 股
+        sh, cost, _ = run_backtest.size_order(14.0, 500.0, 500.0, run_backtest.DEFAULT_CONFIG, sizing_mode="research_equal")
+        self.assertEqual(sh, 0)
+        self.assertEqual(cost, 0.0)
+
+    def test_v39_10m_capital_enforces_3pct_turnover_impact_cap(self) -> None:
+        """v3.9: 1,000 萬資金單檔預算 200 萬，遇日成交額 2,000 萬個股須受 3% (60 萬) 衝擊上限約束。"""
+        cfg10 = {**run_backtest.DEFAULT_CONFIG, "initial_capital": 10_000_000}
+        # 股價 50 元，日成交額 2,000 萬 → 3% 上限 = 60 萬 → 最多買 11 張 (約 55 萬)，不可買滿 200 萬 (39 張)
+        sh, cost, capped = run_backtest.size_order(
+            50.0, 2_000_000.0, 10_000_000.0, cfg10,
+            sizing_mode="whole_lot_10m", daily_turnover_twd=20_000_000.0,
+        )
+        self.assertTrue(capped)
+        self.assertGreater(sh, 0)
+        self.assertLessEqual(cost, 600_000.0 + 1e-6)
 
 
 if __name__ == "__main__":

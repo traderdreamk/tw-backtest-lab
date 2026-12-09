@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-軌道 A（v3.8 機構級雙口徑校準版）：寫實台股策略回測引擎
+軌道 A（v3.9 機構級三口徑動態淨值與零漏水風控版）：寫實台股策略回測引擎
 v3.8 關鍵升級（外資分析師＋金融工程師聯合稽核修補）：
   1. 記憶體即時修復歷史 TWSE 自營商歸零：載入舊歷史檔時若 d == 0 且 inst != f + t，自動以 d = inst - f - t 還原，讓三法人同步起漲立刻涵蓋全上市股
   2. 修正進場當日（T+1）停損停利盲點與 T+1 天數口徑：進場日 held_days = 1，當日盤中即檢查停損停利與 T+1 收盤出場（徹底修正原本盲扛到 T+2 與 T+1 實際抱兩天的問題）
@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "3.8"
+ENGINE_VERSION = "3.9"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -38,6 +38,10 @@ DEFAULT_CONFIG = {
     "fee_rate": 0.001425,
     "fee_discount": 0.28,
     "min_fee": 20,
+    "min_fee_odd": 1,
+    "min_odd_order_twd": 5000,
+    "max_participation_pct": 0.03,
+    "capital_10m": 10_000_000,
     "tax_stock": 0.003,
     "tax_etf": 0.001,
     "slippage": 0.002,
@@ -178,48 +182,78 @@ def is_corp_action_gap(bar: dict[str, Any], prev_close: float, threshold_pct: fl
     return gap_pct <= threshold_pct
 
 
-def calc_entry_cost(entry_raw: float, shares: int, cfg: dict[str, Any]) -> tuple[float, float, float]:
+def _effective_min_fee(cfg: dict[str, Any], sizing_mode: str) -> float:
+    if sizing_mode == "research_equal":
+        return float(cfg.get("min_fee_odd", 1))
+    return float(cfg.get("min_fee", 20))
+
+
+def calc_entry_cost(
+    entry_raw: float, shares: int, cfg: dict[str, Any], sizing_mode: str = "whole_lot"
+) -> tuple[float, float, float]:
     """回傳 (買進含滑價成交價, 手續費, 買進總投入現金)"""
     buy_px = entry_raw * (1.0 + cfg["slippage"])
     buy_amt = buy_px * shares
-    buy_fee = max(cfg["min_fee"], round(buy_amt * cfg["fee_rate"] * cfg["fee_discount"]))
+    min_fee = _effective_min_fee(cfg, sizing_mode)
+    buy_fee = max(min_fee, round(buy_amt * cfg["fee_rate"] * cfg["fee_discount"]))
     return buy_px, float(buy_fee), buy_amt + buy_fee
 
 
-def calc_exit_proceeds(code: str, exit_raw: float, shares: int, cfg: dict[str, Any]) -> tuple[float, float, float, float]:
+def calc_exit_proceeds(
+    code: str, exit_raw: float, shares: int, cfg: dict[str, Any], sizing_mode: str = "whole_lot"
+) -> tuple[float, float, float, float]:
     """回傳 (賣出含滑價成交價, 手續費, 證交稅, 賣出實收淨現金)"""
     sell_px = exit_raw * (1.0 - cfg["slippage"])
     sell_amt = sell_px * shares
-    sell_fee = max(cfg["min_fee"], round(sell_amt * cfg["fee_rate"] * cfg["fee_discount"]))
+    min_fee = _effective_min_fee(cfg, sizing_mode)
+    sell_fee = max(min_fee, round(sell_amt * cfg["fee_rate"] * cfg["fee_discount"]))
     tax_rate = cfg["tax_etf"] if code.startswith("00") else cfg["tax_stock"]
     sell_tax = round(sell_amt * tax_rate)
-    return sell_px, float(sell_fee), float(sell_tax), sell_amt - sell_fee - sell_tax
+    return sell_px, float(sell_fee), float(sell_tax), max(0.0, sell_amt - sell_fee - sell_tax)
 
 
 def size_order(
-    entry_raw: float, budget: float, available_cash: float, cfg: dict[str, Any], sizing_mode: str = "whole_lot"
-) -> tuple[int, float]:
+    entry_raw: float,
+    budget: float,
+    available_cash: float,
+    cfg: dict[str, Any],
+    sizing_mode: str = "whole_lot",
+    daily_turnover_twd: float | None = None,
+) -> tuple[int, float, bool]:
     """
-    計算可買股數與總成本：
-      - whole_lot：嚴格整張模式（1,000 股單位），買不起 1 張回傳 (0, 0.0)
-      - research_equal：零股等額研究模式（1 股單位），讓高價權值股（如台積電）納入公平回測，消除 200 元低價股偏差
+    計算可買股數、總成本與是否觸及流動性上限：
+      - whole_lot / whole_lot_10m：嚴格整張模式（1,000 股單位），並受當日成交額 max_participation_pct (3%) 上限約束
+      - research_equal：零股等額研究模式（1 股單位、1 元低消），最低下單門檻防殘值死亡螺旋
+    回傳 (shares, total_cost, impact_capped)
     """
     cap = min(budget, available_cash)
+    impact_capped = False
+    is_whole = sizing_mode in ("whole_lot", "whole_lot_10m")
+    if is_whole and daily_turnover_twd is not None and daily_turnover_twd > 0:
+        max_part = float(cfg.get("max_participation_pct", 0.03))
+        liq_cap = daily_turnover_twd * max_part
+        if liq_cap < cap:
+            cap = liq_cap
+            impact_capped = True
+
     if entry_raw <= 0 or cap <= 0:
-        return 0, 0.0
+        return 0, 0.0, impact_capped
+    if not is_whole and cap < float(cfg.get("min_odd_order_twd", 5000)):
+        return 0, 0.0, impact_capped
+
     buy_px = entry_raw * (1.0 + cfg["slippage"])
     if buy_px <= 0:
-        return 0, 0.0
+        return 0, 0.0, impact_capped
 
-    unit = 1000 if sizing_mode == "whole_lot" else 1
+    unit = 1000 if is_whole else 1
     units = int(cap // (buy_px * unit))
     while units >= 1:
         shares = units * unit
-        _, _, total_cost = calc_entry_cost(entry_raw, shares, cfg)
-        if total_cost <= cap + 1e-6:
-            return shares, total_cost
+        _, _, total_cost = calc_entry_cost(entry_raw, shares, cfg, sizing_mode=sizing_mode)
+        if total_cost <= cap + 1e-6 and total_cost <= available_cash + 1e-6:
+            return shares, total_cost, impact_capped
         units -= 1
-    return 0, 0.0
+    return 0, 0.0, impact_capped
 
 
 def precompute_signals_and_sandbox(
@@ -419,7 +453,6 @@ def simulate_strategy(
 ) -> dict[str, Any]:
     initial_capital = float(cfg["initial_capital"])
     max_pos = int(cfg["max_positions"])
-    slot_budget = initial_capital / max_pos
     gap_thresh = float(cfg.get("corp_action_gap_pct", -10.5))
 
     cash = initial_capital
@@ -431,6 +464,7 @@ def simulate_strategy(
     missed_limit_up = 0
     limit_down_delayed = 0
     skipped_unaffordable = 0
+    impact_capped_count = 0
     skipped_bear = 0
     corp_action_skipped = 0
     corp_action_settled = 0
@@ -441,12 +475,17 @@ def simulate_strategy(
     daily_eq_vals: list[float] = []
     month_end_equity: dict[str, float] = {}
 
-    def close_position(pos: dict[str, Any], dt: str, exit_px: float, reason: str) -> None:
+    def close_position(
+        pos: dict[str, Any], dt: str, exit_px: float, reason: str, defer_cash: bool = False
+    ) -> float:
         nonlocal cash, realized_pnl_amt, total_friction_amt
         code = pos["code"]
         entry_px = pos["entry_px"]
-        _, sell_fee, sell_tax, net_proceeds = calc_exit_proceeds(code, exit_px, pos["shares"], cfg)
-        cash += net_proceeds
+        _, sell_fee, sell_tax, net_proceeds = calc_exit_proceeds(
+            code, exit_px, pos["shares"], cfg, sizing_mode=sizing_mode
+        )
+        if not defer_cash:
+            cash += net_proceeds
         pnl_amt = net_proceeds - pos["entry_cost"]
         raw_pnl_amt = (exit_px - entry_px) * pos["shares"]
         total_friction_amt += max(0.0, raw_pnl_amt - pnl_amt)
@@ -461,6 +500,7 @@ def simulate_strategy(
             "raw_ret": round(raw_ret, 2), "net_ret": round(net_ret, 2),
             "is_etf": code.startswith("00"), "reason": reason, "regime": pos["regime"],
         })
+        return net_proceeds
 
     for d_idx, dt in enumerate(dates):
         cur_day = market_data[dt]
@@ -496,16 +536,26 @@ def simulate_strategy(
                 still_open.append(pos)
         active_positions = still_open
 
-        # ---- 2. 處理新訊號於 T+1 開盤進場，並於進場當日即時檢查盤中停損／停利／T+1 收盤 ----
+        # ---- 2. 處理新訊號於 T+1 開盤進場，嚴守當日名額上限與 T+0 交割資金凍結 ----
         if d_idx > 0:
             prev_dt = dates[d_idx - 1]
             held_codes = {p["code"] for p in active_positions}
+            used_slots = len(active_positions)
+            same_day_closed_proceeds = 0.0
+
+            # v3.9 動態淨值等權重：以開盤前可用現金＋既有持倉開盤市值計算每檔預算（零未來函數）
+            open_pos_val = sum(
+                p["shares"] * (cur_day[p["code"]]["o"] if p["code"] in cur_day and cur_day[p["code"]]["o"] > 0 else p["last_px"])
+                for p in active_positions
+            )
+            cur_open_equity = cash + open_pos_val
+            slot_budget = max(0.0, cur_open_equity / max_pos)
 
             if avoid_bear and regime.get(prev_dt) == "空頭":
                 skipped_bear += len(day_signals.get(prev_dt, []))
             else:
                 for code, _score in day_signals.get(prev_dt, []):
-                    if len(active_positions) >= max_pos:
+                    if used_slots >= max_pos:
                         break
                     if code in held_codes:
                         continue
@@ -520,13 +570,21 @@ def simulate_strategy(
                         corp_action_skipped += 1
                         continue
 
-                    shares, entry_cost = size_order(bar["o"], slot_budget, cash, cfg, sizing_mode=sizing_mode)
-                    min_sh = 1000 if sizing_mode == "whole_lot" else 1
+                    day_turnover = bar["vol"] * 1000.0 * bar["o"]
+                    shares, entry_cost, capped = size_order(
+                        bar["o"], slot_budget, cash, cfg,
+                        sizing_mode=sizing_mode, daily_turnover_twd=day_turnover,
+                    )
+                    min_sh = 1000 if sizing_mode in ("whole_lot", "whole_lot_10m") else 1
                     if shares < min_sh or entry_cost <= 0 or entry_cost > cash + 1e-6:
                         skipped_unaffordable += 1
                         continue
+                    if capped:
+                        impact_capped_count += 1
 
                     cash -= entry_cost
+                    used_slots += 1
+                    held_codes.add(code)
                     new_pos = {
                         "code": code, "name": bar["name"],
                         "signal_date": prev_dt, "entry_date": dt,
@@ -534,19 +592,21 @@ def simulate_strategy(
                         "shares": shares, "entry_cost": entry_cost,
                         "held_days": 1, "regime": regime.get(prev_dt, "盤整"),
                     }
-                    # 進場當日盤中即時檢查停損／停利／T+1 到期
+                    # 進場當日盤中即時檢查停損／停利／T+1 到期（賣出所得延後至當日收盤入帳，避免同日重複動用資金）
                     exit_px, reason, delayed = _evaluate_exit_on_bar(
                         new_pos, bar, prev_bar, horizon, stop_loss_pct, take_profit_pct, is_entry_day=True
                     )
                     if delayed:
                         limit_down_delayed += 1
                         active_positions.append(new_pos)
-                        held_codes.add(code)
                     elif exit_px is not None:
-                        close_position(new_pos, dt, exit_px, reason)
+                        same_day_closed_proceeds += close_position(
+                            new_pos, dt, exit_px, reason, defer_cash=True
+                        )
                     else:
                         active_positions.append(new_pos)
-                        held_codes.add(code)
+
+            cash += same_day_closed_proceeds
 
         # ---- 3. 每日收盤以 MTM 總帳戶淨值結算 ----
         open_market_value = sum(pos["shares"] * pos["last_px"] for pos in active_positions)
@@ -707,6 +767,7 @@ def simulate_strategy(
         "missed_limit_up": missed_limit_up,
         "limit_down_delayed": limit_down_delayed,
         "skipped_unaffordable": skipped_unaffordable,
+        "impact_capped": impact_capped_count,
         "corp_action_skipped": corp_action_skipped,
         "corp_action_settled": corp_action_settled,
         "skipped_bear": skipped_bear,
@@ -759,20 +820,25 @@ def main() -> None:
         print(out["message"])
         return
 
-    print(f"載入 {len(dates)} 個交易日（含進階欄位 {extra_days} 天），開始計算 v{ENGINE_VERSION} 雙口徑（嚴格整張＋零股研究）12 策略回測...")
+    print(f"載入 {len(dates)} 個交易日（含進階欄位 {extra_days} 天），開始計算 v{ENGINE_VERSION} 三口徑（100萬整張／1000萬整張／零股研究）12 策略回測...")
     regime, bench_ret, bench_daily = build_market_regime_and_benchmark(dates, market_data)
     signals, sandbox_rows = precompute_signals_and_sandbox(dates, market_data, DEFAULT_CONFIG)
 
     sl_grid = [-4.0, -7.0, -10.0, -15.0]
     h_grid = DEFAULT_CONFIG["horizons"]
+    cfg_10m = {**DEFAULT_CONFIG, "initial_capital": int(DEFAULT_CONFIG.get("capital_10m", 10_000_000))}
 
     strategies_out = []
     portfolio_series: dict[str, list[float]] = {}
+    portfolio_series_10m: dict[str, list[float]] = {}
+    portfolio_series_research: dict[str, list[float]] = {}
 
     for meta in STRATEGIES_META:
         sid = meta["id"]
         horizons_res = {}
         horizons_filtered = {}
+        horizons_10m = {}
+        horizons_10m_filtered = {}
         horizons_research = {}
         horizons_research_filtered = {}
 
@@ -794,12 +860,32 @@ def main() -> None:
                 avoid_bear=True, sizing_mode="whole_lot",
             )
 
-            horizons_research[f"T+{h}"] = simulate_strategy(
+            res_10m = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
+                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
+                avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="whole_lot_10m",
+            )
+            if h == 5 and "_daily_rets" in res_10m:
+                portfolio_series_10m[sid] = res_10m.pop("_daily_rets")
+            horizons_10m[f"T+{h}"] = res_10m
+
+            horizons_10m_filtered[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
+                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
+                avoid_bear=True, sizing_mode="whole_lot_10m",
+            )
+
+            res_research = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=False, sizing_mode="research_equal",
+                avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="research_equal",
             )
+            if h == 5 and "_daily_rets" in res_research:
+                portfolio_series_research[sid] = res_research.pop("_daily_rets")
+            horizons_research[f"T+{h}"] = res_research
 
             horizons_research_filtered[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
@@ -828,6 +914,8 @@ def main() -> None:
             **meta,
             "horizons": horizons_res,
             "horizons_filtered": horizons_filtered,
+            "horizons_10m": horizons_10m,
+            "horizons_10m_filtered": horizons_10m_filtered,
             "horizons_research": horizons_research,
             "horizons_research_filtered": horizons_research_filtered,
             "heatmap": {"x_labels": [f"T+{h}" for h in h_grid], "rows": heatmap_rows},
@@ -849,6 +937,11 @@ def main() -> None:
             "dates": dates,
             "benchmark_daily_rets": bench_daily,
             "strategy_daily_rets": portfolio_series,
+            "strategy_daily_rets_by_mode": {
+                "whole_lot": portfolio_series,
+                "whole_lot_10m": portfolio_series_10m,
+                "research_equal": portfolio_series_research,
+            },
         },
         "strategies": strategies_out,
     }
@@ -865,7 +958,7 @@ def main() -> None:
         "rows": sandbox_rows,
     }
     SANDBOX_FILE.write_text(json.dumps(sandbox_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"v{ENGINE_VERSION} 雙口徑 12 策略回測完成！報表：{OUT_FILE}｜沙盒池：{len(sandbox_rows)} 筆")
+    print(f"v{ENGINE_VERSION} 三口徑 12 策略回測完成！報表：{OUT_FILE}｜沙盒池：{len(sandbox_rows)} 筆")
 
 
 if __name__ == "__main__":
