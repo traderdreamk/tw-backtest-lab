@@ -2,11 +2,11 @@
   "engine_version": "3.9",
   "data_version": "2.0",
   "broker_scope_note": "每日公開買賣超前 15 名",
-  "generated_at": "2026-12-10 10:06",
+  "generated_at": "2026-12-10 10:38",
   "sync_ok": true,
-  "days_count": 14,
+  "days_count": 17,
   "archive_days_count": 3,
-  "broker_backfill_days": 11,
+  "broker_backfill_days": 14,
   "broker_count": 27,
   "roles": [
     "外資券商",
@@ -14,7 +14,7 @@
     "隔日沖"
   ],
   "date_range": [
-    "2026-11-20",
+    "2026-11-17",
     "2026-12-09"
   ],
   "unlock_target_days": 30,
@@ -27,15 +27,15 @@
       "role": "波段型分點",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 25.6,
-      "open_high_close_low_pct": 20.0,
-      "t1_avg_ret": 0.18,
-      "t3_avg_ret": 1.24,
-      "t5_avg_ret": 4.8,
-      "t3_win_rate": 52.7,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 23.8,
+      "open_high_close_low_pct": 22.5,
+      "t1_avg_ret": -0.59,
+      "t3_avg_ret": -0.29,
+      "t5_avg_ret": 3.11,
+      "t3_win_rate": 48.6,
       "low_sample": true,
       "latest_buys": [
         {
@@ -87,15 +87,15 @@
       "role": "波段型分點",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 21.5,
-      "open_high_close_low_pct": 23.1,
-      "t1_avg_ret": -0.16,
-      "t3_avg_ret": 0.41,
-      "t5_avg_ret": 2.54,
-      "t3_win_rate": 44.8,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 20.4,
+      "open_high_close_low_pct": 24.6,
+      "t1_avg_ret": -0.93,
+      "t3_avg_ret": -0.81,
+      "t5_avg_ret": 1.53,
+      "t3_win_rate": 41.9,
       "low_sample": true,
       "latest_buys": [
         {
@@ -147,15 +147,15 @@
       "role": "波段型分點",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 19.5,
-      "open_high_close_low_pct": 19.5,
-      "t1_avg_ret": 0.05,
-      "t3_avg_ret": 0.74,
-      "t5_avg_ret": 3.08,
-      "t3_win_rate": 49.1,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 20.4,
+      "open_high_close_low_pct": 21.2,
+      "t1_avg_ret": -0.6,
+      "t3_avg_ret": -0.57,
+      "t5_avg_ret": 1.77,
+      "t3_win_rate": 45.2,
       "low_sample": true,
       "latest_buys": [
         {
@@ -207,15 +207,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 194,
-      "reverse_dump_pct": 18.6,
-      "open_high_close_low_pct": 28.4,
-      "t1_avg_ret": -0.28,
-      "t3_avg_ret": 0.01,
-      "t5_avg_ret": 1.29,
-      "t3_win_rate": 53.3,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 239,
+      "reverse_dump_pct": 17.2,
+      "open_high_close_low_pct": 29.7,
+      "t1_avg_ret": -0.62,
+      "t3_avg_ret": -1.07,
+      "t5_avg_ret": 0.35,
+      "t3_win_rate": 49.0,
       "low_sample": true,
       "latest_buys": [
         {
@@ -267,15 +267,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 22.1,
-      "open_high_close_low_pct": 17.4,
-      "t1_avg_ret": 0.4,
-      "t3_avg_ret": 0.78,
-      "t5_avg_ret": 2.66,
-      "t3_win_rate": 48.5,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 20.4,
+      "open_high_close_low_pct": 21.2,
+      "t1_avg_ret": -0.38,
+      "t3_avg_ret": -0.65,
+      "t5_avg_ret": 1.7,
+      "t3_win_rate": 44.3,
       "low_sample": true,
       "latest_buys": [
         {
@@ -327,15 +327,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 21.5,
-      "open_high_close_low_pct": 18.5,
-      "t1_avg_ret": 0.36,
-      "t3_avg_ret": 1.46,
-      "t5_avg_ret": 3.79,
-      "t3_win_rate": 52.1,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 20.4,
+      "open_high_close_low_pct": 22.1,
+      "t1_avg_ret": -0.48,
+      "t3_avg_ret": 0.1,
+      "t5_avg_ret": 2.43,
+      "t3_win_rate": 48.6,
       "low_sample": true,
       "latest_buys": [
         {
@@ -387,15 +387,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 20.0,
-      "open_high_close_low_pct": 19.5,
-      "t1_avg_ret": 0.12,
-      "t3_avg_ret": 0.49,
-      "t5_avg_ret": 2.35,
-      "t3_win_rate": 50.9,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 17.1,
+      "open_high_close_low_pct": 22.9,
+      "t1_avg_ret": -0.49,
+      "t3_avg_ret": -0.63,
+      "t5_avg_ret": 1.39,
+      "t3_win_rate": 46.7,
       "low_sample": true,
       "latest_buys": [
         {
@@ -447,15 +447,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 47.7,
-      "open_high_close_low_pct": 23.6,
-      "t1_avg_ret": -0.06,
-      "t3_avg_ret": 1.15,
-      "t5_avg_ret": 3.76,
-      "t3_win_rate": 52.7,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 45.8,
+      "open_high_close_low_pct": 23.3,
+      "t1_avg_ret": -0.93,
+      "t3_avg_ret": -0.49,
+      "t5_avg_ret": 1.9,
+      "t3_win_rate": 48.6,
       "low_sample": true,
       "latest_buys": [
         {
@@ -507,15 +507,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 194,
-      "reverse_dump_pct": 10.3,
-      "open_high_close_low_pct": 25.8,
-      "t1_avg_ret": -0.33,
-      "t3_avg_ret": -0.83,
-      "t5_avg_ret": -0.51,
-      "t3_win_rate": 46.3,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 237,
+      "reverse_dump_pct": 10.5,
+      "open_high_close_low_pct": 27.0,
+      "t1_avg_ret": -0.85,
+      "t3_avg_ret": -1.46,
+      "t5_avg_ret": -1.05,
+      "t3_win_rate": 42.5,
       "low_sample": true,
       "latest_buys": [
         {
@@ -567,15 +567,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 23.1,
-      "open_high_close_low_pct": 17.9,
-      "t1_avg_ret": 0.26,
-      "t3_avg_ret": 1.5,
-      "t5_avg_ret": 3.75,
-      "t3_win_rate": 50.9,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 21.7,
+      "open_high_close_low_pct": 22.5,
+      "t1_avg_ret": -0.45,
+      "t3_avg_ret": 0.06,
+      "t5_avg_ret": 2.61,
+      "t3_win_rate": 46.7,
       "low_sample": true,
       "latest_buys": [
         {
@@ -627,15 +627,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 21.0,
-      "open_high_close_low_pct": 25.6,
-      "t1_avg_ret": 0.11,
-      "t3_avg_ret": -0.21,
-      "t5_avg_ret": 0.15,
-      "t3_win_rate": 51.5,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 18.3,
+      "open_high_close_low_pct": 24.2,
+      "t1_avg_ret": -0.17,
+      "t3_avg_ret": -0.22,
+      "t5_avg_ret": -0.05,
+      "t3_win_rate": 52.9,
       "low_sample": true,
       "latest_buys": [
         {
@@ -687,15 +687,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 21.0,
-      "open_high_close_low_pct": 21.0,
-      "t1_avg_ret": 0.2,
-      "t3_avg_ret": 0.69,
-      "t5_avg_ret": 2.32,
-      "t3_win_rate": 47.9,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 17.9,
+      "open_high_close_low_pct": 23.8,
+      "t1_avg_ret": -0.45,
+      "t3_avg_ret": -0.4,
+      "t5_avg_ret": 1.73,
+      "t3_win_rate": 45.2,
       "low_sample": true,
       "latest_buys": [
         {
@@ -741,81 +741,21 @@
       ]
     },
     {
-      "name": "富邦",
-      "hq": "9600",
-      "b": "9600",
-      "role": "隔日沖",
-      "grade_label": "觀察累積中",
-      "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 16.9,
-      "open_high_close_low_pct": 24.6,
-      "t1_avg_ret": -0.2,
-      "t3_avg_ret": -0.24,
-      "t5_avg_ret": 0.69,
-      "t3_win_rate": 43.6,
-      "low_sample": true,
-      "latest_buys": [
-        {
-          "code": "2883",
-          "name": "凱基金",
-          "net": 1690
-        },
-        {
-          "code": "2882",
-          "name": "國泰金",
-          "net": 1304
-        },
-        {
-          "code": "2881",
-          "name": "富邦金",
-          "net": 1214
-        },
-        {
-          "code": "6245",
-          "name": "立端",
-          "net": 1210
-        },
-        {
-          "code": "00991A",
-          "name": "主動復華未來50",
-          "net": 1126
-        },
-        {
-          "code": "4979",
-          "name": "華星光",
-          "net": 1035
-        },
-        {
-          "code": "00981B",
-          "name": "第一金優選非投債",
-          "net": 997
-        },
-        {
-          "code": "2345",
-          "name": "智邦",
-          "net": 856
-        }
-      ]
-    },
-    {
       "name": "國票-安和",
       "hq": "7790",
       "b": "003700370039005a",
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 191,
-      "reverse_dump_pct": 33.0,
-      "open_high_close_low_pct": 16.8,
-      "t1_avg_ret": 0.11,
-      "t3_avg_ret": 0.9,
-      "t5_avg_ret": 3.79,
-      "t3_win_rate": 55.3,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 233,
+      "reverse_dump_pct": 30.9,
+      "open_high_close_low_pct": 18.5,
+      "t1_avg_ret": -0.59,
+      "t3_avg_ret": -0.3,
+      "t5_avg_ret": 2.3,
+      "t3_win_rate": 50.7,
       "low_sample": true,
       "latest_buys": [
         {
@@ -867,15 +807,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 15.9,
-      "open_high_close_low_pct": 18.5,
-      "t1_avg_ret": 0.3,
-      "t3_avg_ret": 0.73,
-      "t5_avg_ret": 2.79,
-      "t3_win_rate": 50.9,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 16.7,
+      "open_high_close_low_pct": 20.0,
+      "t1_avg_ret": -0.44,
+      "t3_avg_ret": -0.46,
+      "t5_avg_ret": 1.77,
+      "t3_win_rate": 47.1,
       "low_sample": true,
       "latest_buys": [
         {
@@ -927,15 +867,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 22.1,
-      "open_high_close_low_pct": 23.6,
-      "t1_avg_ret": -0.21,
-      "t3_avg_ret": 0.22,
-      "t5_avg_ret": 2.69,
-      "t3_win_rate": 46.1,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 19.6,
+      "open_high_close_low_pct": 25.4,
+      "t1_avg_ret": -0.88,
+      "t3_avg_ret": -1.02,
+      "t5_avg_ret": 1.75,
+      "t3_win_rate": 42.4,
       "low_sample": true,
       "latest_buys": [
         {
@@ -987,15 +927,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 35.9,
-      "open_high_close_low_pct": 20.0,
-      "t1_avg_ret": 0.28,
-      "t3_avg_ret": 1.04,
-      "t5_avg_ret": 4.38,
-      "t3_win_rate": 49.1,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 33.3,
+      "open_high_close_low_pct": 22.9,
+      "t1_avg_ret": -0.55,
+      "t3_avg_ret": -0.74,
+      "t5_avg_ret": 2.56,
+      "t3_win_rate": 44.3,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1047,15 +987,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 15.9,
-      "open_high_close_low_pct": 24.6,
-      "t1_avg_ret": 0.33,
-      "t3_avg_ret": -0.42,
-      "t5_avg_ret": -0.36,
-      "t3_win_rate": 50.9,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 14.2,
+      "open_high_close_low_pct": 26.2,
+      "t1_avg_ret": 0.14,
+      "t3_avg_ret": -0.71,
+      "t5_avg_ret": -0.75,
+      "t3_win_rate": 50.0,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1107,15 +1047,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 31.8,
-      "open_high_close_low_pct": 24.1,
-      "t1_avg_ret": 0.03,
-      "t3_avg_ret": 0.32,
-      "t5_avg_ret": 2.4,
-      "t3_win_rate": 46.7,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 28.3,
+      "open_high_close_low_pct": 25.8,
+      "t1_avg_ret": -0.67,
+      "t3_avg_ret": -0.9,
+      "t5_avg_ret": 1.39,
+      "t3_win_rate": 43.3,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1167,15 +1107,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 195,
-      "reverse_dump_pct": 42.1,
-      "open_high_close_low_pct": 17.9,
-      "t1_avg_ret": 0.39,
-      "t3_avg_ret": 1.02,
-      "t5_avg_ret": 2.81,
-      "t3_win_rate": 50.9,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 240,
+      "reverse_dump_pct": 38.8,
+      "open_high_close_low_pct": 20.8,
+      "t1_avg_ret": -0.51,
+      "t3_avg_ret": -0.81,
+      "t5_avg_ret": 1.19,
+      "t3_win_rate": 47.1,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1227,15 +1167,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 210,
-      "t1_samples": 194,
-      "reverse_dump_pct": 19.1,
-      "open_high_close_low_pct": 25.3,
-      "t1_avg_ret": -0.08,
-      "t3_avg_ret": -0.01,
-      "t5_avg_ret": 1.72,
-      "t3_win_rate": 47.0,
+      "active_days": 17,
+      "buy_events": 255,
+      "t1_samples": 239,
+      "reverse_dump_pct": 17.2,
+      "open_high_close_low_pct": 25.1,
+      "t1_avg_ret": -0.56,
+      "t3_avg_ret": -1.18,
+      "t5_avg_ret": 0.64,
+      "t3_win_rate": 43.1,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1287,15 +1227,15 @@
       "role": "外資券商",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 195,
-      "t1_samples": 179,
-      "reverse_dump_pct": 25.7,
-      "open_high_close_low_pct": 23.5,
-      "t1_avg_ret": -0.59,
-      "t3_avg_ret": -0.74,
-      "t5_avg_ret": -0.2,
-      "t3_win_rate": 42.4,
+      "active_days": 16,
+      "buy_events": 240,
+      "t1_samples": 224,
+      "reverse_dump_pct": 24.6,
+      "open_high_close_low_pct": 25.4,
+      "t1_avg_ret": -1.17,
+      "t3_avg_ret": -1.78,
+      "t5_avg_ret": -1.13,
+      "t3_win_rate": 38.6,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1347,15 +1287,15 @@
       "role": "外資券商",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 195,
-      "t1_samples": 180,
-      "reverse_dump_pct": 18.9,
-      "open_high_close_low_pct": 23.3,
-      "t1_avg_ret": -0.46,
-      "t3_avg_ret": -0.96,
-      "t5_avg_ret": -0.62,
-      "t3_win_rate": 37.0,
+      "active_days": 16,
+      "buy_events": 240,
+      "t1_samples": 225,
+      "reverse_dump_pct": 18.2,
+      "open_high_close_low_pct": 23.6,
+      "t1_avg_ret": -1.03,
+      "t3_avg_ret": -2.15,
+      "t5_avg_ret": -1.44,
+      "t3_win_rate": 35.2,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1407,15 +1347,15 @@
       "role": "外資券商",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 195,
-      "t1_samples": 180,
-      "reverse_dump_pct": 20.0,
-      "open_high_close_low_pct": 26.1,
-      "t1_avg_ret": -0.28,
-      "t3_avg_ret": -0.33,
-      "t5_avg_ret": 1.17,
-      "t3_win_rate": 46.1,
+      "active_days": 16,
+      "buy_events": 240,
+      "t1_samples": 225,
+      "reverse_dump_pct": 24.0,
+      "open_high_close_low_pct": 26.7,
+      "t1_avg_ret": -1.01,
+      "t3_avg_ret": -1.52,
+      "t5_avg_ret": -0.09,
+      "t3_win_rate": 41.9,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1467,15 +1407,15 @@
       "role": "外資券商",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 195,
-      "t1_samples": 180,
-      "reverse_dump_pct": 18.3,
-      "open_high_close_low_pct": 22.2,
-      "t1_avg_ret": -0.36,
-      "t3_avg_ret": 0.14,
-      "t5_avg_ret": 1.25,
-      "t3_win_rate": 45.5,
+      "active_days": 16,
+      "buy_events": 240,
+      "t1_samples": 225,
+      "reverse_dump_pct": 17.8,
+      "open_high_close_low_pct": 23.6,
+      "t1_avg_ret": -1.06,
+      "t3_avg_ret": -1.16,
+      "t5_avg_ret": -0.01,
+      "t3_win_rate": 41.4,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1527,15 +1467,15 @@
       "role": "外資券商",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 195,
-      "t1_samples": 180,
-      "reverse_dump_pct": 25.6,
-      "open_high_close_low_pct": 22.8,
-      "t1_avg_ret": -0.39,
-      "t3_avg_ret": -0.43,
-      "t5_avg_ret": 1.01,
-      "t3_win_rate": 47.9,
+      "active_days": 16,
+      "buy_events": 240,
+      "t1_samples": 225,
+      "reverse_dump_pct": 24.0,
+      "open_high_close_low_pct": 24.9,
+      "t1_avg_ret": -0.96,
+      "t3_avg_ret": -1.41,
+      "t5_avg_ret": 0.28,
+      "t3_win_rate": 43.8,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1587,15 +1527,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 195,
-      "t1_samples": 180,
-      "reverse_dump_pct": 33.3,
-      "open_high_close_low_pct": 19.4,
-      "t1_avg_ret": 0.04,
-      "t3_avg_ret": 1.05,
-      "t5_avg_ret": 3.25,
-      "t3_win_rate": 53.9,
+      "active_days": 16,
+      "buy_events": 240,
+      "t1_samples": 225,
+      "reverse_dump_pct": 29.8,
+      "open_high_close_low_pct": 20.0,
+      "t1_avg_ret": -0.62,
+      "t3_avg_ret": -0.3,
+      "t5_avg_ret": 2.15,
+      "t3_win_rate": 48.6,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1639,6 +1579,66 @@
           "net": 223
         }
       ]
+    },
+    {
+      "name": "富邦",
+      "hq": "9600",
+      "b": "9600",
+      "role": "隔日沖",
+      "grade_label": "觀察累積中",
+      "grade_code": "accumulating",
+      "active_days": 16,
+      "buy_events": 240,
+      "t1_samples": 225,
+      "reverse_dump_pct": 15.1,
+      "open_high_close_low_pct": 22.7,
+      "t1_avg_ret": -0.78,
+      "t3_avg_ret": -0.62,
+      "t5_avg_ret": -0.27,
+      "t3_win_rate": 42.6,
+      "low_sample": true,
+      "latest_buys": [
+        {
+          "code": "2883",
+          "name": "凱基金",
+          "net": 1690
+        },
+        {
+          "code": "2882",
+          "name": "國泰金",
+          "net": 1304
+        },
+        {
+          "code": "2881",
+          "name": "富邦金",
+          "net": 1214
+        },
+        {
+          "code": "6245",
+          "name": "立端",
+          "net": 1210
+        },
+        {
+          "code": "00991A",
+          "name": "主動復華未來50",
+          "net": 1126
+        },
+        {
+          "code": "4979",
+          "name": "華星光",
+          "net": 1035
+        },
+        {
+          "code": "00981B",
+          "name": "第一金優選非投債",
+          "net": 997
+        },
+        {
+          "code": "2345",
+          "name": "智邦",
+          "net": 856
+        }
+      ]
     }
   ],
   "brokers_no_etf": [
@@ -1649,15 +1649,15 @@
       "role": "外資券商",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 189,
-      "t1_samples": 174,
-      "reverse_dump_pct": 18.4,
-      "open_high_close_low_pct": 23.0,
-      "t1_avg_ret": -0.48,
-      "t3_avg_ret": -1.06,
-      "t5_avg_ret": -0.87,
-      "t3_win_rate": 37.1,
+      "active_days": 16,
+      "buy_events": 231,
+      "t1_samples": 216,
+      "reverse_dump_pct": 17.6,
+      "open_high_close_low_pct": 23.1,
+      "t1_avg_ret": -1.01,
+      "t3_avg_ret": -2.12,
+      "t5_avg_ret": -1.59,
+      "t3_win_rate": 35.8,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1709,15 +1709,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 184,
-      "t1_samples": 169,
-      "reverse_dump_pct": 18.9,
-      "open_high_close_low_pct": 17.8,
-      "t1_avg_ret": 0.35,
-      "t3_avg_ret": 0.69,
-      "t5_avg_ret": 2.45,
-      "t3_win_rate": 51.1,
+      "active_days": 17,
+      "buy_events": 214,
+      "t1_samples": 199,
+      "reverse_dump_pct": 19.6,
+      "open_high_close_low_pct": 19.1,
+      "t1_avg_ret": -0.26,
+      "t3_avg_ret": -0.59,
+      "t5_avg_ret": 1.43,
+      "t3_win_rate": 46.7,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1769,15 +1769,15 @@
       "role": "外資券商",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 174,
-      "t1_samples": 159,
-      "reverse_dump_pct": 17.6,
-      "open_high_close_low_pct": 19.5,
-      "t1_avg_ret": -0.39,
-      "t3_avg_ret": 0.01,
-      "t5_avg_ret": 0.97,
-      "t3_win_rate": 43.1,
+      "active_days": 16,
+      "buy_events": 211,
+      "t1_samples": 196,
+      "reverse_dump_pct": 16.3,
+      "open_high_close_low_pct": 20.9,
+      "t1_avg_ret": -1.06,
+      "t3_avg_ret": -1.03,
+      "t5_avg_ret": -0.13,
+      "t3_win_rate": 40.3,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1829,15 +1829,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 167,
-      "t1_samples": 148,
-      "reverse_dump_pct": 32.4,
-      "open_high_close_low_pct": 18.2,
-      "t1_avg_ret": -0.0,
-      "t3_avg_ret": 0.44,
-      "t5_avg_ret": 3.38,
-      "t3_win_rate": 54.2,
+      "active_days": 17,
+      "buy_events": 199,
+      "t1_samples": 177,
+      "reverse_dump_pct": 30.5,
+      "open_high_close_low_pct": 19.2,
+      "t1_avg_ret": -0.64,
+      "t3_avg_ret": -1.1,
+      "t5_avg_ret": 1.44,
+      "t3_win_rate": 48.3,
       "low_sample": true,
       "latest_buys": [
         {
@@ -1883,141 +1883,21 @@
       ]
     },
     {
-      "name": "群益金鼎-大安",
-      "hq": "9100",
-      "b": "0039003100380065",
-      "role": "隔日沖",
-      "grade_label": "觀察累積中",
-      "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 166,
-      "t1_samples": 151,
-      "reverse_dump_pct": 41.7,
-      "open_high_close_low_pct": 21.2,
-      "t1_avg_ret": 0.29,
-      "t3_avg_ret": 0.99,
-      "t5_avg_ret": 4.62,
-      "t3_win_rate": 47.9,
-      "low_sample": true,
-      "latest_buys": [
-        {
-          "code": "6770",
-          "name": "力積電",
-          "net": 94
-        },
-        {
-          "code": "3231",
-          "name": "緯創",
-          "net": 70
-        },
-        {
-          "code": "2303",
-          "name": "聯電",
-          "net": 54
-        },
-        {
-          "code": "2464",
-          "name": "盟立",
-          "net": 54
-        },
-        {
-          "code": "2615",
-          "name": "萬海",
-          "net": 25
-        },
-        {
-          "code": "9945",
-          "name": "潤泰新",
-          "net": 21
-        },
-        {
-          "code": "3019",
-          "name": "亞光",
-          "net": 20
-        },
-        {
-          "code": "6225",
-          "name": "天瀚",
-          "net": 20
-        }
-      ]
-    },
-    {
-      "name": "凱基-信義",
-      "hq": "9200",
-      "b": "9216",
-      "role": "波段型分點",
-      "grade_label": "觀察累積中",
-      "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 160,
-      "t1_samples": 145,
-      "reverse_dump_pct": 27.6,
-      "open_high_close_low_pct": 22.1,
-      "t1_avg_ret": 0.44,
-      "t3_avg_ret": 0.82,
-      "t5_avg_ret": 3.54,
-      "t3_win_rate": 48.7,
-      "low_sample": true,
-      "latest_buys": [
-        {
-          "code": "3105",
-          "name": "穩懋",
-          "net": 240
-        },
-        {
-          "code": "2328",
-          "name": "廣宇",
-          "net": 209
-        },
-        {
-          "code": "6465",
-          "name": "威潤",
-          "net": 120
-        },
-        {
-          "code": "2610",
-          "name": "華航",
-          "net": 100
-        },
-        {
-          "code": "8069",
-          "name": "元太",
-          "net": 66
-        },
-        {
-          "code": "2002",
-          "name": "中鋼",
-          "net": 60
-        },
-        {
-          "code": "3234",
-          "name": "光環",
-          "net": 57
-        },
-        {
-          "code": "5243",
-          "name": "乙盛-KY",
-          "net": 36
-        }
-      ]
-    },
-    {
       "name": "凱基-城中",
       "hq": "9200",
       "b": "9227",
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 159,
-      "t1_samples": 144,
-      "reverse_dump_pct": 50.0,
-      "open_high_close_low_pct": 25.0,
-      "t1_avg_ret": -0.14,
-      "t3_avg_ret": 0.65,
-      "t5_avg_ret": 3.43,
-      "t3_win_rate": 48.2,
+      "active_days": 17,
+      "buy_events": 193,
+      "t1_samples": 178,
+      "reverse_dump_pct": 47.8,
+      "open_high_close_low_pct": 24.2,
+      "t1_avg_ret": -1.07,
+      "t3_avg_ret": -1.44,
+      "t5_avg_ret": 1.0,
+      "t3_win_rate": 43.2,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2063,21 +1943,81 @@
       ]
     },
     {
+      "name": "群益金鼎-大安",
+      "hq": "9100",
+      "b": "0039003100380065",
+      "role": "隔日沖",
+      "grade_label": "觀察累積中",
+      "grade_code": "accumulating",
+      "active_days": 17,
+      "buy_events": 191,
+      "t1_samples": 176,
+      "reverse_dump_pct": 39.2,
+      "open_high_close_low_pct": 23.3,
+      "t1_avg_ret": -0.5,
+      "t3_avg_ret": -0.75,
+      "t5_avg_ret": 2.64,
+      "t3_win_rate": 44.5,
+      "low_sample": true,
+      "latest_buys": [
+        {
+          "code": "6770",
+          "name": "力積電",
+          "net": 94
+        },
+        {
+          "code": "3231",
+          "name": "緯創",
+          "net": 70
+        },
+        {
+          "code": "2303",
+          "name": "聯電",
+          "net": 54
+        },
+        {
+          "code": "2464",
+          "name": "盟立",
+          "net": 54
+        },
+        {
+          "code": "2615",
+          "name": "萬海",
+          "net": 25
+        },
+        {
+          "code": "9945",
+          "name": "潤泰新",
+          "net": 21
+        },
+        {
+          "code": "3019",
+          "name": "亞光",
+          "net": 20
+        },
+        {
+          "code": "6225",
+          "name": "天瀚",
+          "net": 20
+        }
+      ]
+    },
+    {
       "name": "美林",
       "hq": "1440",
       "b": "1440",
       "role": "外資券商",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 152,
-      "t1_samples": 137,
-      "reverse_dump_pct": 21.9,
-      "open_high_close_low_pct": 19.0,
-      "t1_avg_ret": -0.61,
-      "t3_avg_ret": -1.39,
-      "t5_avg_ret": -1.01,
-      "t3_win_rate": 36.1,
+      "active_days": 16,
+      "buy_events": 186,
+      "t1_samples": 171,
+      "reverse_dump_pct": 21.6,
+      "open_high_close_low_pct": 20.5,
+      "t1_avg_ret": -1.27,
+      "t3_avg_ret": -2.22,
+      "t5_avg_ret": -1.98,
+      "t3_win_rate": 34.0,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2129,15 +2069,15 @@
       "role": "外資券商",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 150,
-      "t1_samples": 135,
-      "reverse_dump_pct": 20.0,
-      "open_high_close_low_pct": 22.2,
-      "t1_avg_ret": -0.15,
-      "t3_avg_ret": -1.23,
-      "t5_avg_ret": -1.06,
-      "t3_win_rate": 35.8,
+      "active_days": 16,
+      "buy_events": 184,
+      "t1_samples": 169,
+      "reverse_dump_pct": 21.9,
+      "open_high_close_low_pct": 24.9,
+      "t1_avg_ret": -0.76,
+      "t3_avg_ret": -2.06,
+      "t5_avg_ret": -1.54,
+      "t3_win_rate": 35.7,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2183,62 +2123,62 @@
       ]
     },
     {
-      "name": "統一-城中",
-      "hq": "5850",
-      "b": "5854",
-      "role": "隔日沖",
+      "name": "凱基-信義",
+      "hq": "9200",
+      "b": "9216",
+      "role": "波段型分點",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 150,
-      "t1_samples": 135,
-      "reverse_dump_pct": 48.1,
-      "open_high_close_low_pct": 17.8,
-      "t1_avg_ret": 0.2,
-      "t3_avg_ret": 0.91,
-      "t5_avg_ret": 2.23,
-      "t3_win_rate": 49.5,
+      "active_days": 17,
+      "buy_events": 182,
+      "t1_samples": 167,
+      "reverse_dump_pct": 26.9,
+      "open_high_close_low_pct": 22.8,
+      "t1_avg_ret": -0.24,
+      "t3_avg_ret": -0.33,
+      "t5_avg_ret": 2.18,
+      "t3_win_rate": 46.7,
       "low_sample": true,
       "latest_buys": [
         {
-          "code": "5490",
-          "name": "同亨",
-          "net": 148
+          "code": "3105",
+          "name": "穩懋",
+          "net": 240
         },
         {
-          "code": "2355",
-          "name": "敬鵬",
-          "net": 69
+          "code": "2328",
+          "name": "廣宇",
+          "net": 209
         },
         {
-          "code": "6865",
-          "name": "偉康科技",
+          "code": "6465",
+          "name": "威潤",
+          "net": 120
+        },
+        {
+          "code": "2610",
+          "name": "華航",
+          "net": 100
+        },
+        {
+          "code": "8069",
+          "name": "元太",
           "net": 66
         },
         {
-          "code": "6140",
-          "name": "訊達",
+          "code": "2002",
+          "name": "中鋼",
           "net": 60
         },
         {
-          "code": "3105",
-          "name": "穩懋",
-          "net": 51
+          "code": "3234",
+          "name": "光環",
+          "net": 57
         },
         {
-          "code": "3715",
-          "name": "定穎投控",
-          "net": 40
-        },
-        {
-          "code": "2464",
-          "name": "盟立",
-          "net": 39
-        },
-        {
-          "code": "6590",
-          "name": "普鴻",
-          "net": 35
+          "code": "5243",
+          "name": "乙盛-KY",
+          "net": 36
         }
       ]
     },
@@ -2249,15 +2189,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 150,
-      "t1_samples": 134,
-      "reverse_dump_pct": 17.2,
-      "open_high_close_low_pct": 24.6,
-      "t1_avg_ret": -0.02,
-      "t3_avg_ret": -0.46,
-      "t5_avg_ret": 1.63,
-      "t3_win_rate": 41.3,
+      "active_days": 17,
+      "buy_events": 180,
+      "t1_samples": 164,
+      "reverse_dump_pct": 15.2,
+      "open_high_close_low_pct": 23.8,
+      "t1_avg_ret": -0.51,
+      "t3_avg_ret": -1.72,
+      "t5_avg_ret": 0.31,
+      "t3_win_rate": 38.8,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2303,62 +2243,122 @@
       ]
     },
     {
-      "name": "元大-土城永寧",
-      "hq": "9800",
-      "b": "9875",
+      "name": "統一-城中",
+      "hq": "5850",
+      "b": "5854",
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 135,
-      "t1_samples": 120,
-      "reverse_dump_pct": 25.8,
-      "open_high_close_low_pct": 15.0,
-      "t1_avg_ret": 0.34,
-      "t3_avg_ret": 1.24,
-      "t5_avg_ret": 3.27,
-      "t3_win_rate": 47.8,
+      "active_days": 17,
+      "buy_events": 171,
+      "t1_samples": 156,
+      "reverse_dump_pct": 46.2,
+      "open_high_close_low_pct": 19.2,
+      "t1_avg_ret": -0.63,
+      "t3_avg_ret": -1.12,
+      "t5_avg_ret": 0.01,
+      "t3_win_rate": 44.4,
       "low_sample": true,
       "latest_buys": [
         {
-          "code": "3481",
-          "name": "群創",
-          "net": 48
+          "code": "5490",
+          "name": "同亨",
+          "net": 148
         },
         {
-          "code": "2409",
-          "name": "友達",
-          "net": 45
+          "code": "2355",
+          "name": "敬鵬",
+          "net": 69
+        },
+        {
+          "code": "6865",
+          "name": "偉康科技",
+          "net": 66
         },
         {
           "code": "6140",
           "name": "訊達",
+          "net": 60
+        },
+        {
+          "code": "3105",
+          "name": "穩懋",
+          "net": 51
+        },
+        {
+          "code": "3715",
+          "name": "定穎投控",
           "net": 40
         },
         {
-          "code": "5469",
-          "name": "瀚宇博",
-          "net": 40
+          "code": "2464",
+          "name": "盟立",
+          "net": 39
         },
         {
-          "code": "2471",
-          "name": "資通",
-          "net": 24
+          "code": "6590",
+          "name": "普鴻",
+          "net": 35
+        }
+      ]
+    },
+    {
+      "name": "瑞銀",
+      "hq": "1650",
+      "b": "1650",
+      "role": "外資券商",
+      "grade_label": "觀察累積中",
+      "grade_code": "accumulating",
+      "active_days": 16,
+      "buy_events": 151,
+      "t1_samples": 136,
+      "reverse_dump_pct": 11.0,
+      "open_high_close_low_pct": 23.5,
+      "t1_avg_ret": -0.94,
+      "t3_avg_ret": -1.7,
+      "t5_avg_ret": -1.69,
+      "t3_win_rate": 40.5,
+      "low_sample": true,
+      "latest_buys": [
+        {
+          "code": "1301",
+          "name": "台塑",
+          "net": 5220
         },
         {
-          "code": "6245",
-          "name": "立端",
-          "net": 21
+          "code": "2303",
+          "name": "聯電",
+          "net": 2899
         },
         {
-          "code": "2408",
-          "name": "南亞科",
-          "net": 18
+          "code": "5880",
+          "name": "合庫金",
+          "net": 2726
         },
         {
-          "code": "6163",
-          "name": "華電網",
-          "net": 17
+          "code": "2887",
+          "name": "台新新光金",
+          "net": 2313
+        },
+        {
+          "code": "2355",
+          "name": "敬鵬",
+          "net": 2063
+        },
+        {
+          "code": "2880",
+          "name": "華南金",
+          "net": 2031
+        },
+        {
+          "code": "8069",
+          "name": "元太",
+          "net": 1641
+        },
+        {
+          "code": "2892",
+          "name": "第一金",
+          "net": 1474
         }
       ]
     },
@@ -2369,15 +2369,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 134,
-      "t1_samples": 119,
-      "reverse_dump_pct": 38.7,
-      "open_high_close_low_pct": 20.2,
-      "t1_avg_ret": -0.23,
-      "t3_avg_ret": 0.97,
-      "t5_avg_ret": 2.13,
-      "t3_win_rate": 51.9,
+      "active_days": 16,
+      "buy_events": 151,
+      "t1_samples": 136,
+      "reverse_dump_pct": 37.5,
+      "open_high_close_low_pct": 19.1,
+      "t1_avg_ret": -0.52,
+      "t3_avg_ret": 0.36,
+      "t5_avg_ret": 1.68,
+      "t3_win_rate": 49.6,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2429,15 +2429,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 132,
-      "t1_samples": 117,
-      "reverse_dump_pct": 16.2,
-      "open_high_close_low_pct": 29.9,
-      "t1_avg_ret": -0.34,
-      "t3_avg_ret": -0.82,
-      "t5_avg_ret": -0.87,
-      "t3_win_rate": 34.5,
+      "active_days": 16,
+      "buy_events": 151,
+      "t1_samples": 136,
+      "reverse_dump_pct": 14.7,
+      "open_high_close_low_pct": 26.5,
+      "t1_avg_ret": -0.99,
+      "t3_avg_ret": -1.51,
+      "t5_avg_ret": -2.16,
+      "t3_win_rate": 33.0,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2489,15 +2489,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 132,
-      "t1_samples": 117,
-      "reverse_dump_pct": 24.8,
-      "open_high_close_low_pct": 20.5,
-      "t1_avg_ret": 0.28,
-      "t3_avg_ret": -0.12,
-      "t5_avg_ret": 0.92,
-      "t3_win_rate": 39.1,
+      "active_days": 17,
+      "buy_events": 145,
+      "t1_samples": 130,
+      "reverse_dump_pct": 23.8,
+      "open_high_close_low_pct": 21.5,
+      "t1_avg_ret": -0.05,
+      "t3_avg_ret": -0.7,
+      "t5_avg_ret": 0.19,
+      "t3_win_rate": 39.0,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2543,62 +2543,62 @@
       ]
     },
     {
-      "name": "瑞銀",
-      "hq": "1650",
-      "b": "1650",
-      "role": "外資券商",
+      "name": "元大-土城永寧",
+      "hq": "9800",
+      "b": "9875",
+      "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 131,
-      "t1_samples": 116,
-      "reverse_dump_pct": 12.9,
-      "open_high_close_low_pct": 22.4,
-      "t1_avg_ret": -0.54,
-      "t3_avg_ret": -0.99,
-      "t5_avg_ret": -1.17,
-      "t3_win_rate": 42.6,
+      "active_days": 17,
+      "buy_events": 144,
+      "t1_samples": 129,
+      "reverse_dump_pct": 26.4,
+      "open_high_close_low_pct": 17.8,
+      "t1_avg_ret": 0.1,
+      "t3_avg_ret": 0.79,
+      "t5_avg_ret": 2.77,
+      "t3_win_rate": 46.5,
       "low_sample": true,
       "latest_buys": [
         {
-          "code": "1301",
-          "name": "台塑",
-          "net": 5220
+          "code": "3481",
+          "name": "群創",
+          "net": 48
         },
         {
-          "code": "2303",
-          "name": "聯電",
-          "net": 2899
+          "code": "2409",
+          "name": "友達",
+          "net": 45
         },
         {
-          "code": "5880",
-          "name": "合庫金",
-          "net": 2726
+          "code": "6140",
+          "name": "訊達",
+          "net": 40
         },
         {
-          "code": "2887",
-          "name": "台新新光金",
-          "net": 2313
+          "code": "5469",
+          "name": "瀚宇博",
+          "net": 40
         },
         {
-          "code": "2355",
-          "name": "敬鵬",
-          "net": 2063
+          "code": "2471",
+          "name": "資通",
+          "net": 24
         },
         {
-          "code": "2880",
-          "name": "華南金",
-          "net": 2031
+          "code": "6245",
+          "name": "立端",
+          "net": 21
         },
         {
-          "code": "8069",
-          "name": "元太",
-          "net": 1641
+          "code": "2408",
+          "name": "南亞科",
+          "net": 18
         },
         {
-          "code": "2892",
-          "name": "第一金",
-          "net": 1474
+          "code": "6163",
+          "name": "華電網",
+          "net": 17
         }
       ]
     },
@@ -2609,15 +2609,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 126,
-      "t1_samples": 111,
-      "reverse_dump_pct": 27.9,
-      "open_high_close_low_pct": 15.3,
-      "t1_avg_ret": 0.7,
-      "t3_avg_ret": 0.48,
-      "t5_avg_ret": 1.69,
-      "t3_win_rate": 49.4,
+      "active_days": 17,
+      "buy_events": 138,
+      "t1_samples": 123,
+      "reverse_dump_pct": 27.6,
+      "open_high_close_low_pct": 18.7,
+      "t1_avg_ret": 0.24,
+      "t3_avg_ret": -1.06,
+      "t5_avg_ret": 0.33,
+      "t3_win_rate": 43.0,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2669,15 +2669,15 @@
       "role": "波段型分點",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 124,
-      "t1_samples": 109,
-      "reverse_dump_pct": 16.5,
-      "open_high_close_low_pct": 19.3,
-      "t1_avg_ret": -0.23,
-      "t3_avg_ret": 0.61,
-      "t5_avg_ret": 3.64,
-      "t3_win_rate": 46.8,
+      "active_days": 17,
+      "buy_events": 137,
+      "t1_samples": 122,
+      "reverse_dump_pct": 18.9,
+      "open_high_close_low_pct": 18.0,
+      "t1_avg_ret": -0.74,
+      "t3_avg_ret": -0.49,
+      "t5_avg_ret": 1.87,
+      "t3_win_rate": 43.5,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2729,15 +2729,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 118,
-      "t1_samples": 103,
-      "reverse_dump_pct": 27.2,
-      "open_high_close_low_pct": 15.5,
-      "t1_avg_ret": 0.66,
-      "t3_avg_ret": 2.06,
-      "t5_avg_ret": 3.31,
-      "t3_win_rate": 50.7,
+      "active_days": 17,
+      "buy_events": 134,
+      "t1_samples": 119,
+      "reverse_dump_pct": 26.1,
+      "open_high_close_low_pct": 19.3,
+      "t1_avg_ret": 0.0,
+      "t3_avg_ret": 0.51,
+      "t5_avg_ret": 1.89,
+      "t3_win_rate": 47.2,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2789,15 +2789,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 115,
-      "t1_samples": 100,
-      "reverse_dump_pct": 19.0,
-      "open_high_close_low_pct": 12.0,
-      "t1_avg_ret": 0.55,
-      "t3_avg_ret": 0.14,
-      "t5_avg_ret": 1.41,
-      "t3_win_rate": 51.4,
+      "active_days": 17,
+      "buy_events": 129,
+      "t1_samples": 114,
+      "reverse_dump_pct": 16.7,
+      "open_high_close_low_pct": 14.0,
+      "t1_avg_ret": 0.13,
+      "t3_avg_ret": -0.75,
+      "t5_avg_ret": 0.48,
+      "t3_win_rate": 47.6,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2843,21 +2843,81 @@
       ]
     },
     {
+      "name": "凱基",
+      "hq": "9200",
+      "b": "9200",
+      "role": "隔日沖",
+      "grade_label": "觀察累積中",
+      "grade_code": "accumulating",
+      "active_days": 17,
+      "buy_events": 128,
+      "t1_samples": 110,
+      "reverse_dump_pct": 8.2,
+      "open_high_close_low_pct": 20.0,
+      "t1_avg_ret": -1.33,
+      "t3_avg_ret": -4.07,
+      "t5_avg_ret": -3.13,
+      "t3_win_rate": 20.0,
+      "low_sample": true,
+      "latest_buys": [
+        {
+          "code": "2890",
+          "name": "永豐金",
+          "net": 4244
+        },
+        {
+          "code": "2883",
+          "name": "凱基金",
+          "net": 2760
+        },
+        {
+          "code": "2885",
+          "name": "元大金",
+          "net": 1033
+        },
+        {
+          "code": "2891",
+          "name": "中信金",
+          "net": 473
+        },
+        {
+          "code": "8234",
+          "name": "新漢",
+          "net": 327
+        },
+        {
+          "code": "2884",
+          "name": "玉山金",
+          "net": 282
+        },
+        {
+          "code": "3380",
+          "name": "明泰",
+          "net": 276
+        },
+        {
+          "code": "2892",
+          "name": "第一金",
+          "net": 208
+        }
+      ]
+    },
+    {
       "name": "富邦-新店",
       "hq": "9600",
       "b": "9661",
       "role": "波段型分點",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 112,
-      "t1_samples": 97,
-      "reverse_dump_pct": 24.7,
-      "open_high_close_low_pct": 22.7,
-      "t1_avg_ret": -0.13,
-      "t3_avg_ret": 0.37,
-      "t5_avg_ret": 1.97,
-      "t3_win_rate": 46.3,
+      "active_days": 17,
+      "buy_events": 122,
+      "t1_samples": 107,
+      "reverse_dump_pct": 25.2,
+      "open_high_close_low_pct": 23.4,
+      "t1_avg_ret": -0.72,
+      "t3_avg_ret": -0.59,
+      "t5_avg_ret": 0.95,
+      "t3_win_rate": 44.2,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2909,15 +2969,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 109,
-      "t1_samples": 94,
-      "reverse_dump_pct": 18.1,
-      "open_high_close_low_pct": 19.1,
-      "t1_avg_ret": 0.4,
-      "t3_avg_ret": 0.51,
-      "t5_avg_ret": 2.13,
-      "t3_win_rate": 46.9,
+      "active_days": 17,
+      "buy_events": 119,
+      "t1_samples": 104,
+      "reverse_dump_pct": 17.3,
+      "open_high_close_low_pct": 19.2,
+      "t1_avg_ret": 0.02,
+      "t3_avg_ret": -0.12,
+      "t5_avg_ret": 1.24,
+      "t3_win_rate": 45.9,
       "low_sample": true,
       "latest_buys": [
         {
@@ -2969,15 +3029,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 108,
-      "t1_samples": 93,
-      "reverse_dump_pct": 30.1,
-      "open_high_close_low_pct": 25.8,
-      "t1_avg_ret": -0.52,
-      "t3_avg_ret": -0.67,
-      "t5_avg_ret": 1.69,
-      "t3_win_rate": 38.1,
+      "active_days": 17,
+      "buy_events": 117,
+      "t1_samples": 102,
+      "reverse_dump_pct": 29.4,
+      "open_high_close_low_pct": 25.5,
+      "t1_avg_ret": -0.9,
+      "t3_avg_ret": -1.36,
+      "t5_avg_ret": 0.91,
+      "t3_win_rate": 37.5,
       "low_sample": true,
       "latest_buys": [
         {
@@ -3023,81 +3083,21 @@
       ]
     },
     {
-      "name": "凱基",
-      "hq": "9200",
-      "b": "9200",
-      "role": "隔日沖",
-      "grade_label": "觀察累積中",
-      "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 101,
-      "t1_samples": 85,
-      "reverse_dump_pct": 9.4,
-      "open_high_close_low_pct": 16.5,
-      "t1_avg_ret": -0.48,
-      "t3_avg_ret": -2.47,
-      "t5_avg_ret": -1.39,
-      "t3_win_rate": 25.5,
-      "low_sample": true,
-      "latest_buys": [
-        {
-          "code": "2890",
-          "name": "永豐金",
-          "net": 4244
-        },
-        {
-          "code": "2883",
-          "name": "凱基金",
-          "net": 2760
-        },
-        {
-          "code": "2885",
-          "name": "元大金",
-          "net": 1033
-        },
-        {
-          "code": "2891",
-          "name": "中信金",
-          "net": 473
-        },
-        {
-          "code": "8234",
-          "name": "新漢",
-          "net": 327
-        },
-        {
-          "code": "2884",
-          "name": "玉山金",
-          "net": 282
-        },
-        {
-          "code": "3380",
-          "name": "明泰",
-          "net": 276
-        },
-        {
-          "code": "2892",
-          "name": "第一金",
-          "net": 208
-        }
-      ]
-    },
-    {
       "name": "元大",
       "hq": "9800",
       "b": "9800",
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 14,
-      "buy_events": 86,
-      "t1_samples": 75,
-      "reverse_dump_pct": 26.7,
-      "open_high_close_low_pct": 17.3,
-      "t1_avg_ret": -0.4,
-      "t3_avg_ret": -1.11,
-      "t5_avg_ret": -0.59,
-      "t3_win_rate": 42.2,
+      "active_days": 17,
+      "buy_events": 103,
+      "t1_samples": 92,
+      "reverse_dump_pct": 23.9,
+      "open_high_close_low_pct": 17.4,
+      "t1_avg_ret": -0.98,
+      "t3_avg_ret": -2.66,
+      "t5_avg_ret": -1.91,
+      "t3_win_rate": 37.1,
       "low_sample": true,
       "latest_buys": [
         {
@@ -3149,15 +3149,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 11,
-      "buy_events": 58,
-      "t1_samples": 43,
-      "reverse_dump_pct": 23.3,
-      "open_high_close_low_pct": 11.6,
-      "t1_avg_ret": 0.35,
-      "t3_avg_ret": -2.15,
-      "t5_avg_ret": -2.33,
-      "t3_win_rate": 31.2,
+      "active_days": 14,
+      "buy_events": 74,
+      "t1_samples": 59,
+      "reverse_dump_pct": 18.6,
+      "open_high_close_low_pct": 22.0,
+      "t1_avg_ret": -0.4,
+      "t3_avg_ret": -5.2,
+      "t5_avg_ret": -2.84,
+      "t3_win_rate": 25.0,
       "low_sample": true,
       "latest_buys": [
         {
@@ -3209,15 +3209,15 @@
       "role": "隔日沖",
       "grade_label": "觀察累積中",
       "grade_code": "accumulating",
-      "active_days": 13,
-      "buy_events": 48,
-      "t1_samples": 43,
-      "reverse_dump_pct": 16.3,
-      "open_high_close_low_pct": 25.6,
-      "t1_avg_ret": 0.4,
-      "t3_avg_ret": -1.98,
-      "t5_avg_ret": -2.4,
-      "t3_win_rate": 31.0,
+      "active_days": 16,
+      "buy_events": 57,
+      "t1_samples": 52,
+      "reverse_dump_pct": 15.4,
+      "open_high_close_low_pct": 26.9,
+      "t1_avg_ret": -0.31,
+      "t3_avg_ret": -3.67,
+      "t5_avg_ret": -3.41,
+      "t3_win_rate": 28.9,
       "low_sample": true,
       "latest_buys": [
         {
@@ -3251,244 +3251,244 @@
   "cobuy_top": [
     {
       "pair": "富邦-建國 ＋ 富邦-新店",
-      "count": 75,
-      "t1_avg_ret": 0.75,
-      "t3_avg_ret": 1.22,
-      "t3_win_rate": 49.0,
-      "low_sample": false
-    },
-    {
-      "pair": "元大 ＋ 群益金鼎",
-      "count": 74,
-      "t1_avg_ret": 0.72,
-      "t3_avg_ret": -0.41,
-      "t3_win_rate": 56.7,
+      "count": 99,
+      "t1_avg_ret": -0.4,
+      "t3_avg_ret": -0.65,
+      "t3_win_rate": 44.0,
       "low_sample": false
     },
     {
       "pair": "凱基-永和 ＋ 富邦-建國",
-      "count": 70,
-      "t1_avg_ret": 0.41,
-      "t3_avg_ret": 1.73,
-      "t3_win_rate": 49.0,
-      "low_sample": false
-    },
-    {
-      "pair": "凱基-永和 ＋ 富邦-新店",
-      "count": 68,
-      "t1_avg_ret": 0.21,
-      "t3_avg_ret": 1.24,
-      "t3_win_rate": 47.8,
-      "low_sample": false
-    },
-    {
-      "pair": "凱基-松山 ＋ 富邦-新店",
-      "count": 67,
-      "t1_avg_ret": 0.37,
-      "t3_avg_ret": 2.27,
-      "t3_win_rate": 54.2,
+      "count": 92,
+      "t1_avg_ret": -0.75,
+      "t3_avg_ret": -0.54,
+      "t3_win_rate": 45.1,
       "low_sample": false
     },
     {
       "pair": "凱基-市政 ＋ 富邦-新店",
-      "count": 66,
-      "t1_avg_ret": 0.75,
-      "t3_avg_ret": 2.1,
-      "t3_win_rate": 56.2,
-      "low_sample": false
-    },
-    {
-      "pair": "凱基-松山 ＋ 富邦-建國",
-      "count": 66,
-      "t1_avg_ret": 0.93,
-      "t3_avg_ret": 1.91,
-      "t3_win_rate": 50.0,
-      "low_sample": false
-    },
-    {
-      "pair": "凱基-市政 ＋ 富邦-建國",
-      "count": 66,
-      "t1_avg_ret": 0.72,
-      "t3_avg_ret": 2.32,
-      "t3_win_rate": 60.0,
+      "count": 90,
+      "t1_avg_ret": -0.81,
+      "t3_avg_ret": 0.19,
+      "t3_win_rate": 51.4,
       "low_sample": false
     },
     {
       "pair": "富邦-新店 ＋ 永豐金-敦北",
-      "count": 65,
-      "t1_avg_ret": 0.68,
-      "t3_avg_ret": 2.36,
-      "t3_win_rate": 55.6,
+      "count": 90,
+      "t1_avg_ret": -0.8,
+      "t3_avg_ret": -0.52,
+      "t3_win_rate": 47.1,
       "low_sample": false
     },
     {
       "pair": "元大-土城永寧 ＋ 富邦-建國",
-      "count": 65,
-      "t1_avg_ret": 0.79,
-      "t3_avg_ret": 2.54,
-      "t3_win_rate": 56.5,
+      "count": 90,
+      "t1_avg_ret": -0.61,
+      "t3_avg_ret": -0.08,
+      "t3_win_rate": 49.3,
       "low_sample": false
     },
     {
       "pair": "富邦-建國 ＋ 永豐金-敦北",
-      "count": 65,
-      "t1_avg_ret": 0.73,
-      "t3_avg_ret": 1.41,
-      "t3_win_rate": 47.7,
+      "count": 89,
+      "t1_avg_ret": -0.67,
+      "t3_avg_ret": -1.03,
+      "t3_win_rate": 42.6,
       "low_sample": false
     },
     {
-      "pair": "大摩-摩根士丹利 ＋ 高盛",
-      "count": 64,
-      "t1_avg_ret": 0.54,
-      "t3_avg_ret": 0.71,
-      "t3_win_rate": 48.1,
+      "pair": "凱基-松山 ＋ 富邦-新店",
+      "count": 88,
+      "t1_avg_ret": -0.8,
+      "t3_avg_ret": -0.02,
+      "t3_win_rate": 47.8,
       "low_sample": false
     },
     {
-      "pair": "凱基-松山 ＋ 永豐金-敦北",
-      "count": 63,
-      "t1_avg_ret": 0.52,
-      "t3_avg_ret": 1.73,
-      "t3_win_rate": 46.7,
+      "pair": "凱基-市政 ＋ 富邦-建國",
+      "count": 88,
+      "t1_avg_ret": -0.66,
+      "t3_avg_ret": 0.11,
+      "t3_win_rate": 52.8,
       "low_sample": false
     },
     {
-      "pair": "凱基-松山 ＋ 凱基-永和",
-      "count": 61,
-      "t1_avg_ret": 0.13,
-      "t3_avg_ret": 0.96,
-      "t3_win_rate": 44.4,
+      "pair": "凱基-永和 ＋ 富邦-新店",
+      "count": 88,
+      "t1_avg_ret": -0.89,
+      "t3_avg_ret": -0.02,
+      "t3_win_rate": 47.0,
+      "low_sample": false
+    },
+    {
+      "pair": "元大 ＋ 群益金鼎",
+      "count": 88,
+      "t1_avg_ret": 0.69,
+      "t3_avg_ret": 0.13,
+      "t3_win_rate": 60.8,
+      "low_sample": false
+    },
+    {
+      "pair": "凱基-松山 ＋ 富邦-建國",
+      "count": 87,
+      "t1_avg_ret": -0.42,
+      "t3_avg_ret": 0.53,
+      "t3_win_rate": 47.8,
       "low_sample": false
     },
     {
       "pair": "元大-土城永寧 ＋ 富邦-新店",
-      "count": 61,
-      "t1_avg_ret": 0.19,
-      "t3_avg_ret": 1.74,
-      "t3_win_rate": 47.5,
+      "count": 86,
+      "t1_avg_ret": -1.05,
+      "t3_avg_ret": -0.7,
+      "t3_win_rate": 43.1,
+      "low_sample": false
+    },
+    {
+      "pair": "凱基-松山 ＋ 永豐金-敦北",
+      "count": 85,
+      "t1_avg_ret": -0.79,
+      "t3_avg_ret": -1.06,
+      "t3_win_rate": 40.3,
+      "low_sample": false
+    },
+    {
+      "pair": "元大-土城永寧 ＋ 凱基-松山",
+      "count": 83,
+      "t1_avg_ret": -0.9,
+      "t3_avg_ret": -1.27,
+      "t3_win_rate": 40.9,
+      "low_sample": false
+    },
+    {
+      "pair": "元大-土城永寧 ＋ 永豐金-敦北",
+      "count": 82,
+      "t1_avg_ret": -1.22,
+      "t3_avg_ret": -1.43,
+      "t3_win_rate": 42.6,
       "low_sample": false
     }
   ],
   "cobuy_no_etf": [
     {
       "pair": "大摩-摩根士丹利 ＋ 高盛",
-      "count": 59,
-      "t1_avg_ret": 0.56,
-      "t3_avg_ret": 0.48,
-      "t3_win_rate": 48.0,
-      "low_sample": false
-    },
-    {
-      "pair": "大摩-摩根士丹利 ＋ 小摩-摩根大通",
-      "count": 48,
-      "t1_avg_ret": -0.38,
-      "t3_avg_ret": -0.92,
-      "t3_win_rate": 40.5,
-      "low_sample": false
-    },
-    {
-      "pair": "小摩-摩根大通 ＋ 高盛",
-      "count": 47,
-      "t1_avg_ret": -0.23,
-      "t3_avg_ret": -1.27,
-      "t3_win_rate": 38.5,
+      "count": 74,
+      "t1_avg_ret": -0.25,
+      "t3_avg_ret": -0.12,
+      "t3_win_rate": 49.2,
       "low_sample": false
     },
     {
       "pair": "美林 ＋ 高盛",
-      "count": 46,
-      "t1_avg_ret": -0.03,
-      "t3_avg_ret": 0.91,
-      "t3_win_rate": 50.0,
+      "count": 59,
+      "t1_avg_ret": -0.92,
+      "t3_avg_ret": 0.31,
+      "t3_win_rate": 49.0,
       "low_sample": false
     },
     {
-      "pair": "瑞銀 ＋ 高盛",
-      "count": 42,
-      "t1_avg_ret": -0.27,
-      "t3_avg_ret": -0.53,
-      "t3_win_rate": 41.9,
+      "pair": "大摩-摩根士丹利 ＋ 小摩-摩根大通",
+      "count": 59,
+      "t1_avg_ret": -0.91,
+      "t3_avg_ret": -1.4,
+      "t3_win_rate": 41.5,
       "low_sample": false
     },
     {
-      "pair": "大摩-摩根士丹利 ＋ 美林",
-      "count": 38,
-      "t1_avg_ret": -0.17,
-      "t3_avg_ret": 0.54,
-      "t3_win_rate": 48.6,
+      "pair": "小摩-摩根大通 ＋ 高盛",
+      "count": 58,
+      "t1_avg_ret": -0.94,
+      "t3_avg_ret": -1.62,
+      "t3_win_rate": 42.0,
       "low_sample": false
     },
     {
       "pair": "小摩-摩根大通 ＋ 美林",
-      "count": 38,
-      "t1_avg_ret": -0.54,
-      "t3_avg_ret": -2.14,
-      "t3_win_rate": 27.3,
+      "count": 50,
+      "t1_avg_ret": -1.42,
+      "t3_avg_ret": -1.87,
+      "t3_win_rate": 33.3,
+      "low_sample": false
+    },
+    {
+      "pair": "大摩-摩根士丹利 ＋ 美林",
+      "count": 50,
+      "t1_avg_ret": -0.93,
+      "t3_avg_ret": -0.7,
+      "t3_win_rate": 46.8,
+      "low_sample": false
+    },
+    {
+      "pair": "瑞銀 ＋ 高盛",
+      "count": 49,
+      "t1_avg_ret": -0.62,
+      "t3_avg_ret": -0.77,
+      "t3_win_rate": 42.1,
       "low_sample": false
     },
     {
       "pair": "大摩-摩根士丹利 ＋ 瑞銀",
-      "count": 36,
-      "t1_avg_ret": -0.66,
-      "t3_avg_ret": -0.97,
-      "t3_win_rate": 46.4,
+      "count": 44,
+      "t1_avg_ret": -0.97,
+      "t3_avg_ret": -1.74,
+      "t3_win_rate": 44.4,
       "low_sample": false
     },
     {
       "pair": "小摩-摩根大通 ＋ 瑞銀",
-      "count": 36,
-      "t1_avg_ret": 0.39,
-      "t3_avg_ret": 0.67,
-      "t3_win_rate": 60.7,
-      "low_sample": false
-    },
-    {
-      "pair": "國票-敦北法人 ＋ 統一",
-      "count": 31,
-      "t1_avg_ret": 0.66,
-      "t3_avg_ret": -1.53,
-      "t3_win_rate": 41.7,
+      "count": 39,
+      "t1_avg_ret": 0.26,
+      "t3_avg_ret": 0.14,
+      "t3_win_rate": 58.1,
       "low_sample": false
     },
     {
       "pair": "凱基-城中 ＋ 統一-城中",
-      "count": 30,
-      "t1_avg_ret": 0.02,
-      "t3_avg_ret": -0.08,
-      "t3_win_rate": 45.5,
+      "count": 35,
+      "t1_avg_ret": -0.86,
+      "t3_avg_ret": -2.84,
+      "t3_win_rate": 37.0,
       "low_sample": false
     },
     {
-      "pair": "富邦 ＋ 統一",
-      "count": 27,
-      "t1_avg_ret": -0.0,
-      "t3_avg_ret": -1.35,
-      "t3_win_rate": 40.0,
-      "low_sample": true
-    },
-    {
-      "pair": "統一 ＋ 統一-城中",
-      "count": 25,
-      "t1_avg_ret": 0.88,
-      "t3_avg_ret": -1.82,
-      "t3_win_rate": 35.3,
-      "low_sample": true
+      "pair": "國票-敦北法人 ＋ 統一",
+      "count": 34,
+      "t1_avg_ret": 0.04,
+      "t3_avg_ret": -2.98,
+      "t3_win_rate": 37.0,
+      "low_sample": false
     },
     {
       "pair": "國票-安和 ＋ 統一-城中",
-      "count": 25,
-      "t1_avg_ret": 0.02,
-      "t3_avg_ret": 2.18,
-      "t3_win_rate": 63.2,
-      "low_sample": true
+      "count": 31,
+      "t1_avg_ret": -1.18,
+      "t3_avg_ret": -1.74,
+      "t3_win_rate": 48.0,
+      "low_sample": false
+    },
+    {
+      "pair": "國票-敦北法人 ＋ 統一-城中",
+      "count": 30,
+      "t1_avg_ret": -0.49,
+      "t3_avg_ret": -4.08,
+      "t3_win_rate": 40.7,
+      "low_sample": false
     },
     {
       "pair": "元大 ＋ 高盛",
-      "count": 24,
-      "t1_avg_ret": -0.04,
-      "t3_avg_ret": -0.87,
-      "t3_win_rate": 42.9,
+      "count": 29,
+      "t1_avg_ret": -0.78,
+      "t3_avg_ret": -1.0,
+      "t3_win_rate": 47.4,
+      "low_sample": true
+    },
+    {
+      "pair": "富邦 ＋ 統一",
+      "count": 28,
+      "t1_avg_ret": -0.19,
+      "t3_avg_ret": -1.83,
+      "t3_win_rate": 38.1,
       "low_sample": true
     }
   ],
