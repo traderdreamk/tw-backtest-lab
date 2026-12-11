@@ -376,5 +376,27 @@ class TestBacktestEngineV39(unittest.TestCase):
         self.assertLessEqual(cost, 600_000.0 + 1e-6)
 
 
+
+    def test_v391_sandbox_rows_chronological_sort_before_slice(self) -> None:
+        """v3.9.1: 沙盒資料截斷前必須先按日期升冪排序，避免只留高代號冷門股。"""
+        rows = [
+            ["2026-12-09", "1101", "台泥", 1.0, 5000],
+            ["2026-08-01", "9958", "世紀鋼", 2.0, 3000],
+            ["2026-12-09", "2330", "台積電", 1.5, 40000],
+            ["2026-12-08", "2317", "鴻海", 0.5, 20000],
+        ]
+        rows.sort(key=lambda r: (r[0], -r[4]))
+        sliced = rows[-3:]
+        self.assertEqual(sliced[0][0], "2026-12-08")
+        self.assertEqual(sliced[-1][0], "2026-12-09")
+        self.assertIn("2330", [r[1] for r in sliced])
+        self.assertIn("1101", [r[1] for r in sliced])
+
+    def test_v391_known_tw_holidays_cover_2026_spring_and_labor_day(self) -> None:
+        """v3.9.1: 已知台灣官方休市日清單須涵蓋 2026 春節、228、清明與勞動節。"""
+        for d in ("2026-02-12", "2026-02-20", "2026-02-27", "2026-04-03", "2026-04-06", "2026-05-01"):
+            self.assertIn(d, backfill_history.KNOWN_TW_HOLIDAYS)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.9 機構級三口徑動態淨值版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.9.1 機構級三口徑輕量維護版) */
 (function () {
   "use strict";
 
@@ -542,6 +542,14 @@
     if (!canvas || typeof Chart === "undefined") return;
     const strat = getCurrentStrategy();
     const curve = getStratHorizonRes(strat, state.selectedHorizon)?.equity_curve || [];
+    const isCompact = curve.length > 0 && Array.isArray(curve[0]);
+    const sharedDates = state.trackA?.portfolio?.dates || [];
+    const sharedBench = state.trackA?.benchmark_curve || [];
+    const labels = isCompact ? sharedDates.slice(0, curve.length) : curve.map((p) => p.date);
+    const retData = isCompact ? curve.map((p) => p[0]) : curve.map((p) => p.ret_pct);
+    const benchData = isCompact ? sharedBench.slice(0, curve.length) : curve.map((p) => p.bench_pct ?? null);
+    const ddData = isCompact ? curve.map((p) => p[1]) : curve.map((p) => p.dd_pct);
+
     const isDark = document.documentElement.classList.contains("dark");
     const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(100, 116, 139, 0.12)";
     const textColor = isDark ? "#94a3b8" : "#475569";
@@ -550,11 +558,11 @@
     state.equityChart = new Chart(canvas.getContext("2d"), {
       type: "line",
       data: {
-        labels: curve.map((p) => p.date),
+        labels,
         datasets: [
-          { label: "策略淨報酬 (%)", data: curve.map((p) => p.ret_pct), borderColor: "#ef4444", borderWidth: 2, pointRadius: 0, tension: 0.2, fill: false },
-          { label: "全市場等權重基準 (%)", data: curve.map((p) => p.bench_pct ?? null), borderColor: "#38bdf8", borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false },
-          { label: "回撤 MDD (%)", data: curve.map((p) => p.dd_pct), borderColor: "#10b981", backgroundColor: "rgba(16, 185, 129, 0.18)", borderWidth: 1.2, pointRadius: 0, tension: 0.2, fill: true },
+          { label: "策略淨報酬 (%)", data: retData, borderColor: "#ef4444", borderWidth: 2, pointRadius: 0, tension: 0.2, fill: false },
+          { label: "全市場等權重基準 (%)", data: benchData, borderColor: "#38bdf8", borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false },
+          { label: "回撤 MDD (%)", data: ddData, borderColor: "#10b981", backgroundColor: "rgba(16, 185, 129, 0.18)", borderWidth: 1.2, pointRadius: 0, tension: 0.2, fill: true },
         ],
       },
       options: {

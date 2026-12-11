@@ -29,7 +29,7 @@ jobs:
       - name: 安裝套件
         run: pip install -r requirements.txt
 
-      - name: 執行 v3.9 核心回測與資料邏輯單元測試
+      - name: 執行 v3.9.1 核心回測與資料邏輯單元測試
         run: python -m unittest discover -s tests -v
 
       - name: 更新近 5 日完整行情（日K+三大法人+融資融券+當沖比）
@@ -38,7 +38,7 @@ jobs:
       - name: 唯讀同步主站冷備份、每週集保與動態 VIP 分點 DNA
         run: python scripts/sync_archive.py
 
-      - name: 重跑 v3.9 嚴格現金帳本 12 組策略與沙盒股池
+      - name: 重跑 v3.9.1 嚴格現金帳本 12 組策略與沙盒股池
         run: python scripts/run_backtest.py
 
       - name: 提交更新資料（安全 rebase 防撞推送）
@@ -49,7 +49,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "今日無新資料變更"
           else
-            git commit -m "data: 每日盤後同步行情、冷備份、集保與 v3.9 報表"
+            git commit -m "data: 每日盤後同步行情、冷備份、集保與 v3.9.1 報表"
             for i in 1 2 3; do
               git pull --rebase --autostash origin main
               git push && exit 0

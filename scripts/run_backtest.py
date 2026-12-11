@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "3.9"
+ENGINE_VERSION = "3.9.1"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -921,6 +921,18 @@ def main() -> None:
             "heatmap": {"x_labels": [f"T+{h}" for h in h_grid], "rows": heatmap_rows},
         })
 
+    # v3.9.1 報表瘦身：將各策略 equity_curve 壓縮為 [[ret_pct, dd_pct], ...] 並共用頂層 dates 與 benchmark_curve
+    for s_obj in strategies_out:
+        for m_key in (
+            "horizons", "horizons_filtered",
+            "horizons_10m", "horizons_10m_filtered",
+            "horizons_research", "horizons_research_filtered",
+        ):
+            for _hk, h_obj in s_obj.get(m_key, {}).items():
+                ec = h_obj.get("equity_curve")
+                if ec and isinstance(ec[0], dict):
+                    h_obj["equity_curve"] = [[pt["ret_pct"], pt["dd_pct"]] for pt in ec]
+
     out = {
         "engine_version": ENGINE_VERSION,
         "data_version": DATA_VERSION,
@@ -931,6 +943,7 @@ def main() -> None:
         "date_range": [dates[0], dates[-1]],
         "data_health": data_health,
         "benchmark_total_ret": bench_ret.get(dates[-1], 0.0),
+        "benchmark_curve": [bench_ret.get(d, 0.0) for d in dates],
         "config": DEFAULT_CONFIG,
         "portfolio": {
             "horizon": "T+5",
@@ -945,8 +958,10 @@ def main() -> None:
         },
         "strategies": strategies_out,
     }
-    OUT_FILE.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    OUT_FILE.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
+    # v3.9.1 修復沙盒排序截斷：先按日期升冪（同日按成交量降冪）排序，再保留最新 6,000 筆涵蓋全市場個股
+    sandbox_rows.sort(key=lambda r: (r[0], -r[4]))
     if len(sandbox_rows) > 6000:
         sandbox_rows = sandbox_rows[-6000:]
     sandbox_payload = {

@@ -29,6 +29,20 @@ HISTORY_DIR = ROOT_DIR / "data" / "history"
 HOLIDAYS_FILE = HISTORY_DIR / "holidays.json"
 FAILED_FILE = HISTORY_DIR / "failed_dates.json"
 
+# 台灣證交所 2025～2026 官方休市日（避免舊國定假日因單邊 API 非標準回傳而卡在 failed_dates 重複白跑）
+KNOWN_TW_HOLIDAYS: set[str] = {
+    # 2025 年
+    "2025-01-01", "2025-01-23", "2025-01-24", "2025-01-27", "2025-01-28",
+    "2025-01-29", "2025-01-30", "2025-01-31", "2025-02-28", "2025-04-03",
+    "2025-04-04", "2025-05-01", "2025-05-30", "2025-10-06", "2025-10-10",
+    "2025-10-24", "2025-12-25",
+    # 2026 年
+    "2026-01-01", "2026-02-12", "2026-02-13", "2026-02-16", "2026-02-17",
+    "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-27", "2026-04-03",
+    "2026-04-06", "2026-05-01", "2026-06-19", "2026-09-25", "2026-09-28",
+    "2026-10-09", "2026-10-26", "2026-12-25",
+}
+
 COLS_V2 = [
     "code", "name", "market", "o", "h", "l", "c", "vol",
     "f", "t", "d", "inst", "mb_chg", "sb_chg", "dt_lots", "dt_ratio",
@@ -627,6 +641,15 @@ def main() -> None:
     complete_dates, incomplete_map = scan_existing_and_incomplete_dates(require_extra=args.with_extra)
     holidays = load_json_set(HOLIDAYS_FILE)
     failed_dates = load_json_set(FAILED_FILE)
+    # 自動將誤卡在 failed_dates 的已知台灣官方休市日移轉至 holidays
+    migrated = failed_dates & KNOWN_TW_HOLIDAYS
+    if migrated:
+        holidays |= migrated
+        failed_dates -= migrated
+        save_json_set(HOLIDAYS_FILE, holidays)
+        save_json_set(FAILED_FILE, failed_dates)
+        print(f"已自動將 {len(migrated)} 個已知台灣官方休市日從重試清單移入 holidays.json。")
+    holidays |= (KNOWN_TW_HOLIDAYS - complete_dates)
 
     retry_candidates: list[date] = []
     heal_candidates: list[date] = []
