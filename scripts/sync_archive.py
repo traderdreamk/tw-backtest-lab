@@ -22,7 +22,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "3.9.1"
+ENGINE_VERSION = "4.0"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -238,10 +238,14 @@ def grade_broker_dna(
     """
     if samples < 30 or active_days < 30:
         return "觀察累積中", "accumulating"
-    if (dump_pct is not None and dump_pct >= 55.0) or (ohcl_pct is not None and ohcl_pct >= 60.0):
+    if (dump_pct is not None and dump_pct >= 45.0) or (ohcl_pct is not None and ohcl_pct >= 55.0):
         return "隔日沖警戒", "daytrade_warn"
     if (dump_pct is None or dump_pct < 35.0) and (t3_ret is not None and t3_ret >= 0.5):
         return "波段護盤主力", "swing_star"
+    if t3_ret is not None and t3_ret <= -2.0:
+        return "追高風險分點", "daytrade_warn"
+    if (dump_pct is None or dump_pct < 30.0) and (t3_ret is not None and t3_ret >= -1.2):
+        return "抗跌穩健分點", "swing_star"
     return "短線活躍分點", "neutral"
 
 

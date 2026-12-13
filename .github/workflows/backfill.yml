@@ -2,7 +2,7 @@ name: 軌道A 自動衝刺歷史回補 (2年期涵蓋2025)
 
 on:
   schedule:
-    # 每 3 小時自動衝刺補 18 個交易日，接力補滿近 2 年（涵蓋 2025 全年＋2026）；滿額自動煞車
+    # 每 3 小時自動衝刺補 18 個交易日，接力補滿近 5 年（涵蓋 2025 全年＋2026）；滿額自動煞車
     - cron: '15 */3 * * *'
   workflow_dispatch:
     inputs:
@@ -42,10 +42,10 @@ jobs:
       - name: 安裝套件
         run: pip install -r requirements.txt
 
-      - name: 執行 v3.9.1 核心回測與資料邏輯單元測試
+      - name: 執行 v4.0 核心回測與資料邏輯單元測試
         run: python -m unittest discover -s tests -v
 
-      - name: 執行可續傳分批歷史回補（目標近 2 年含 2025）
+      - name: 執行可續傳分批歷史回補（目標近 5 年含 2025）
         id: bf
         run: |
           EXTRA_FLAG=""
@@ -64,7 +64,7 @@ jobs:
         if: steps.bf.outputs.added != '0'
         run: python scripts/sync_archive.py
 
-      - name: 重新計算 v3.9.1 嚴格現金帳本 12 策略回測（僅於有新資料時執行）
+      - name: 重新計算 v4.0 嚴格現金帳本 12 策略回測（僅於有新資料時執行）
         if: steps.bf.outputs.added != '0'
         run: python scripts/run_backtest.py
 
@@ -74,9 +74,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           if git diff --staged --quiet; then
-            echo "已達 2 年目標區間或無新資料（自動煞車）"
+            echo "已達 5 年目標區間或無新資料（自動煞車）"
           else
-            git commit -m "data: 軌道A衝刺回補 (+${{ steps.bf.outputs.added }}天) 並更新 v3.9.1 報表"
+            git commit -m "data: 軌道A衝刺回補 (+${{ steps.bf.outputs.added }}天) 並更新 v4.0 報表"
             for i in 1 2 3; do
               git pull --rebase --autostash origin main
               git push && exit 0

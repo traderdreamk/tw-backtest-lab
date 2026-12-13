@@ -58,7 +58,7 @@ def make_dates(n: int) -> list[str]:
     return [(base + timedelta(days=i)).isoformat() for i in range(n)]
 
 
-class TestBacktestEngineV39(unittest.TestCase):
+class TestBacktestEngineV40(unittest.TestCase):
     def setUp(self) -> None:
         self.cfg = dict(run_backtest.DEFAULT_CONFIG)
 
@@ -395,6 +395,57 @@ class TestBacktestEngineV39(unittest.TestCase):
     def test_v391_known_tw_holidays_cover_2026_spring_and_labor_day(self) -> None:
         """v3.9.1: 已知台灣官方休市日清單須涵蓋 2026 春節、228、清明與勞動節。"""
         for d in ("2026-02-12", "2026-02-20", "2026-02-27", "2026-04-03", "2026-04-06", "2026-05-01"):
+            self.assertIn(d, backfill_history.KNOWN_TW_HOLIDAYS)
+
+
+
+    def test_v40_trailing_stop_lets_winners_run_and_exits_on_drawdown(self) -> None:
+        """v4.0: 移動停利不設 +15% 天花板，應讓漲勢奔跑至高點回落 -10% 才出場。"""
+        dates = ["2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05"]
+        mkt = {
+            "2026-06-01": {"2330": make_bar("台積電", 100, 102, 99, 100, vol=5000)},
+            "2026-06-02": {"2330": make_bar("台積電", 100, 118, 99, 115, vol=5000)},
+            "2026-06-03": {"2330": make_bar("台積電", 116, 130, 115, 128, vol=5000)},
+            "2026-06-04": {"2330": make_bar("台積電", 125, 126, 116, 117, vol=5000)},  # peak=130 -> -10% = 117 -> 觸發移動停利
+            "2026-06-05": {"2330": make_bar("台積電", 115, 116, 110, 112, vol=5000)},
+        }
+        sigs = {"2026-06-01": [("2330", 99.0)]}
+        res_trail = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            sigs, horizon=20, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=run_backtest.DEFAULT_CONFIG, sizing_mode="whole_lot", exit_mode="trailing",
+        )
+        self.assertEqual(res_trail["trades"], 1)
+        self.assertEqual(res_trail["exit_breakdown"]["trailing_stop"], 1)
+        self.assertGreater(res_trail["recent_trades"][0]["exit_px"], 115.0)
+
+    def test_v40_exit_breakdown_t_stat_and_alpha_beta_metrics(self) -> None:
+        """v4.0: 回測輸出須包含 t_stat、stat_sig、beta_est、annual_alpha_pct、info_ratio 與 exit_breakdown。"""
+        dates = [f"2026-06-{d:02d}" for d in range(1, 20)]
+        mkt = {d: {"2317": make_bar("鴻海", 100 + i, 102 + i, 99 + i, 101 + i, vol=5000)} for i, d in enumerate(dates)}
+        sigs = {"2026-06-01": [("2317", 50.0)], "2026-06-05": [("2317", 50.0)]}
+        bench_daily = [0.2 for _ in dates]
+        res = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            sigs, horizon=3, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=run_backtest.DEFAULT_CONFIG, sizing_mode="whole_lot", bench_daily=bench_daily,
+        )
+        for k in ("t_stat", "stat_sig", "beta_est", "annual_alpha_pct", "info_ratio", "exit_breakdown"):
+            self.assertIn(k, res)
+        self.assertEqual(sum(res["exit_breakdown"].values()), res["trades"])
+
+    def test_v40_broker_dna_differentiates_defensive_and_chasing_risk(self) -> None:
+        """v4.0: 達 30 天門檻後，震盪修正盤仍應區分抗跌穩健與追高風險分點。"""
+        lbl_def, code_def = sync_archive.grade_broker_dna(samples=60, active_days=40, dump_pct=18.0, ohcl_pct=30.0, t3_ret=-0.6)
+        self.assertEqual(lbl_def, "抗跌穩健分點")
+        self.assertEqual(code_def, "swing_star")
+        lbl_risk, code_risk = sync_archive.grade_broker_dna(samples=60, active_days=40, dump_pct=25.0, ohcl_pct=40.0, t3_ret=-2.5)
+        self.assertEqual(lbl_risk, "追高風險分點")
+        self.assertEqual(code_risk, "daytrade_warn")
+
+    def test_v40_five_year_holidays_include_2022_to_2025_key_dates(self) -> None:
+        """v4.0: 5 年回補休市清單須涵蓋 2022～2025 關鍵國定假日與 2025-09-29。"""
+        for d in ("2022-02-28", "2023-05-01", "2024-06-10", "2025-09-29"):
             self.assertIn(d, backfill_history.KNOWN_TW_HOLIDAYS)
 
 

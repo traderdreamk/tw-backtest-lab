@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v3.9.1 機構級三口徑輕量維護版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.0 機構級 5 年跨週期旗艦版) */
 (function () {
   "use strict";
 
@@ -13,6 +13,7 @@
     rankGroupFilter: "全部",
     useRegimeFilter: false,
     sizingMode: "whole_lot", // whole_lot | whole_lot_10m | research_equal
+    exitMode: "fixed",       // fixed | trailing
     feeDiscount: 2.8,
     slippagePct: 0.2,
     tradeQuery: "",
@@ -154,6 +155,17 @@
   }
 
   function getStratHorizonRes(s, horizonKey) {
+    if (state.exitMode === "trailing") {
+      if (state.sizingMode === "whole_lot_10m" && s.horizons_trailing_10m && s.horizons_trailing_10m[horizonKey]) {
+        return s.horizons_trailing_10m[horizonKey];
+      }
+      if (state.sizingMode === "research_equal" && s.horizons_trailing_research && s.horizons_trailing_research[horizonKey]) {
+        return s.horizons_trailing_research[horizonKey];
+      }
+      if (s.horizons_trailing && s.horizons_trailing[horizonKey]) {
+        return s.horizons_trailing[horizonKey];
+      }
+    }
     if (state.sizingMode === "whole_lot_10m") {
       if (state.useRegimeFilter && s.horizons_10m_filtered && s.horizons_10m_filtered[horizonKey]) {
         return s.horizons_10m_filtered[horizonKey];
@@ -199,6 +211,26 @@
         renderPortfolio();
       }));
     });
+    const exitOpts = [
+      { key: "fixed", label: "固定停損利" },
+      { key: "trailing", label: "移動停利(-10%)" },
+    ];
+    ["globalExitPills", "deepExitPills"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = exitOpts.map((o) => {
+        const cls = state.exitMode === o.key
+          ? "px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow-sm"
+          : "px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+        return `<button type="button" data-emode="${o.key}" class="${cls} transition">${o.label}</button>`;
+      }).join("");
+      el.querySelectorAll("button[data-emode]").forEach((btn) => btn.addEventListener("click", () => {
+        state.exitMode = btn.getAttribute("data-emode");
+        renderSizingPills();
+        renderRank();
+        renderDeep();
+      }));
+    });
   }
 
   /* ---------------- 分頁 1：策略總覽與排行 ---------------- */
@@ -207,7 +239,7 @@
     if (!a?.strategies?.length) return;
 
     const hEl = document.getElementById("rankHorizonPills");
-    hEl.innerHTML = ["T+1", "T+3", "T+5", "T+10"].map((h) => {
+    hEl.innerHTML = ["T+1", "T+3", "T+5", "T+10", "T+20"].map((h) => {
       const cls = h === state.rankHorizon
         ? "px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
         : "px-3 py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400";
@@ -346,7 +378,7 @@
     }));
 
     const hEl = document.getElementById("horizonPills");
-    hEl.innerHTML = ["T+1", "T+3", "T+5", "T+10"].map((h) => {
+    hEl.innerHTML = ["T+1", "T+3", "T+5", "T+10", "T+20"].map((h) => {
       const cls = h === state.selectedHorizon
         ? "px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
         : "px-3 py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400";
@@ -406,6 +438,17 @@
       { label: "歷史最大連虧", val: typeof res.max_losing_streak === "number" ? `${res.max_losing_streak} 連敗` : "—", cls: "tw-down", sub: "心理抗壓底線指標" },
       { label: "半凱利參考倉位", val: typeof res.half_kelly_pct === "number" ? `${res.half_kelly_pct.toFixed(1)}%` : "—", cls: "text-sky-600 dark:text-sky-400", sub: kellyReliable ? "樣本 ≥ 100 筆參考上限" : "樣本 < 100 筆，僅供觀察" },
       { label: "歸因：扣費前均報 / 摩擦損耗", val: typeof res.raw_avg_ret_pct === "number" ? `${fmtPct(res.raw_avg_ret_pct)} / -${Number(res.est_friction_drag_pct || 0).toFixed(1)}%` : "—", cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `無錢${res.skipped_unaffordable ?? 0}｜限額${res.impact_capped ?? 0}｜跌停${res.limit_down_delayed ?? 0}｜除權息${res.corp_action_settled ?? 0}` },
+      { label: "統計顯著性 (t 檢定)", val: typeof res.t_stat === "number" ? `t = ${res.t_stat.toFixed(2)}` : "—", cls: (res.t_stat || 0) >= 2.0 ? "tw-up" : ((res.t_stat || 0) <= -2.0 ? "tw-down" : "text-slate-700 dark:text-slate-200"), sub: `${res.stat_sig || "—"}（t≥2.0 具統計優勢）` },
+      { label: "年化 Alpha / Beta / IR", val: typeof res.annual_alpha_pct === "number" ? `${fmtPct(res.annual_alpha_pct)} / β${Number(res.beta_est || 0).toFixed(2)}` : "—", cls: twCls(res.annual_alpha_pct), sub: `資訊比率 IR：${typeof res.info_ratio === "number" ? res.info_ratio.toFixed(2) : "—"}` },
+      (() => {
+        const eb = res.exit_breakdown || {};
+        const tot = Math.max(1, res.trades || 0);
+        const slPct = Math.round(((eb.stop_loss || 0) / tot) * 100);
+        const tpCnt = (eb.take_profit || 0) + (eb.trailing_stop || 0);
+        const tpPct = Math.round((tpCnt / tot) * 100);
+        const hzPct = Math.round(((eb.horizon_close || 0) / tot) * 100);
+        return { label: "出場原因結構", val: `停損${slPct}% · 利${tpPct}% · 期${hzPct}%`, cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `損${eb.stop_loss || 0}｜利${eb.take_profit || 0}｜移${eb.trailing_stop || 0}｜期${eb.horizon_close || 0}｜除${eb.corp_action || 0}` };
+      })(),
     ];
     document.getElementById("riskStripA").innerHTML = riskCards.map((k) => `
       <div class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/50 px-3.5 py-2.5">
@@ -543,7 +586,7 @@
     const strat = getCurrentStrategy();
     const curve = getStratHorizonRes(strat, state.selectedHorizon)?.equity_curve || [];
     const isCompact = curve.length > 0 && Array.isArray(curve[0]);
-    const sharedDates = state.trackA?.portfolio?.dates || [];
+    const sharedDates = state.trackA?.chart_dates || state.trackA?.portfolio?.dates || [];
     const sharedBench = state.trackA?.benchmark_curve || [];
     const labels = isCompact ? sharedDates.slice(0, curve.length) : curve.map((p) => p.date);
     const retData = isCompact ? curve.map((p) => p[0]) : curve.map((p) => p.ret_pct);

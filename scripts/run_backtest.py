@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "3.9.1"
+ENGINE_VERSION = "4.0"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -50,7 +50,9 @@ DEFAULT_CONFIG = {
     "min_price": 10.0,
     "min_turnover_twd": 20_000_000,
     "corp_action_gap_pct": -10.5,
-    "horizons": [1, 3, 5, 10],
+    "horizons": [1, 3, 5, 10, 20],
+    "trailing_dd_pct": 10.0,
+    "trailing_init_sl_pct": -8.0,
 }
 
 STRATEGIES_META = [
@@ -408,11 +410,15 @@ def _evaluate_exit_on_bar(
     stop_loss_pct: float,
     take_profit_pct: float,
     is_entry_day: bool,
+    exit_mode: str = "fixed",
+    trailing_dd_pct: float = 10.0,
+    trailing_init_sl_pct: float = -8.0,
 ) -> tuple[float | None, str, bool]:
     """
     評估單一持倉於當日 bar 是否觸發出場：
     回傳 (exit_px, reason, delayed_by_limit_down)。
-    進場當日（is_entry_day=True）以 bar['o'] 進場，故不以開盤跳空價取代停損/停利，改以盤中觸發價計算。
+      - exit_mode == "fixed"：固定停損（-7%）／固定停利（+15%）／到期收盤
+      - exit_mode == "trailing"：初始保護停損（-8%）＋不設上限移動停利（自進場後波段高點回落 -10% 出場）／到期收盤
     """
     entry_px = pos["entry_px"]
     low_pct = (bar["l"] - entry_px) / entry_px * 100.0
@@ -420,17 +426,32 @@ def _evaluate_exit_on_bar(
 
     exit_px = None
     reason = ""
-    if low_pct <= stop_loss_pct:
-        target_sl = entry_px * (1.0 + stop_loss_pct / 100.0)
-        exit_px = target_sl if is_entry_day else min(bar["o"], target_sl)
-        reason = f"停損({stop_loss_pct:.0f}%)"
-    elif high_pct >= take_profit_pct:
-        target_tp = entry_px * (1.0 + take_profit_pct / 100.0)
-        exit_px = target_tp if is_entry_day else max(bar["o"], target_tp)
-        reason = f"停利(+{take_profit_pct:.0f}%)"
-    elif pos["held_days"] >= horizon:
-        exit_px = bar["c"]
-        reason = f"T+{horizon}收盤"
+
+    if exit_mode == "trailing":
+        prev_peak = pos.get("peak_px", entry_px)
+        init_sl_px = entry_px * (1.0 + trailing_init_sl_pct / 100.0)
+        trail_px = prev_peak * (1.0 - trailing_dd_pct / 100.0)
+        effective_stop = max(init_sl_px, trail_px)
+        if bar["l"] <= effective_stop:
+            exit_px = effective_stop if is_entry_day else min(bar["o"], effective_stop)
+            reason = f"移動停利(-{trailing_dd_pct:.0f}%)" if trail_px > init_sl_px else f"初始停損({trailing_init_sl_pct:.0f}%)"
+        else:
+            pos["peak_px"] = max(prev_peak, bar["h"])
+            if pos["held_days"] >= horizon:
+                exit_px = bar["c"]
+                reason = f"T+{horizon}收盤"
+    else:
+        if low_pct <= stop_loss_pct:
+            target_sl = entry_px * (1.0 + stop_loss_pct / 100.0)
+            exit_px = target_sl if is_entry_day else min(bar["o"], target_sl)
+            reason = f"停損({stop_loss_pct:.0f}%)"
+        elif high_pct >= take_profit_pct:
+            target_tp = entry_px * (1.0 + take_profit_pct / 100.0)
+            exit_px = target_tp if is_entry_day else max(bar["o"], target_tp)
+            reason = f"停利(+{take_profit_pct:.0f}%)"
+        elif pos["held_days"] >= horizon:
+            exit_px = bar["c"]
+            reason = f"T+{horizon}收盤"
 
     if exit_px is not None and prev_bar and is_limit_down_locked(bar, prev_bar["c"]):
         return None, "", True
@@ -450,10 +471,14 @@ def simulate_strategy(
     avoid_bear: bool = False,
     return_daily_rets: bool = False,
     sizing_mode: str = "whole_lot",
+    exit_mode: str = "fixed",
+    bench_daily: list[float] | None = None,
 ) -> dict[str, Any]:
     initial_capital = float(cfg["initial_capital"])
     max_pos = int(cfg["max_positions"])
     gap_thresh = float(cfg.get("corp_action_gap_pct", -10.5))
+    trailing_dd_pct = float(cfg.get("trailing_dd_pct", 10.0))
+    trailing_init_sl_pct = float(cfg.get("trailing_init_sl_pct", -8.0))
 
     cash = initial_capital
     realized_pnl_amt = 0.0
@@ -525,7 +550,9 @@ def simulate_strategy(
             pos["last_px"] = bar["c"]
 
             exit_px, reason, delayed = _evaluate_exit_on_bar(
-                pos, bar, prev_bar, horizon, stop_loss_pct, take_profit_pct, is_entry_day=False
+                pos, bar, prev_bar, horizon, stop_loss_pct, take_profit_pct,
+                is_entry_day=False, exit_mode=exit_mode,
+                trailing_dd_pct=trailing_dd_pct, trailing_init_sl_pct=trailing_init_sl_pct,
             )
             if delayed:
                 limit_down_delayed += 1
@@ -588,13 +615,15 @@ def simulate_strategy(
                     new_pos = {
                         "code": code, "name": bar["name"],
                         "signal_date": prev_dt, "entry_date": dt,
-                        "entry_px": bar["o"], "last_px": bar["c"],
+                        "entry_px": bar["o"], "last_px": bar["c"], "peak_px": bar["o"],
                         "shares": shares, "entry_cost": entry_cost,
                         "held_days": 1, "regime": regime.get(prev_dt, "盤整"),
                     }
                     # 進場當日盤中即時檢查停損／停利／T+1 到期（賣出所得延後至當日收盤入帳，避免同日重複動用資金）
                     exit_px, reason, delayed = _evaluate_exit_on_bar(
-                        new_pos, bar, prev_bar, horizon, stop_loss_pct, take_profit_pct, is_entry_day=True
+                        new_pos, bar, prev_bar, horizon, stop_loss_pct, take_profit_pct,
+                        is_entry_day=True, exit_mode=exit_mode,
+                        trailing_dd_pct=trailing_dd_pct, trailing_init_sl_pct=trailing_init_sl_pct,
                     )
                     if delayed:
                         limit_down_delayed += 1
@@ -693,6 +722,57 @@ def simulate_strategy(
     else:
         sharpe = 0.0
 
+    # v4.0 機構量化診斷：t 檢定顯著性、Alpha / Beta / 資訊比率、出場原因結構拆解
+    if n_trades >= 2:
+        t_rets = [t["net_ret"] for t in closed_trades]
+        t_mean = sum(t_rets) / n_trades
+        t_var = sum((x - t_mean) ** 2 for x in t_rets) / (n_trades - 1)
+        t_se = math.sqrt(t_var / n_trades) if t_var > 0 else 0.0
+        t_stat = round(t_mean / t_se, 2) if t_se > 1e-9 else 0.0
+    else:
+        t_stat = 0.0
+
+    if n_trades < 30:
+        stat_sig = "樣本不足"
+    elif t_stat >= 2.0:
+        stat_sig = "正向顯著"
+    elif t_stat <= -2.0:
+        stat_sig = "負向顯著"
+    else:
+        stat_sig = "未達顯著"
+
+    beta_est = 0.0
+    annual_alpha_pct = 0.0
+    info_ratio = 0.0
+    if bench_daily and len(bench_daily) == len(daily_rets_pct) and len(daily_rets_pct) >= 15:
+        n_b = len(daily_rets_pct)
+        m_s = sum(daily_rets_pct) / n_b
+        m_b = sum(bench_daily) / n_b
+        cov = sum((daily_rets_pct[i] - m_s) * (bench_daily[i] - m_b) for i in range(n_b)) / n_b
+        var_b = sum((bench_daily[i] - m_b) ** 2 for i in range(n_b)) / n_b
+        if var_b > 1e-9:
+            beta_est = round(cov / var_b, 2)
+            annual_alpha_pct = round(((m_s - beta_est * m_b) * 252.0), 2)
+        ex_arr = [daily_rets_pct[i] - bench_daily[i] for i in range(n_b)]
+        m_ex = sum(ex_arr) / n_b
+        std_ex = math.sqrt(sum((x - m_ex) ** 2 for x in ex_arr) / n_b)
+        if std_ex > 1e-9:
+            info_ratio = round((m_ex / std_ex) * math.sqrt(252.0), 2)
+
+    exit_breakdown = {"stop_loss": 0, "take_profit": 0, "trailing_stop": 0, "horizon_close": 0, "corp_action": 0}
+    for t in closed_trades:
+        rs = t["reason"]
+        if "移動停利" in rs:
+            exit_breakdown["trailing_stop"] += 1
+        elif "停損" in rs:
+            exit_breakdown["stop_loss"] += 1
+        elif "停利" in rs:
+            exit_breakdown["take_profit"] += 1
+        elif "除權息" in rs:
+            exit_breakdown["corp_action"] += 1
+        else:
+            exit_breakdown["horizon_close"] += 1
+
     regime_stats = {}
     for rg in ("多頭", "盤整", "空頭"):
         sub = [t["net_ret"] for t in closed_trades if t["regime"] == rg]
@@ -742,6 +822,7 @@ def simulate_strategy(
 
     res = {
         "sizing_mode": sizing_mode,
+        "exit_mode": exit_mode,
         "total_ret_pct": total_ret,
         "realized_pnl_pct": realized_pnl_pct,
         "unrealized_pnl_pct": unrealized_pnl_pct,
@@ -758,6 +839,12 @@ def simulate_strategy(
         "avg_loss_pct": avg_loss,
         "profit_factor": profit_factor,
         "sharpe_est": sharpe,
+        "t_stat": t_stat,
+        "stat_sig": stat_sig,
+        "beta_est": beta_est,
+        "annual_alpha_pct": annual_alpha_pct,
+        "info_ratio": info_ratio,
+        "exit_breakdown": exit_breakdown,
         "max_losing_streak": max_losing_streak,
         "half_kelly_pct": half_kelly_pct,
         "half_kelly_reliable": n_trades >= 100,
@@ -781,7 +868,7 @@ def simulate_strategy(
         },
         "monthly_returns": monthly_list,
         "equity_curve": equity_curve,
-        "recent_trades": closed_trades[-40:][::-1],
+        "recent_trades": closed_trades[-25:][::-1],
     }
     if return_daily_rets:
         res["_daily_rets"] = daily_rets_pct
@@ -791,11 +878,12 @@ def simulate_strategy(
 def main() -> None:
     dates, market_data, extra_days = load_all_history()
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    target_days = 490
+    target_days = 1220
 
     data_health = {
         "days_count": len(dates),
         "target_days": target_days,
+        "two_year_target": 490,
         "one_year_target": 245,
         "progress_pct": min(100, round(len(dates) / target_days * 100, 1)) if target_days else 0,
         "extra_days_count": extra_days,
@@ -841,6 +929,9 @@ def main() -> None:
         horizons_10m_filtered = {}
         horizons_research = {}
         horizons_research_filtered = {}
+        horizons_trailing = {}
+        horizons_trailing_10m = {}
+        horizons_trailing_research = {}
 
         for h in h_grid:
             res_raw = simulate_strategy(
@@ -848,6 +939,7 @@ def main() -> None:
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="whole_lot",
+                exit_mode="fixed", bench_daily=bench_daily,
             )
             if h == 5 and "_daily_rets" in res_raw:
                 portfolio_series[sid] = res_raw.pop("_daily_rets")
@@ -857,7 +949,7 @@ def main() -> None:
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=True, sizing_mode="whole_lot",
+                avoid_bear=True, sizing_mode="whole_lot", exit_mode="fixed", bench_daily=bench_daily,
             )
 
             res_10m = simulate_strategy(
@@ -865,6 +957,7 @@ def main() -> None:
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
                 avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="whole_lot_10m",
+                exit_mode="fixed", bench_daily=bench_daily,
             )
             if h == 5 and "_daily_rets" in res_10m:
                 portfolio_series_10m[sid] = res_10m.pop("_daily_rets")
@@ -874,7 +967,7 @@ def main() -> None:
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
-                avoid_bear=True, sizing_mode="whole_lot_10m",
+                avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="fixed", bench_daily=bench_daily,
             )
 
             res_research = simulate_strategy(
@@ -882,6 +975,7 @@ def main() -> None:
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="research_equal",
+                exit_mode="fixed", bench_daily=bench_daily,
             )
             if h == 5 and "_daily_rets" in res_research:
                 portfolio_series_research[sid] = res_research.pop("_daily_rets")
@@ -891,7 +985,27 @@ def main() -> None:
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=True, sizing_mode="research_equal",
+                avoid_bear=True, sizing_mode="research_equal", exit_mode="fixed", bench_daily=bench_daily,
+            )
+
+            # v4.0 移動停利模式（初始保護 -8%、自波段高點回落 -10% 出場、無獲利天花板）
+            horizons_trailing[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
+                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
+                avoid_bear=False, sizing_mode="whole_lot", exit_mode="trailing", bench_daily=bench_daily,
+            )
+            horizons_trailing_10m[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
+                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
+                avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="trailing", bench_daily=bench_daily,
+            )
+            horizons_trailing_research[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
+                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
+                avoid_bear=False, sizing_mode="research_equal", exit_mode="trailing", bench_daily=bench_daily,
             )
 
         heatmap_rows = []
@@ -905,7 +1019,7 @@ def main() -> None:
                         dates, market_data, regime, bench_ret, signals[sid],
                         horizon=h, stop_loss_pct=sl,
                         take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                        sizing_mode="whole_lot",
+                        sizing_mode="whole_lot", exit_mode="fixed", bench_daily=bench_daily,
                     )
                 row_vals.append({"ret": r["total_ret_pct"], "mdd": r["mdd_pct"], "trades": r["trades"]})
             heatmap_rows.append({"stop_loss": sl, "cells": row_vals})
@@ -918,15 +1032,23 @@ def main() -> None:
             "horizons_10m_filtered": horizons_10m_filtered,
             "horizons_research": horizons_research,
             "horizons_research_filtered": horizons_research_filtered,
+            "horizons_trailing": horizons_trailing,
+            "horizons_trailing_10m": horizons_trailing_10m,
+            "horizons_trailing_research": horizons_trailing_research,
             "heatmap": {"x_labels": [f"T+{h}" for h in h_grid], "rows": heatmap_rows},
         })
 
-    # v3.9.1 報表瘦身：將各策略 equity_curve 壓縮為 [[ret_pct, dd_pct], ...] 並共用頂層 dates 與 benchmark_curve
+    # v4.0 精準 1-to-1 走勢圖對齊與瘦身：從降採樣曲線抽出共享 chart_dates 與 benchmark_curve
+    sample_ec = strategies_out[0]["horizons"]["T+5"]["equity_curve"] if strategies_out else []
+    chart_dates = [pt["date"] for pt in sample_ec] if (sample_ec and isinstance(sample_ec[0], dict)) else dates
+    benchmark_curve = [pt["bench_pct"] for pt in sample_ec] if (sample_ec and isinstance(sample_ec[0], dict)) else [bench_ret.get(d, 0.0) for d in dates]
+
     for s_obj in strategies_out:
         for m_key in (
             "horizons", "horizons_filtered",
             "horizons_10m", "horizons_10m_filtered",
             "horizons_research", "horizons_research_filtered",
+            "horizons_trailing", "horizons_trailing_10m", "horizons_trailing_research",
         ):
             for _hk, h_obj in s_obj.get(m_key, {}).items():
                 ec = h_obj.get("equity_curve")
@@ -943,7 +1065,8 @@ def main() -> None:
         "date_range": [dates[0], dates[-1]],
         "data_health": data_health,
         "benchmark_total_ret": bench_ret.get(dates[-1], 0.0),
-        "benchmark_curve": [bench_ret.get(d, 0.0) for d in dates],
+        "chart_dates": chart_dates,
+        "benchmark_curve": benchmark_curve,
         "config": DEFAULT_CONFIG,
         "portfolio": {
             "horizon": "T+5",
