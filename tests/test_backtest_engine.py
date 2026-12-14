@@ -449,5 +449,140 @@ class TestBacktestEngineV40(unittest.TestCase):
             self.assertIn(d, backfill_history.KNOWN_TW_HOLIDAYS)
 
 
+
+    def test_v41_r7105_day_t_entry_excludes_one_word_limit_up_and_splits_t1_open(self) -> None:
+        """v4.1: 7-10-5 模式在發動日 T 切入並排除一字鎖，次日開盤賣出 50%，剩餘依 7-10-5 出場。"""
+        dates = make_dates(5)
+        market_data = {
+            dates[0]: {
+                "2330": make_bar("2330", 50.0, 50.0, 50.0, 50.0, vol=5000),
+                "2317": make_bar("2317", 50.0, 50.0, 50.0, 50.0, vol=5000),
+            },
+            dates[1]: {
+                # 2330 一字漲停鎖死，必須排除
+                "2330": make_bar("2330", 55.0, 55.0, 55.0, 55.0, vol=5000),
+                # 2317 盤中開 51 鎖漲停 55（非一字鎖），發動日買進 3 張（20萬/55k=3張）
+                "2317": make_bar("2317", 51.0, 55.0, 51.0, 55.0, vol=5000),
+            },
+            dates[2]: {
+                "2330": make_bar("2330", 56.0, 57.0, 55.0, 56.0, vol=5000),
+                # 次日開 57 (+3.6%) 先賣一半（1張），盤中衝 61 (+10.9% >= +10%) 剩餘停利
+                "2317": make_bar("2317", 57.0, 61.0, 56.5, 60.5, vol=5000),
+            },
+            dates[3]: {
+                "2330": make_bar("2330", 56.0, 57.0, 55.0, 56.0, vol=5000),
+                "2317": make_bar("2317", 60.0, 61.0, 59.0, 60.0, vol=5000),
+            },
+            dates[4]: {
+                "2330": make_bar("2330", 56.0, 57.0, 55.0, 56.0, vol=5000),
+                "2317": make_bar("2317", 60.0, 61.0, 59.0, 60.0, vol=5000),
+            },
+        }
+        regime = {dt: "多頭" for dt in dates}
+        bench_ret = {dt: 0.0 for dt in dates}
+        signals = {dates[1]: [("2330", 200.0), ("2317", 150.0)]}
+
+        res = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, signals,
+            horizon=5, stop_loss_pct=-7.0, take_profit_pct=10.0, cfg=self.cfg,
+            sizing_mode="whole_lot", exit_mode="r7105",
+        )
+        self.assertEqual(res["entry_timing"], "day_t_close_upper_bound")
+        self.assertEqual(res["missed_limit_up"], 1)
+        self.assertEqual(res["trades"], 2)  # 次日開盤賣半 + 盤中 +10% 停利
+        reasons = {t["reason"] for t in res["recent_trades"]}
+        self.assertIn("次日開盤分批(50%)", reasons)
+        self.assertTrue(any("目標停利" in r for r in reasons))
+        self.assertGreater(res["total_ret_pct"], 0.0)
+
+    def test_v41_r7105_ma5_break_exits_next_open(self) -> None:
+        """v4.1: 7-10-5 模式收盤跌破 5 日線應於次日開盤出場。"""
+        dates = make_dates(8)
+        # 5 日均線維持在 ~100，第 5 天進場 100，第 6 天收 96 跌破 5 日線，第 7 天開盤 95.5 出場
+        prices = [100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 96.0, 95.5]
+        market_data = {
+            dates[i]: {"2454": make_bar("2454", prices[i], prices[i] + 1.0, prices[i] - 1.0, prices[i], vol=5000)}
+            for i in range(8)
+        }
+        regime = {dt: "多頭" for dt in dates}
+        bench_ret = {dt: 0.0 for dt in dates}
+        signals = {dates[5]: [("2454", 100.0)]}
+
+        res = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, signals,
+            horizon=10, stop_loss_pct=-7.0, take_profit_pct=10.0, cfg=self.cfg,
+            sizing_mode="whole_lot", exit_mode="r7105",
+        )
+        self.assertGreaterEqual(res["trades"], 1)
+        self.assertTrue(any("破5MA" in t["reason"] for t in res["recent_trades"]))
+
+    def test_v41_new_road_strategies_generate_valid_signals(self) -> None:
+        """v4.1: 新增的「放量長紅破5MA」與「健康換手突破」策略須正確產出訊號並濾除高當沖股。"""
+        dates = make_dates(25)
+        market_data = {}
+        for i, dt in enumerate(dates):
+            base = 50.0 + i * 0.5
+            # 2301 健康換手（dt_ratio=20%）；2302 過熱當沖（dt_ratio=65%）
+            b1 = make_bar("2301", base, base + 0.5, base - 0.5, base, vol=1000)
+            b2 = make_bar("2302", base, base + 0.5, base - 0.5, base, vol=1000)
+            if i == 22:
+                b1 = make_bar("2301", base, base * 1.06, base, base * 1.06, vol=4000)
+                b1["dt_ratio"] = 20.0
+                b1["inst"] = 800
+                b2 = make_bar("2302", base, base * 1.06, base, base * 1.06, vol=4000)
+                b2["dt_ratio"] = 65.0
+                b2["inst"] = 800
+            market_data[dt] = {"2301": b1, "2302": b2}
+
+        sigs, _ = run_backtest.precompute_signals_and_sandbox(dates, market_data, self.cfg)
+        self.assertIn("road_vol_ma5", sigs)
+        self.assertIn("road_healthy_turnover", sigs)
+        codes_ma5 = [c for c, _ in sigs["road_vol_ma5"][dates[22]]]
+        codes_ht = [c for c, _ in sigs["road_healthy_turnover"][dates[22]]]
+        self.assertIn("2301", codes_ma5)
+        self.assertIn("2301", codes_ht)
+        self.assertNotIn("2302", codes_ht)  # 65% 當沖比必須被健康換手濾網排除
+
+    def test_v41_systemic_crash_triggers_100pct_cash_regime(self) -> None:
+        """v4.1: 全市場單日等權重挫 >= 2.5% 時，必須立即切換為空頭（100% 空手避險）。"""
+        dates = make_dates(3)
+        market_data = {
+            dates[0]: {"2330": make_bar("2330", 100.0, 100.0, 100.0, 100.0, vol=5000)},
+            dates[1]: {"2330": make_bar("2330", 100.0, 100.0, 96.0, 96.5, vol=5000)},  # -3.5% 急殺
+            dates[2]: {"2330": make_bar("2330", 96.5, 97.5, 96.0, 97.0, vol=5000)},
+        }
+        regime, _, _ = run_backtest.build_market_regime_and_benchmark(dates, market_data)
+        self.assertEqual(regime[dates[1]], "空頭")
+
+    def test_v41_track_b_limit_up_broker_compare_classifies_swing_vs_daytrade(self) -> None:
+        """v4.1: 軌道 B 鎖漲停對照須正確區分『波段主力／外資鎖碼』與『純隔日沖鎖板』。"""
+        all_dates = make_dates(5)
+        merged_prices = {
+            all_dates[0]: {"2301": ["A", 50, 50, 50, 50, 1000], "2302": ["B", 50, 50, 50, 50, 1000]},
+            all_dates[1]: {"2301": ["A", 51, 55, 51, 55, 5000], "2302": ["B", 51, 55, 51, 55, 5000]},  # 皆漲停 +10%
+            all_dates[2]: {"2301": ["A", 57, 59, 56, 58, 4000], "2302": ["B", 57, 57.5, 53, 53.5, 4000]},  # 2301續強, 2302開高倒貨
+            all_dates[3]: {"2301": ["A", 58, 60, 57, 59, 3000], "2302": ["B", 53, 54, 51, 52, 3000]},
+            all_dates[4]: {"2301": ["A", 59, 61, 58, 60, 3000], "2302": ["B", 52, 53, 50, 51, 3000]},
+        }
+        merged_broker_days = {
+            all_dates[1]: {
+                "branches": [
+                    {"name": "凱基信義", "role": "波段型分點", "buys": [["2301", 800]]},
+                    {"name": "富邦嘉義", "role": "隔日沖", "buys": [["2302", 900]]},
+                ]
+            }
+        }
+        res = sync_archive.compute_limit_up_broker_compare(
+            [all_dates[1]], merged_broker_days, all_dates, merged_prices
+        )
+        by_key = {x["key"]: x for x in res}
+        self.assertEqual(by_key["swing_foreign_only"]["samples"], 1)
+        self.assertEqual(by_key["pure_daytrade_only"]["samples"], 1)
+        self.assertEqual(by_key["swing_foreign_only"]["ohcl_pct"], 0.0)
+        self.assertEqual(by_key["pure_daytrade_only"]["ohcl_pct"], 100.0)
+        self.assertGreater(by_key["swing_foreign_only"]["t1_close_vs_c0_pct"], 0.0)
+        self.assertLess(by_key["pure_daytrade_only"]["t1_close_vs_c0_pct"], 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

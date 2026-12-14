@@ -22,7 +22,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "4.0"
+ENGINE_VERSION = "4.1"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -429,6 +429,109 @@ def compute_broker_dna(
     return brokers_out, cobuy_out[:15]
 
 
+SWING_KEY_BRANCHES = {"凱基信義", "凱基三多", "富邦新店"}
+
+
+def compute_limit_up_broker_compare(
+    broker_dates: list[str],
+    merged_broker_days: dict[str, Any],
+    all_dates: list[str],
+    merged_prices: dict[str, dict[str, list[Any]]],
+) -> list[dict[str, Any]]:
+    """v4.1 交易之路專題：統計鎖漲停個股中「波段主力／外資鎖碼」vs「純隔日沖鎖板」隔日跳空與倒貨差異。"""
+    date_to_idx = {d: i for i, d in enumerate(all_dates)}
+    buckets: dict[str, dict[str, Any]] = {
+        "swing_foreign_only": {
+            "key": "swing_foreign_only",
+            "label": "波段主力／外資鎖碼",
+            "desc": "凱基信義、凱基三多、富邦新店或外資券商進場鎖漲停，且無隔日沖分點介入",
+            "gaps": [], "t1_vs_c0": [], "t3_vs_c0": [], "ohcl": 0, "samples": 0,
+        },
+        "mixed_battle": {
+            "key": "mixed_battle",
+            "label": "波段主力＋隔日沖同場",
+            "desc": "波段主力／外資與隔日沖分點同日進場鎖漲停（隔日多空換手激烈）",
+            "gaps": [], "t1_vs_c0": [], "t3_vs_c0": [], "ohcl": 0, "samples": 0,
+        },
+        "pure_daytrade_only": {
+            "key": "pure_daytrade_only",
+            "label": "純隔日沖鎖板",
+            "desc": "僅見隔日沖分點進場鎖漲停，無波段型分點或外資券商認養（留意隔日開高倒貨）",
+            "gaps": [], "t1_vs_c0": [], "t3_vs_c0": [], "ohcl": 0, "samples": 0,
+        },
+    }
+
+    for dt in broker_dates:
+        d_idx = date_to_idx.get(dt, -1)
+        if d_idx <= 0 or d_idx + 1 >= len(all_dates):
+            continue
+        p_prev = merged_prices.get(all_dates[d_idx - 1]) or {}
+        p_t0 = merged_prices.get(dt) or {}
+        p_t1 = merged_prices.get(all_dates[d_idx + 1]) or {}
+        p_t3 = merged_prices.get(all_dates[d_idx + 3]) if d_idx + 3 < len(all_dates) else None
+
+        stock_roles: dict[str, set[str]] = defaultdict(set)
+        for br in (merged_broker_days[dt].get("branches") or []):
+            bname = br.get("name") or ""
+            role = br.get("role") or ""
+            if bname in SWING_KEY_BRANCHES or role in ("波段型分點", "外資券商"):
+                r_cat = "swing"
+            else:
+                r_cat = "daytrade"
+            for item in (br.get("buys") or []):
+                code = str(item[0]) if isinstance(item, (list, tuple)) and item else ""
+                if not code or code.startswith("00"):
+                    continue
+                stock_roles[code].add(r_cat)
+
+        for code, rset in stock_roles.items():
+            if code not in p_prev or code not in p_t0 or code not in p_t1:
+                continue
+            prev_c = p_prev[code][4]
+            c0 = p_t0[code][4]
+            o1, c1 = p_t1[code][1], p_t1[code][4]
+            if not prev_c or prev_c <= 0 or not c0 or c0 <= 0 or not o1 or o1 <= 0 or not c1:
+                continue
+            if (c0 - prev_c) / prev_c < 0.095:
+                continue
+
+            if "swing" in rset and "daytrade" not in rset:
+                b_key = "swing_foreign_only"
+            elif "swing" in rset and "daytrade" in rset:
+                b_key = "mixed_battle"
+            else:
+                b_key = "pure_daytrade_only"
+
+            st = buckets[b_key]
+            st["samples"] += 1
+            st["gaps"].append((o1 - c0) / c0 * 100.0)
+            st["t1_vs_c0"].append((c1 - c0) / c0 * 100.0)
+            if o1 > c0 and c1 < o1:
+                st["ohcl"] += 1
+            if p_t3 and code in p_t3 and p_t3[code][4]:
+                st["t3_vs_c0"].append((p_t3[code][4] - c0) / c0 * 100.0)
+
+    def _avg(arr: list[float]) -> float | None:
+        return round(sum(arr) / len(arr), 2) if arr else None
+
+    out = []
+    for k in ("swing_foreign_only", "mixed_battle", "pure_daytrade_only"):
+        st = buckets[k]
+        n = st["samples"]
+        out.append({
+            "key": st["key"],
+            "label": st["label"],
+            "desc": st["desc"],
+            "samples": n,
+            "avg_t1_gap_pct": _avg(st["gaps"]),
+            "ohcl_pct": round(st["ohcl"] / n * 100.0, 1) if n else None,
+            "t1_close_vs_c0_pct": _avg(st["t1_vs_c0"]),
+            "t3_vs_c0_pct": _avg(st["t3_vs_c0"]),
+            "low_sample": n < 15,
+        })
+    return out
+
+
 def build_tdcc_summary(tdcc_cache: dict[str, Any]) -> dict[str, Any]:
     weeks_map = tdcc_cache.get("weeks") or {}
     weeks = sorted(weeks_map.keys())
@@ -514,6 +617,9 @@ def build_track_b_report(
     )
     brokers_no_etf, cobuy_no_etf = compute_broker_dna(
         broker_dates, merged_broker_days, all_dates, merged_prices, exclude_etf=True
+    )
+    limit_up_broker_compare = compute_limit_up_broker_compare(
+        broker_dates, merged_broker_days, all_dates, merged_prices
     )
 
     # 依主站習慣排序角色膠囊（外資券商 → 波段型分點 → 隔日沖 → 其他）
@@ -601,6 +707,7 @@ def build_track_b_report(
         "brokers_no_etf": brokers_no_etf,
         "cobuy_top": cobuy_all,
         "cobuy_no_etf": cobuy_no_etf,
+        "limit_up_broker_compare": limit_up_broker_compare,
         "events": events_out,
         "etf_anomalies": latest_etf,
         "tdcc": build_tdcc_summary(tdcc_cache),

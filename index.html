@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v4.0｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v4.1｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -44,7 +44,7 @@
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v4.0 機構級 5 年跨週期旗艦版</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v4.1 交易之路 7-10-5 實戰版</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
             TW Chip &amp; Broker Backtest Lab · 100% 免費量化研究站
@@ -96,7 +96,7 @@
     <section id="panelRank" class="space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-bold">12 組策略橫向比較排行（4 組主站動能 ＋ 8 組籌碼波段）</h2>
+          <h2 class="text-base font-bold">14 組策略橫向比較排行（6 組主站動能 ＋ 8 組籌碼波段）</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">嚴格整張現金帳本（100萬分5檔、買不起1張跳過）、除權息前結算、一字跌停延後出場、MTM 淨值全口徑一致；點任一列可深檢</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
@@ -104,13 +104,14 @@
           <div id="globalExitPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1" title="切換固定停損利（-7%/+15%）vs 移動停利（初始-8%、高點回落-10% 無獲利上限）"></div>
           <label class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 cursor-pointer">
             <input id="globalRegimeFilter" type="checkbox" class="accent-sky-500 w-4 h-4" />
-            <span>開啟大盤濾網（空頭段空手）</span>
+            <span>空手避險濾網（空頭／急殺空手）</span>
           </label>
           <div id="rankHorizonPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1"></div>
         </div>
       </div>
 
       <div id="rankGroupPills" class="flex flex-wrap items-center gap-2"></div>
+      <div id="r7105NoticeRank" class="hidden rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm text-amber-800 dark:text-amber-200"></div>
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm overflow-x-auto scroll-thin">
         <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[960px]">
           <thead>
@@ -146,7 +147,7 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 space-y-4 shadow-sm">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">選擇研究策略（🔥 主站動能 4 組 ＋ 📈 籌碼波段 8 組）</div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">選擇研究策略（🔥 主站動能 6 組 ＋ 📈 籌碼波段 8 組）</div>
             <div id="strategyPills" class="mt-2 flex flex-wrap gap-2"></div>
           </div>
           <div class="flex flex-wrap items-center gap-3 shrink-0">
@@ -154,7 +155,7 @@
             <div id="deepExitPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1"></div>
             <label class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 cursor-pointer">
               <input id="deepRegimeFilter" type="checkbox" class="accent-sky-500 w-4 h-4" />
-              <span>空頭段空手</span>
+              <span>空頭／急殺空手</span>
             </label>
             <div id="horizonPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1"></div>
           </div>
@@ -185,6 +186,8 @@
           <div id="costImpactSummary" class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 px-3 py-2 text-xs font-mono"></div>
         </div>
       </div>
+
+      <div id="r7105NoticeDeep" class="hidden rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm text-amber-800 dark:text-amber-200"></div>
 
       <div id="sampleWarningA" class="hidden rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm text-amber-800 dark:text-amber-200"></div>
 
@@ -406,6 +409,9 @@
     <section id="panelTrackB" class="hidden space-y-5">
       <div id="trackBProgressCard" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 shadow-sm space-y-3"></div>
 
+      <!-- v4.1 鎖漲停隔日：波段主力 vs 純隔日沖對照 -->
+      <div id="limitUpBrokerCompareBox" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3"></div>
+
       <!-- 動態 VIP 分點 DNA 總表（支援角色快篩） -->
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -488,7 +494,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v4.0 機構級 5 年跨多空週期引擎提供「100 萬整張」、「1,000 萬整張（含單筆 ≤ 3% 日成交額衝擊上限）」與「零股等額研究（1 元低消、無高價股偏差）」三模式全站同步對照，並落實<strong>動態淨值等權重現金帳本</strong>、同日名額與交割資金凍結、除權息前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與全市場等權重基準；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v4.1 交易之路 7-10-5 機構級 5 年跨多空引擎提供「100 萬整張」、「1,000 萬整張（含單筆 ≤ 3% 日成交額衝擊上限）」與「零股等額研究（1 元低消、無高價股偏差）」三模式全站同步對照，並落實<strong>動態淨值等權重現金帳本</strong>、同日名額與交割資金凍結、除權息前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與全市場等權重基準；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
     </footer>
   </main>
 

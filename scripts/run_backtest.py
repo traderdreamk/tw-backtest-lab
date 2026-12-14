@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "4.0"
+ENGINE_VERSION = "4.1"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -53,6 +53,9 @@ DEFAULT_CONFIG = {
     "horizons": [1, 3, 5, 10, 20],
     "trailing_dd_pct": 10.0,
     "trailing_init_sl_pct": -8.0,
+    "r7105_tp_pct": 10.0,
+    "r7105_trail_dd_pct": 5.0,
+    "r7105_hard_sl_pct": -7.0,
 }
 
 STRATEGIES_META = [
@@ -61,6 +64,8 @@ STRATEGIES_META = [
     {"id": "main_all_limit", "group": "主站動能", "name": "高人氣鎖漲停", "tag": "主站動能", "desc": "對齊主站 all_limit：當日漲幅 ≥ 9.5% 且收盤鎖死漲停、成交值 ≥ 1 億元（依成交值排序，實測 T+1 開盤追強與一字鎖錯過率）"},
     {"id": "main_vol_attack", "group": "主站動能", "name": "放量長紅轉強", "tag": "主站動能", "desc": "對齊主站 vol_attack：當日漲幅 ≥ 4% 收實體紅 K、成交量 ≥ 1,500 張、成交值 ≥ 2 億元、量比 ≥ 1.5 倍（依量比排序）"},
     {"id": "main_jin_bao_yin", "group": "主站動能", "name": "金包銀續攻", "tag": "主站動能", "desc": "對齊主站 jin_bao_yin：前日強勢長紅（≥ 5%），當日開高洗盤收小黑但死守前日紅 K 上半部與 5 日線、量 ≥ 1,000 張（依成交值排序）"},
+    {"id": "road_vol_ma5", "group": "主站動能", "name": "放量長紅破5MA", "tag": "7-10-5口訣", "desc": "對齊交易之路口訣：股價站上 5/10/20 日線多頭排列、當日放量長紅（漲幅 ≥ 4%、量 ≥ 1,500 張、量比 ≥ 1.5 倍、成交值 ≥ 1.5 億），建議搭配 7-10-5 破 5MA 模式"},
+    {"id": "road_healthy_turnover", "group": "主站動能", "name": "健康換手突破", "tag": "籌碼濾網", "desc": "對齊交易之路濾網：漲幅 3.5%～9.2% 實體紅 K 站上 20 日線、量比 ≥ 1.5 倍且量 ≥ 1,500 張、三大法人買超 > 300 張且當沖比 ≤ 45%（濾除極端過熱當沖踩踏）"},
     # ---- 籌碼波段組（8 組） ----
     {"id": "inst_sync_breakout", "group": "籌碼波段", "name": "土洋合買突破", "tag": "波段主流", "desc": "外資與投信同日淨買超且合計 > 500 張、收紅站上 20 日線、量 > 5 日均量 1.5 倍（日均量 ≥ 1,000 張）"},
     {"id": "trust_streak_start", "group": "籌碼波段", "name": "投信連買初起", "tag": "認養波段", "desc": "投信連買 ≥ 3 日、收在 20 日線上且乖離率 < 8%（防追高）、成交量 ≥ 800 張"},
@@ -125,9 +130,13 @@ def build_market_regime_and_benchmark(
     bench_ret: dict[str, float] = {}
     bench_daily: list[float] = []
     idx_series: list[float] = []
+    vol_series: list[float] = []
     cur_val = 100.0
 
     for i, dt in enumerate(dates):
+        cur_day = market_data[dt]
+        day_tot_vol = sum(bar["vol"] for bar in cur_day.values() if bar.get("vol", 0) > 0)
+        vol_series.append(float(day_tot_vol))
         if i == 0:
             idx_series.append(cur_val)
             regime[dt] = "盤整"
@@ -135,7 +144,6 @@ def build_market_regime_and_benchmark(
             bench_daily.append(0.0)
             continue
         prev_day = market_data[dates[i - 1]]
-        cur_day = market_data[dt]
         rets = [
             (bar["c"] - prev_day[code]["c"]) / prev_day[code]["c"]
             for code, bar in cur_day.items()
@@ -148,7 +156,15 @@ def build_market_regime_and_benchmark(
         bench_ret[dt] = round(cur_val - 100.0, 2)
         bench_daily.append(round(avg_ret * 100.0, 3))
 
-        if len(idx_series) >= 60:
+        # v4.1 系統性急殺或流動性抽離偵測（100% 空手避險）
+        shock_5d = (cur_val / idx_series[-6] - 1.0) if len(idx_series) >= 6 and idx_series[-6] > 0 else 0.0
+        vol20_avg = (sum(vol_series[-20:]) / 20.0) if len(vol_series) >= 20 else 0.0
+        liq_dry = vol20_avg > 0 and day_tot_vol < vol20_avg * 0.75
+        systemic_shock = (avg_ret <= -0.025) or (shock_5d <= -0.05 and liq_dry)
+
+        if systemic_shock:
+            regime[dt] = "空頭"
+        elif len(idx_series) >= 60:
             ma20 = sum(idx_series[-20:]) / 20.0
             ma60 = sum(idx_series[-60:]) / 60.0
             if cur_val > ma60 * 1.015 and ma20 >= ma60:
@@ -346,6 +362,30 @@ def precompute_signals_and_sandbox(
                 ):
                     signals["main_jin_bao_yin"][dt].append((code, turnover_twd))
 
+                # v4.1 放量長紅破5MA（交易之路口訣：5/10/20多頭排列＋放量長紅）
+                if (
+                    pct >= 4.0
+                    and bar["c"] > bar["o"]
+                    and bar["c"] > ma5 > ma10 > ma20
+                    and bar["vol"] >= 1500
+                    and turnover_twd >= 150_000_000
+                    and vol_ratio5 >= 1.5
+                ):
+                    signals["road_vol_ma5"][dt].append((code, vol_ratio5))
+
+                # v4.1 健康換手突破（濾除過熱當沖踩踏＋三大法人實質買超）
+                dt_ratio_val = float(bar.get("dt_ratio", 0.0) or 0.0)
+                if (
+                    3.5 <= pct <= 9.2
+                    and bar["c"] > bar["o"]
+                    and bar["c"] > ma20
+                    and bar["vol"] >= 1500
+                    and vol_ratio5 >= 1.5
+                    and bar["inst"] > 300
+                    and dt_ratio_val <= 45.0
+                ):
+                    signals["road_healthy_turnover"][dt].append((code, float(bar["inst"]) * vol_ratio5))
+
             # ==== 籌碼波段組（8 組） ====
             if bar["f"] > 0 and bar["t"] > 0 and (bar["f"] + bar["t"]) > 500 and bar["c"] > bar["o"] and bar["c"] > ma20 and vol5 >= 1000 and bar["vol"] > vol5 * 1.5:
                 signals["inst_sync_breakout"][dt].append((code, float(bar["f"] + bar["t"])))
@@ -413,6 +453,10 @@ def _evaluate_exit_on_bar(
     exit_mode: str = "fixed",
     trailing_dd_pct: float = 10.0,
     trailing_init_sl_pct: float = -8.0,
+    r7105_tp_pct: float = 10.0,
+    r7105_trail_dd_pct: float = 5.0,
+    r7105_hard_sl_pct: float = -7.0,
+    ma5_val: float | None = None,
 ) -> tuple[float | None, str, bool]:
     """
     評估單一持倉於當日 bar 是否觸發出場：
@@ -427,7 +471,37 @@ def _evaluate_exit_on_bar(
     exit_px = None
     reason = ""
 
-    if exit_mode == "trailing":
+    if exit_mode == "r7105":
+        # v4.1 7-10-5 節奏：硬停損 -7%、目標停利 +10%、回落 -5% 移動停利、破 5 日線／前日低點次日開盤出
+        if pos.get("exit_next_open"):
+            exit_px = bar["o"]
+            reason = pos.get("exit_next_reason", "破5MA開盤出")
+        else:
+            prev_peak = pos.get("peak_px", entry_px)
+            sl_px = entry_px * (1.0 + r7105_hard_sl_pct / 100.0)
+            tp_px = entry_px * (1.0 + r7105_tp_pct / 100.0)
+            trail_active = prev_peak > entry_px * 1.02
+            trail_px = prev_peak * (1.0 - r7105_trail_dd_pct / 100.0)
+            if bar["o"] <= sl_px:
+                exit_px, reason = bar["o"], f"硬停損({r7105_hard_sl_pct:.0f}%)"
+            elif trail_active and bar["o"] <= trail_px:
+                exit_px, reason = bar["o"], f"移動停利(-{r7105_trail_dd_pct:.0f}%)"
+            elif bar["o"] >= tp_px:
+                exit_px, reason = bar["o"], f"目標停利(+{r7105_tp_pct:.0f}%)"
+            elif bar["l"] <= sl_px:
+                exit_px, reason = sl_px, f"硬停損({r7105_hard_sl_pct:.0f}%)"
+            elif trail_active and bar["l"] <= trail_px:
+                exit_px, reason = trail_px, f"移動停利(-{r7105_trail_dd_pct:.0f}%)"
+            elif bar["h"] >= tp_px:
+                exit_px, reason = tp_px, f"目標停利(+{r7105_tp_pct:.0f}%)"
+            else:
+                pos["peak_px"] = max(prev_peak, bar["h"])
+                if pos["held_days"] >= horizon:
+                    exit_px, reason = bar["c"], f"T+{horizon}收盤"
+                elif (ma5_val is not None and bar["c"] < ma5_val) or (prev_bar and bar["c"] < prev_bar["l"]):
+                    pos["exit_next_open"] = True
+                    pos["exit_next_reason"] = "破5MA/前低"
+    elif exit_mode == "trailing":
         prev_peak = pos.get("peak_px", entry_px)
         init_sl_px = entry_px * (1.0 + trailing_init_sl_pct / 100.0)
         trail_px = prev_peak * (1.0 - trailing_dd_pct / 100.0)
@@ -479,6 +553,11 @@ def simulate_strategy(
     gap_thresh = float(cfg.get("corp_action_gap_pct", -10.5))
     trailing_dd_pct = float(cfg.get("trailing_dd_pct", 10.0))
     trailing_init_sl_pct = float(cfg.get("trailing_init_sl_pct", -8.0))
+    r7105_tp_pct = float(cfg.get("r7105_tp_pct", 10.0))
+    r7105_trail_dd_pct = float(cfg.get("r7105_trail_dd_pct", 5.0))
+    r7105_hard_sl_pct = float(cfg.get("r7105_hard_sl_pct", -7.0))
+    is_r7105 = (exit_mode == "r7105")
+    recent_closes: dict[str, list[float]] = defaultdict(list) if is_r7105 else {}
 
     cash = initial_capital
     realized_pnl_amt = 0.0
@@ -501,35 +580,47 @@ def simulate_strategy(
     month_end_equity: dict[str, float] = {}
 
     def close_position(
-        pos: dict[str, Any], dt: str, exit_px: float, reason: str, defer_cash: bool = False
+        pos: dict[str, Any], dt: str, exit_px: float, reason: str, defer_cash: bool = False,
+        sell_shares: int | None = None,
     ) -> float:
         nonlocal cash, realized_pnl_amt, total_friction_amt
         code = pos["code"]
         entry_px = pos["entry_px"]
+        sh = pos["shares"] if sell_shares is None else sell_shares
+        cost_part = pos["entry_cost"] if sell_shares is None else (pos["entry_cost"] * (sh / pos["shares"]))
         _, sell_fee, sell_tax, net_proceeds = calc_exit_proceeds(
-            code, exit_px, pos["shares"], cfg, sizing_mode=sizing_mode
+            code, exit_px, sh, cfg, sizing_mode=sizing_mode
         )
         if not defer_cash:
             cash += net_proceeds
-        pnl_amt = net_proceeds - pos["entry_cost"]
-        raw_pnl_amt = (exit_px - entry_px) * pos["shares"]
+        pnl_amt = net_proceeds - cost_part
+        raw_pnl_amt = (exit_px - entry_px) * sh
         total_friction_amt += max(0.0, raw_pnl_amt - pnl_amt)
         realized_pnl_amt += pnl_amt
-        net_ret = (pnl_amt / pos["entry_cost"]) * 100.0
+        net_ret = (pnl_amt / cost_part) * 100.0 if cost_part > 0 else 0.0
         raw_ret = (exit_px - entry_px) / entry_px * 100.0
         closed_trades.append({
             "code": code, "name": pos["name"],
             "signal_date": pos["signal_date"], "entry_date": pos["entry_date"],
             "entry_px": round(entry_px, 2), "exit_date": dt, "exit_px": round(exit_px, 2),
-            "shares": pos["shares"], "pnl_amt": round(pnl_amt),
+            "shares": sh, "pnl_amt": round(pnl_amt),
             "raw_ret": round(raw_ret, 2), "net_ret": round(net_ret, 2),
             "is_etf": code.startswith("00"), "reason": reason, "regime": pos["regime"],
         })
+        if sell_shares is not None:
+            pos["shares"] -= sh
+            pos["entry_cost"] -= cost_part
         return net_proceeds
 
     for d_idx, dt in enumerate(dates):
         cur_day = market_data[dt]
         prev_day = market_data[dates[d_idx - 1]] if d_idx > 0 else {}
+        if is_r7105:
+            for c_code, c_bar in cur_day.items():
+                arr = recent_closes[c_code]
+                arr.append(c_bar["c"])
+                if len(arr) > 5:
+                    del arr[0]
 
         # ---- 1. 處理既有持倉出場與異常事件 ----
         still_open: list[dict[str, Any]] = []
@@ -549,10 +640,29 @@ def simulate_strategy(
             pos["held_days"] += 1
             pos["last_px"] = bar["c"]
 
+            # v4.1 7-10-5 次日開盤先賣一半落袋（非一字跌停時執行）
+            if (
+                is_r7105
+                and pos["held_days"] == 1
+                and not pos.get("did_split")
+                and not (prev_bar and is_limit_down_locked(bar, prev_bar["c"]))
+            ):
+                is_whole = sizing_mode in ("whole_lot", "whole_lot_10m")
+                half_sh = (pos["shares"] // 2000) * 1000 if is_whole else (pos["shares"] // 2)
+                if half_sh > 0 and pos["shares"] - half_sh > 0:
+                    close_position(pos, dt, bar["o"], "次日開盤分批(50%)", sell_shares=half_sh)
+                    pos["did_split"] = True
+
+            ma5_val = None
+            if is_r7105 and len(recent_closes.get(code, [])) >= 5:
+                ma5_val = sum(recent_closes[code]) / 5.0
+
             exit_px, reason, delayed = _evaluate_exit_on_bar(
                 pos, bar, prev_bar, horizon, stop_loss_pct, take_profit_pct,
                 is_entry_day=False, exit_mode=exit_mode,
                 trailing_dd_pct=trailing_dd_pct, trailing_init_sl_pct=trailing_init_sl_pct,
+                r7105_tp_pct=r7105_tp_pct, r7105_trail_dd_pct=r7105_trail_dd_pct,
+                r7105_hard_sl_pct=r7105_hard_sl_pct, ma5_val=ma5_val,
             )
             if delayed:
                 limit_down_delayed += 1
@@ -563,8 +673,62 @@ def simulate_strategy(
                 still_open.append(pos)
         active_positions = still_open
 
-        # ---- 2. 處理新訊號於 T+1 開盤進場，嚴守當日名額上限與 T+0 交割資金凍結 ----
-        if d_idx > 0:
+        # ---- 2. 處理新訊號進場（一般模式 T+1 開盤；7-10-5 模式於發動日 T 收盤確認切入、排除一字鎖） ----
+        if is_r7105:
+            held_codes = {p["code"] for p in active_positions}
+            used_slots = len(active_positions)
+            close_pos_val = sum(
+                p["shares"] * (cur_day[p["code"]]["c"] if p["code"] in cur_day else p["last_px"])
+                for p in active_positions
+            )
+            cur_eq_now = cash + close_pos_val
+            slot_budget = max(0.0, cur_eq_now / max_pos)
+
+            if avoid_bear and regime.get(dt) == "空頭":
+                skipped_bear += len(day_signals.get(dt, []))
+            else:
+                for code, _score in day_signals.get(dt, []):
+                    if used_slots >= max_pos:
+                        break
+                    if code in held_codes:
+                        continue
+                    bar = cur_day.get(code)
+                    prev_bar = prev_day.get(code)
+                    if not bar or not prev_bar or bar["c"] <= 0:
+                        continue
+                    if is_limit_up_locked(bar, prev_bar["c"]) or (
+                        prev_bar["c"] > 0 and bar["o"] >= prev_bar["c"] * 1.095 and bar["o"] == bar["l"]
+                    ):
+                        missed_limit_up += 1
+                        continue
+                    if is_corp_action_gap(bar, prev_bar["c"], gap_thresh):
+                        corp_action_skipped += 1
+                        continue
+
+                    day_turnover = bar["vol"] * 1000.0 * bar["c"]
+                    shares, entry_cost, capped = size_order(
+                        bar["c"], slot_budget, cash, cfg,
+                        sizing_mode=sizing_mode, daily_turnover_twd=day_turnover,
+                    )
+                    min_sh = 1000 if sizing_mode in ("whole_lot", "whole_lot_10m") else 1
+                    if shares < min_sh or entry_cost <= 0 or entry_cost > cash + 1e-6:
+                        skipped_unaffordable += 1
+                        continue
+                    if capped:
+                        impact_capped_count += 1
+
+                    cash -= entry_cost
+                    used_slots += 1
+                    held_codes.add(code)
+                    active_positions.append({
+                        "code": code, "name": bar["name"],
+                        "signal_date": dt, "entry_date": dt,
+                        "entry_px": bar["c"], "last_px": bar["c"], "peak_px": bar["c"],
+                        "shares": shares, "entry_cost": entry_cost,
+                        "held_days": 0, "regime": regime.get(dt, "盤整"),
+                        "did_split": False, "exit_next_open": False,
+                    })
+        elif d_idx > 0:
             prev_dt = dates[d_idx - 1]
             held_codes = {p["code"] for p in active_positions}
             used_slots = len(active_positions)
@@ -759,10 +923,14 @@ def simulate_strategy(
         if std_ex > 1e-9:
             info_ratio = round((m_ex / std_ex) * math.sqrt(252.0), 2)
 
-    exit_breakdown = {"stop_loss": 0, "take_profit": 0, "trailing_stop": 0, "horizon_close": 0, "corp_action": 0}
+    exit_breakdown = {"stop_loss": 0, "take_profit": 0, "trailing_stop": 0, "ma5_break": 0, "split_t1": 0, "horizon_close": 0, "corp_action": 0}
     for t in closed_trades:
         rs = t["reason"]
-        if "移動停利" in rs:
+        if "分批" in rs:
+            exit_breakdown["split_t1"] += 1
+        elif "破5MA" in rs:
+            exit_breakdown["ma5_break"] += 1
+        elif "移動停利" in rs:
             exit_breakdown["trailing_stop"] += 1
         elif "停損" in rs:
             exit_breakdown["stop_loss"] += 1
@@ -823,6 +991,7 @@ def simulate_strategy(
     res = {
         "sizing_mode": sizing_mode,
         "exit_mode": exit_mode,
+        "entry_timing": "day_t_close_upper_bound" if is_r7105 else "t1_open",
         "total_ret_pct": total_ret,
         "realized_pnl_pct": realized_pnl_pct,
         "unrealized_pnl_pct": unrealized_pnl_pct,
@@ -908,7 +1077,7 @@ def main() -> None:
         print(out["message"])
         return
 
-    print(f"載入 {len(dates)} 個交易日（含進階欄位 {extra_days} 天），開始計算 v{ENGINE_VERSION} 三口徑（100萬整張／1000萬整張／零股研究）12 策略回測...")
+    print(f"載入 {len(dates)} 個交易日（含進階欄位 {extra_days} 天），開始計算 v{ENGINE_VERSION} 三口徑（100萬整張／1000萬整張／零股研究）14 策略回測...")
     regime, bench_ret, bench_daily = build_market_regime_and_benchmark(dates, market_data)
     signals, sandbox_rows = precompute_signals_and_sandbox(dates, market_data, DEFAULT_CONFIG)
 
@@ -932,6 +1101,9 @@ def main() -> None:
         horizons_trailing = {}
         horizons_trailing_10m = {}
         horizons_trailing_research = {}
+        horizons_r7105 = {}
+        horizons_r7105_10m = {}
+        horizons_r7105_research = {}
 
         for h in h_grid:
             res_raw = simulate_strategy(
@@ -1008,6 +1180,26 @@ def main() -> None:
                 avoid_bear=False, sizing_mode="research_equal", exit_mode="trailing", bench_daily=bench_daily,
             )
 
+            # v4.1 7-10-5 發動日模式（T 日非一字鎖切入＋次日開盤賣半＋破 5MA／回落 -5%／硬停損 -7%）
+            horizons_r7105[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
+                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
+                avoid_bear=False, sizing_mode="whole_lot", exit_mode="r7105", bench_daily=bench_daily,
+            )
+            horizons_r7105_10m[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
+                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=cfg_10m,
+                avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="r7105", bench_daily=bench_daily,
+            )
+            horizons_r7105_research[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
+                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
+                avoid_bear=False, sizing_mode="research_equal", exit_mode="r7105", bench_daily=bench_daily,
+            )
+
         heatmap_rows = []
         for sl in sl_grid:
             row_vals = []
@@ -1035,6 +1227,9 @@ def main() -> None:
             "horizons_trailing": horizons_trailing,
             "horizons_trailing_10m": horizons_trailing_10m,
             "horizons_trailing_research": horizons_trailing_research,
+            "horizons_r7105": horizons_r7105,
+            "horizons_r7105_10m": horizons_r7105_10m,
+            "horizons_r7105_research": horizons_r7105_research,
             "heatmap": {"x_labels": [f"T+{h}" for h in h_grid], "rows": heatmap_rows},
         })
 
@@ -1049,6 +1244,7 @@ def main() -> None:
             "horizons_10m", "horizons_10m_filtered",
             "horizons_research", "horizons_research_filtered",
             "horizons_trailing", "horizons_trailing_10m", "horizons_trailing_research",
+            "horizons_r7105", "horizons_r7105_10m", "horizons_r7105_research",
         ):
             for _hk, h_obj in s_obj.get(m_key, {}).items():
                 ec = h_obj.get("equity_curve")
@@ -1096,7 +1292,7 @@ def main() -> None:
         "rows": sandbox_rows,
     }
     SANDBOX_FILE.write_text(json.dumps(sandbox_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"v{ENGINE_VERSION} 三口徑 12 策略回測完成！報表：{OUT_FILE}｜沙盒池：{len(sandbox_rows)} 筆")
+    print(f"v{ENGINE_VERSION} 三口徑 14 策略回測完成！報表：{OUT_FILE}｜沙盒池：{len(sandbox_rows)} 筆")
 
 
 if __name__ == "__main__":

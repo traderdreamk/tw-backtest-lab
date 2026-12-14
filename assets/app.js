@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.0 機構級 5 年跨週期旗艦版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.1 交易之路 7-10-5 實戰版) */
 (function () {
   "use strict";
 
@@ -108,10 +108,10 @@
       healthEl.innerHTML = "";
     } else {
       banner.className = "rounded-2xl border border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 px-4 py-3.5 text-xs sm:text-sm space-y-2";
-      const targetDays = a.data_health?.target_days || 490;
+      const targetDays = a.data_health?.target_days || 1220;
       const daysCount = a.data_health?.days_count || a.days_count || 0;
       const pct = Math.min(100, +(daysCount / targetDays * 100).toFixed(1));
-      const oneYrDone = daysCount >= 245 ? "（已突破 1 年門檻，持續往 2025 年回補）" : "（每 3 小時自動補 18 天，目標 2 年 490 交易日）";
+      const oneYrDone = daysCount >= 490 ? "（已補滿 2 年，持續往 5 年跨多空 2022–2026 回補）" : (daysCount >= 245 ? "（已突破 1 年門檻，持續自動回補）" : "（自動分批回補中）");
       const extraCnt = a.data_health?.extra_days_count || 0;
       const rng = a.date_range?.length === 2 ? `${a.date_range[0]} ～ ${a.date_range[1]}` : "—";
       const bench = typeof a.benchmark_total_ret === "number" ? ` · 全市場等權重基準 ${fmtPct(a.benchmark_total_ret)}` : "";
@@ -119,7 +119,7 @@
       metaEl.textContent = `更新時間：${a.generated_at}`;
       healthEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between text-[11px] opacity-85">
-          <span>2 年自動衝刺回補進度：<strong>${pct}%</strong> ${oneYrDone}</span>
+          <span>5 年跨多空自動回補進度：<strong>${pct}%</strong> ${oneYrDone}</span>
           <span>含融資/當沖進階欄位：<strong>${extraCnt}</strong> 天</span>
         </div>
         <div class="relative w-full h-1.5 rounded-full bg-emerald-900/15 dark:bg-emerald-950 overflow-hidden">
@@ -155,6 +155,17 @@
   }
 
   function getStratHorizonRes(s, horizonKey) {
+    if (state.exitMode === "r7105") {
+      if (state.sizingMode === "whole_lot_10m" && s.horizons_r7105_10m && s.horizons_r7105_10m[horizonKey]) {
+        return s.horizons_r7105_10m[horizonKey];
+      }
+      if (state.sizingMode === "research_equal" && s.horizons_r7105_research && s.horizons_r7105_research[horizonKey]) {
+        return s.horizons_r7105_research[horizonKey];
+      }
+      if (s.horizons_r7105 && s.horizons_r7105[horizonKey]) {
+        return s.horizons_r7105[horizonKey];
+      }
+    }
     if (state.exitMode === "trailing") {
       if (state.sizingMode === "whole_lot_10m" && s.horizons_trailing_10m && s.horizons_trailing_10m[horizonKey]) {
         return s.horizons_trailing_10m[horizonKey];
@@ -212,8 +223,9 @@
       }));
     });
     const exitOpts = [
-      { key: "fixed", label: "固定停損利" },
+      { key: "fixed", label: "固定停損利(T+1)" },
       { key: "trailing", label: "移動停利(-10%)" },
+      { key: "r7105", label: "🔥 7-10-5發動日" },
     ];
     ["globalExitPills", "deepExitPills"].forEach((id) => {
       const el = document.getElementById(id);
@@ -308,6 +320,15 @@
       setTab("deep");
     }));
 
+    const rNotice = document.getElementById("r7105NoticeRank");
+    if (rNotice) {
+      if (state.exitMode === "r7105") {
+        rNotice.classList.remove("hidden");
+        rNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（理論上限口徑）：</strong>以發動當天（T 日）確認轉強／鎖板切入（嚴格排除一字鎖），次日開盤先賣一半落袋（+10% 目標），剩餘部位採「高點回落 -5%／破 5 日線／前低」出場、硬停損 -7%。<strong>誠實揭露：</strong>日 K 無法模擬盤中衝高失敗之假突破 -2% 試錯耗損，本口徑代表鎖板成功理論上限，請對照自身盤中鎖板成功率解讀。`;
+      } else {
+        rNotice.classList.add("hidden");
+      }
+    }
     renderScatterChart();
   }
 
@@ -408,6 +429,15 @@
       近期明細調整後均報酬：<strong class="${twCls(estAdjAvg)}">${estAdjAvg === "—" ? "—" : fmtPct(estAdjAvg)}</strong>
     `;
 
+    const rDeepNotice = document.getElementById("r7105NoticeDeep");
+    if (rDeepNotice) {
+      if (state.exitMode === "r7105") {
+        rDeepNotice.classList.remove("hidden");
+        rDeepNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（理論上限）：</strong>T 日非一字鎖切入 → 次日開盤賣 50% → 剩餘部位 +10% 停利／回落 -5%／破 5MA 或前低出場（硬停損 -7%）。此為鎖板成功上限，不含盤中假突破 -2% 試錯耗損。`;
+      } else {
+        rDeepNotice.classList.add("hidden");
+      }
+    }
     const warnEl = document.getElementById("sampleWarningA");
     if (res.low_sample) {
       warnEl.classList.remove("hidden");
@@ -444,10 +474,12 @@
         const eb = res.exit_breakdown || {};
         const tot = Math.max(1, res.trades || 0);
         const slPct = Math.round(((eb.stop_loss || 0) / tot) * 100);
-        const tpCnt = (eb.take_profit || 0) + (eb.trailing_stop || 0);
+        const tpCnt = (eb.take_profit || 0) + (eb.trailing_stop || 0) + (eb.split_t1 || 0);
         const tpPct = Math.round((tpCnt / tot) * 100);
-        const hzPct = Math.round(((eb.horizon_close || 0) / tot) * 100);
-        return { label: "出場原因結構", val: `停損${slPct}% · 利${tpPct}% · 期${hzPct}%`, cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `損${eb.stop_loss || 0}｜利${eb.take_profit || 0}｜移${eb.trailing_stop || 0}｜期${eb.horizon_close || 0}｜除${eb.corp_action || 0}` };
+        const ma5Cnt = eb.ma5_break || 0;
+        const hzPct = Math.round((((eb.horizon_close || 0) + ma5Cnt) / tot) * 100);
+        const extraSub = (eb.split_t1 || ma5Cnt) ? `｜分批${eb.split_t1 || 0}｜破5MA ${ma5Cnt}` : "";
+        return { label: "出場原因結構", val: `停損${slPct}% · 利${tpPct}% · 破/期${hzPct}%`, cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `損${eb.stop_loss || 0}｜利${eb.take_profit || 0}｜移${eb.trailing_stop || 0}${extraSub}｜期${eb.horizon_close || 0}` };
       })(),
     ];
     document.getElementById("riskStripA").innerHTML = riskCards.map((k) => `
@@ -876,10 +908,65 @@
       </div>
     `;
 
+    renderLimitUpBrokerCompare();
     renderBrokerRolePills();
     renderBrokerTable();
     renderTdcc();
     renderCobuyAndEvents();
+  }
+
+  function renderLimitUpBrokerCompare() {
+    const box = document.getElementById("limitUpBrokerCompareBox");
+    const list = state.trackB?.limit_up_broker_compare || [];
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = `
+        <div>
+          <h2 class="text-sm sm:text-base font-bold">鎖漲停隔日對照：波段主力（凱基信義／三多／富邦新店＋外資）vs 純隔日沖</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">待下一次軌道 B 同步更新後將自動顯示鎖漲停分點派系對照統計。</p>
+        </div>`;
+      return;
+    }
+    box.innerHTML = `
+      <div>
+        <h2 class="text-sm sm:text-base font-bold">🔥 鎖漲停隔日對照：波段主力／外資鎖碼 vs 純隔日沖鎖板</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">直接對照「凱基信義／凱基三多／富邦新店＋外資」鎖漲停，與「純隔日沖」鎖漲停的隔日跳空、開高倒貨率與 T+3 續航力（供決定隔天開盤要全出或留一半跑 7-10-5）</p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        ${list.map((c) => {
+          const badge = c.key === "swing_foreign_only"
+            ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
+            : (c.key === "pure_daytrade_only" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/15 text-amber-700 dark:text-amber-300");
+          return `
+            <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold ${badge}">${esc(c.label)}</span>
+                <span class="text-[11px] font-mono text-slate-400">${c.samples} 筆${c.low_sample ? " (累積中)" : ""}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">${esc(c.desc)}</p>
+              <div class="grid grid-cols-2 gap-2 pt-1 text-xs font-mono">
+                <div class="rounded-lg bg-white dark:bg-slate-900 p-2 border border-slate-200/60 dark:border-slate-800">
+                  <div class="text-[10px] text-slate-400">隔日開盤跳空</div>
+                  <div class="font-bold ${twCls(c.avg_t1_gap_pct)}">${fmtPct(c.avg_t1_gap_pct)}</div>
+                </div>
+                <div class="rounded-lg bg-white dark:bg-slate-900 p-2 border border-slate-200/60 dark:border-slate-800">
+                  <div class="text-[10px] text-slate-400">開高走低倒貨率</div>
+                  <div class="font-bold ${(c.ohcl_pct || 0) >= 60 ? "tw-down" : "text-slate-700 dark:text-slate-200"}">${fmtRate(c.ohcl_pct)}</div>
+                </div>
+                <div class="rounded-lg bg-white dark:bg-slate-900 p-2 border border-slate-200/60 dark:border-slate-800">
+                  <div class="text-[10px] text-slate-400">鎖板→T+1收盤</div>
+                  <div class="font-bold ${twCls(c.t1_close_vs_c0_pct)}">${fmtPct(c.t1_close_vs_c0_pct)}</div>
+                </div>
+                <div class="rounded-lg bg-white dark:bg-slate-900 p-2 border border-slate-200/60 dark:border-slate-800">
+                  <div class="text-[10px] text-slate-400">鎖板→T+3收盤</div>
+                  <div class="font-bold ${twCls(c.t3_vs_c0_pct)}">${fmtPct(c.t3_vs_c0_pct)}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
   }
 
   function renderBrokerRolePills() {
