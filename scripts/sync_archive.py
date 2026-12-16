@@ -22,7 +22,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "4.1"
+ENGINE_VERSION = "4.1.1"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -461,6 +461,7 @@ def compute_limit_up_broker_compare(
         },
     }
 
+    auth_roles = build_authoritative_roles(broker_dates, merged_broker_days)
     for dt in broker_dates:
         d_idx = date_to_idx.get(dt, -1)
         if d_idx <= 0 or d_idx + 1 >= len(all_dates):
@@ -473,15 +474,20 @@ def compute_limit_up_broker_compare(
         stock_roles: dict[str, set[str]] = defaultdict(set)
         for br in (merged_broker_days[dt].get("branches") or []):
             bname = br.get("name") or ""
-            role = br.get("role") or ""
+            role = auth_roles.get(bname, br.get("role") or "")
             if bname in SWING_KEY_BRANCHES or role in ("波段型分點", "外資券商"):
                 r_cat = "swing"
             else:
                 r_cat = "daytrade"
-            for item in (br.get("buys") or []):
-                code = str(item[0]) if isinstance(item, (list, tuple)) and item else ""
+            buy_items = br.get("buy") if br.get("buy") is not None else (br.get("buys") or [])
+            picked = 0
+            for item in buy_items:
+                code, _, _ = extract_item(item)
                 if not code or code.startswith("00"):
                     continue
+                picked += 1
+                if picked > 15:
+                    break
                 stock_roles[code].add(r_cat)
 
         for code, rset in stock_roles.items():

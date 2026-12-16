@@ -1,4 +1,4 @@
-name: 軌道A 自動衝刺歷史回補 (2年期涵蓋2025)
+name: 軌道A 自動衝刺歷史回補 (5年期涵蓋2022–2026)
 
 on:
   schedule:
@@ -9,11 +9,11 @@ on:
       max_days:
         description: '本次最多回補幾個交易日（建議 15~22 天，約 6~9 分鐘）'
         required: false
-        default: '18'
+        default: '22'
       lookback_days:
-        description: '往回追溯總天數（730=近2年含2025全年，1095=近3年）'
+        description: '往回追溯總天數（1825=近5年涵蓋2022–2026，730=近2年）'
         required: false
-        default: '730'
+        default: '1825'
       include_extra:
         description: '是否同步抓融資融券與當沖比（true=16欄完整，false=12欄較快）'
         required: false
@@ -33,6 +33,8 @@ jobs:
     steps:
       - name: 取得最新程式碼
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: 設定 Python 環境
         uses: actions/setup-python@v5
@@ -42,7 +44,7 @@ jobs:
       - name: 安裝套件
         run: pip install -r requirements.txt
 
-      - name: 執行 v4.0 核心回測與資料邏輯單元測試
+      - name: 執行 v4.1.1 核心回測與資料邏輯單元測試
         run: python -m unittest discover -s tests -v
 
       - name: 執行可續傳分批歷史回補（目標近 5 年含 2025）
@@ -54,8 +56,8 @@ jobs:
           fi
           python scripts/backfill_history.py \
             --mode backfill \
-            --max-days "${{ github.event.inputs.max_days || '18' }}" \
-            --lookback-days "${{ github.event.inputs.lookback_days || '730' }}" \
+            --max-days "${{ github.event.inputs.max_days || '22' }}" \
+            --lookback-days "${{ github.event.inputs.lookback_days || '1825' }}" \
             $EXTRA_FLAG \
             --write-status-file /tmp/bf_added.txt
           echo "added=$(cat /tmp/bf_added.txt 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
@@ -64,7 +66,7 @@ jobs:
         if: steps.bf.outputs.added != '0'
         run: python scripts/sync_archive.py
 
-      - name: 重新計算 v4.0 嚴格現金帳本 12 策略回測（僅於有新資料時執行）
+      - name: 重新計算 v4.1.1 嚴格現金帳本 14 策略回測（僅於有新資料時執行）
         if: steps.bf.outputs.added != '0'
         run: python scripts/run_backtest.py
 
@@ -76,7 +78,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "已達 5 年目標區間或無新資料（自動煞車）"
           else
-            git commit -m "data: 軌道A衝刺回補 (+${{ steps.bf.outputs.added }}天) 並更新 v4.0 報表"
+            git commit -m "data: 軌道A衝刺回補 (+${{ steps.bf.outputs.added }}天) 並更新 v4.1.1 報表"
             for i in 1 2 3; do
               git pull --rebase --autostash origin main
               git push && exit 0

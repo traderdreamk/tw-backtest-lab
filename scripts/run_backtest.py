@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "4.1"
+ENGINE_VERSION = "4.1.1"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -194,10 +194,12 @@ def is_limit_down_locked(bar: dict[str, Any], prev_close: float) -> bool:
 
 
 def is_corp_action_gap(bar: dict[str, Any], prev_close: float, threshold_pct: float = -10.5) -> bool:
+    """v4.1.1 雙向對稱除權息／減資跳空防護：台股 ±10% 漲跌幅外之隔夜跳空（<= -10.5% 或 >= +10.5%）一律視同公司事件。"""
     if prev_close <= 0 or bar["o"] <= 0:
         return False
     gap_pct = (bar["o"] - prev_close) / prev_close * 100.0
-    return gap_pct <= threshold_pct
+    limit = abs(threshold_pct)
+    return gap_pct <= -limit or gap_pct >= limit
 
 
 def _effective_min_fee(cfg: dict[str, Any], sizing_mode: str) -> float:
@@ -1037,7 +1039,7 @@ def simulate_strategy(
         },
         "monthly_returns": monthly_list,
         "equity_curve": equity_curve,
-        "recent_trades": closed_trades[-25:][::-1],
+        "recent_trades": closed_trades[-20:][::-1],
     }
     if return_daily_rets:
         res["_daily_rets"] = daily_rets_pct
@@ -1099,11 +1101,17 @@ def main() -> None:
         horizons_research = {}
         horizons_research_filtered = {}
         horizons_trailing = {}
+        horizons_trailing_filtered = {}
         horizons_trailing_10m = {}
+        horizons_trailing_10m_filtered = {}
         horizons_trailing_research = {}
+        horizons_trailing_research_filtered = {}
         horizons_r7105 = {}
+        horizons_r7105_filtered = {}
         horizons_r7105_10m = {}
+        horizons_r7105_10m_filtered = {}
         horizons_r7105_research = {}
+        horizons_r7105_research_filtered = {}
 
         for h in h_grid:
             res_raw = simulate_strategy(
@@ -1167,11 +1175,23 @@ def main() -> None:
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=False, sizing_mode="whole_lot", exit_mode="trailing", bench_daily=bench_daily,
             )
+            horizons_trailing_filtered[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
+                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
+                avoid_bear=True, sizing_mode="whole_lot", exit_mode="trailing", bench_daily=bench_daily,
+            )
             horizons_trailing_10m[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
                 avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="trailing", bench_daily=bench_daily,
+            )
+            horizons_trailing_10m_filtered[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
+                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
+                avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="trailing", bench_daily=bench_daily,
             )
             horizons_trailing_research[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
@@ -1179,13 +1199,25 @@ def main() -> None:
                 take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=False, sizing_mode="research_equal", exit_mode="trailing", bench_daily=bench_daily,
             )
+            horizons_trailing_research_filtered[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
+                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
+                avoid_bear=True, sizing_mode="research_equal", exit_mode="trailing", bench_daily=bench_daily,
+            )
 
-            # v4.1 7-10-5 發動日模式（T 日非一字鎖切入＋次日開盤賣半＋破 5MA／回落 -5%／硬停損 -7%）
+            # v4.1.1 7-10-5 發動日模式（含／不含空手避險濾網全聯動）
             horizons_r7105[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
                 take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=False, sizing_mode="whole_lot", exit_mode="r7105", bench_daily=bench_daily,
+            )
+            horizons_r7105_filtered[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
+                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
+                avoid_bear=True, sizing_mode="whole_lot", exit_mode="r7105", bench_daily=bench_daily,
             )
             horizons_r7105_10m[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
@@ -1193,11 +1225,23 @@ def main() -> None:
                 take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=cfg_10m,
                 avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="r7105", bench_daily=bench_daily,
             )
+            horizons_r7105_10m_filtered[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
+                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=cfg_10m,
+                avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="r7105", bench_daily=bench_daily,
+            )
             horizons_r7105_research[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
                 take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=False, sizing_mode="research_equal", exit_mode="r7105", bench_daily=bench_daily,
+            )
+            horizons_r7105_research_filtered[f"T+{h}"] = simulate_strategy(
+                dates, market_data, regime, bench_ret, signals[sid],
+                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
+                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
+                avoid_bear=True, sizing_mode="research_equal", exit_mode="r7105", bench_daily=bench_daily,
             )
 
         heatmap_rows = []
@@ -1225,11 +1269,17 @@ def main() -> None:
             "horizons_research": horizons_research,
             "horizons_research_filtered": horizons_research_filtered,
             "horizons_trailing": horizons_trailing,
+            "horizons_trailing_filtered": horizons_trailing_filtered,
             "horizons_trailing_10m": horizons_trailing_10m,
+            "horizons_trailing_10m_filtered": horizons_trailing_10m_filtered,
             "horizons_trailing_research": horizons_trailing_research,
+            "horizons_trailing_research_filtered": horizons_trailing_research_filtered,
             "horizons_r7105": horizons_r7105,
+            "horizons_r7105_filtered": horizons_r7105_filtered,
             "horizons_r7105_10m": horizons_r7105_10m,
+            "horizons_r7105_10m_filtered": horizons_r7105_10m_filtered,
             "horizons_r7105_research": horizons_r7105_research,
+            "horizons_r7105_research_filtered": horizons_r7105_research_filtered,
             "heatmap": {"x_labels": [f"T+{h}" for h in h_grid], "rows": heatmap_rows},
         })
 
@@ -1243,8 +1293,12 @@ def main() -> None:
             "horizons", "horizons_filtered",
             "horizons_10m", "horizons_10m_filtered",
             "horizons_research", "horizons_research_filtered",
-            "horizons_trailing", "horizons_trailing_10m", "horizons_trailing_research",
-            "horizons_r7105", "horizons_r7105_10m", "horizons_r7105_research",
+            "horizons_trailing", "horizons_trailing_filtered",
+            "horizons_trailing_10m", "horizons_trailing_10m_filtered",
+            "horizons_trailing_research", "horizons_trailing_research_filtered",
+            "horizons_r7105", "horizons_r7105_filtered",
+            "horizons_r7105_10m", "horizons_r7105_10m_filtered",
+            "horizons_r7105_research", "horizons_r7105_research_filtered",
         ):
             for _hk, h_obj in s_obj.get(m_key, {}).items():
                 ec = h_obj.get("equity_curve")

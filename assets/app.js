@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.1 交易之路 7-10-5 實戰版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.1.1 交易之路 7-10-5 實戰版) */
 (function () {
   "use strict";
 
@@ -13,7 +13,7 @@
     rankGroupFilter: "全部",
     useRegimeFilter: false,
     sizingMode: "whole_lot", // whole_lot | whole_lot_10m | research_equal
-    exitMode: "fixed",       // fixed | trailing
+    exitMode: "fixed",       // fixed | trailing | r7105
     feeDiscount: 2.8,
     slippagePct: 0.2,
     tradeQuery: "",
@@ -155,48 +155,45 @@
   }
 
   function getStratHorizonRes(s, horizonKey) {
+    const f = state.useRegimeFilter;
+    const pick = (kFiltered, kRaw) => {
+      if (f && s[kFiltered] && s[kFiltered][horizonKey]) return s[kFiltered][horizonKey];
+      if (s[kRaw] && s[kRaw][horizonKey]) return s[kRaw][horizonKey];
+      return null;
+    };
     if (state.exitMode === "r7105") {
-      if (state.sizingMode === "whole_lot_10m" && s.horizons_r7105_10m && s.horizons_r7105_10m[horizonKey]) {
-        return s.horizons_r7105_10m[horizonKey];
+      if (state.sizingMode === "whole_lot_10m") {
+        const hit = pick("horizons_r7105_10m_filtered", "horizons_r7105_10m");
+        if (hit) return hit;
       }
-      if (state.sizingMode === "research_equal" && s.horizons_r7105_research && s.horizons_r7105_research[horizonKey]) {
-        return s.horizons_r7105_research[horizonKey];
+      if (state.sizingMode === "research_equal") {
+        const hit = pick("horizons_r7105_research_filtered", "horizons_r7105_research");
+        if (hit) return hit;
       }
-      if (s.horizons_r7105 && s.horizons_r7105[horizonKey]) {
-        return s.horizons_r7105[horizonKey];
-      }
+      const hit = pick("horizons_r7105_filtered", "horizons_r7105");
+      if (hit) return hit;
     }
     if (state.exitMode === "trailing") {
-      if (state.sizingMode === "whole_lot_10m" && s.horizons_trailing_10m && s.horizons_trailing_10m[horizonKey]) {
-        return s.horizons_trailing_10m[horizonKey];
+      if (state.sizingMode === "whole_lot_10m") {
+        const hit = pick("horizons_trailing_10m_filtered", "horizons_trailing_10m");
+        if (hit) return hit;
       }
-      if (state.sizingMode === "research_equal" && s.horizons_trailing_research && s.horizons_trailing_research[horizonKey]) {
-        return s.horizons_trailing_research[horizonKey];
+      if (state.sizingMode === "research_equal") {
+        const hit = pick("horizons_trailing_research_filtered", "horizons_trailing_research");
+        if (hit) return hit;
       }
-      if (s.horizons_trailing && s.horizons_trailing[horizonKey]) {
-        return s.horizons_trailing[horizonKey];
-      }
+      const hit = pick("horizons_trailing_filtered", "horizons_trailing");
+      if (hit) return hit;
     }
     if (state.sizingMode === "whole_lot_10m") {
-      if (state.useRegimeFilter && s.horizons_10m_filtered && s.horizons_10m_filtered[horizonKey]) {
-        return s.horizons_10m_filtered[horizonKey];
-      }
-      if (s.horizons_10m && s.horizons_10m[horizonKey]) {
-        return s.horizons_10m[horizonKey];
-      }
+      const hit = pick("horizons_10m_filtered", "horizons_10m");
+      if (hit) return hit;
     }
     if (state.sizingMode === "research_equal") {
-      if (state.useRegimeFilter && s.horizons_research_filtered && s.horizons_research_filtered[horizonKey]) {
-        return s.horizons_research_filtered[horizonKey];
-      }
-      if (s.horizons_research && s.horizons_research[horizonKey]) {
-        return s.horizons_research[horizonKey];
-      }
+      const hit = pick("horizons_research_filtered", "horizons_research");
+      if (hit) return hit;
     }
-    if (state.useRegimeFilter && s.horizons_filtered && s.horizons_filtered[horizonKey]) {
-      return s.horizons_filtered[horizonKey];
-    }
-    return s.horizons ? s.horizons[horizonKey] : null;
+    return pick("horizons_filtered", "horizons");
   }
 
   function renderSizingPills() {
@@ -414,7 +411,7 @@
     const res = getStratHorizonRes(strat, state.selectedHorizon);
     if (!res) return;
 
-    const modeTag = state.useRegimeFilter ? ` · 空頭段已避開 ${res.skipped_bear || 0} 次訊號` : "";
+    const modeTag = state.useRegimeFilter ? ` · 空頭／急殺段已避開 ${res.skipped_bear || 0} 次訊號` : "";
     document.getElementById("strategyDescBox").innerHTML = `
       <div><span class="font-semibold text-slate-800 dark:text-slate-100">策略條件：</span>${esc(strat.desc)}${esc(modeTag)}</div>
       <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200/80 dark:bg-slate-800">${esc(strat.tag)}</span>
@@ -538,6 +535,28 @@
         <div class="text-xs font-bold ${twCls(m.ret_pct)}">${fmtPct(m.ret_pct)}</div>
       </div>
     `).join("") : `<span class="text-xs text-slate-400">尚無月度分佈資料</span>`;
+
+    const eqSub = document.getElementById("equitySubTitle");
+    if (eqSub) {
+      const capLabel = state.sizingMode === "whole_lot_10m"
+        ? "基準資金 1,000 萬元 · 嚴格整張最多 5 檔（單筆 ≤ 3% 日成交額）"
+        : (state.sizingMode === "research_equal"
+          ? "基準資金 100 萬元 · 零股等額研究（1 元低消、最多 5 檔）"
+          : "基準資金 100 萬元 · 嚴格整張最多 5 檔");
+      const entryLabel = state.exitMode === "r7105"
+        ? "T 日發動日收盤確認切入（7-10-5 分批出場）"
+        : (state.exitMode === "trailing" ? "T+1 開盤進場（移動停利 -10%）" : "T+1 開盤進場（固定停損利）");
+      eqSub.textContent = `${capLabel} · ${entryLabel} · 除權息／減資前結算＆一字跌停延後出場`;
+    }
+    const entryCol = document.getElementById("entryDateColHead");
+    if (entryCol) {
+      entryCol.textContent = state.exitMode === "r7105" ? "進場日 (T日確認)" : "進場日 (T+1開)";
+    }
+    const trTitle = document.getElementById("tradesTitle");
+    if (trTitle) {
+      const cnt = (res.recent_trades || []).length;
+      trTitle.textContent = `近期模擬交易明細（最新 ${cnt || 20} 筆）`;
+    }
 
     renderOpenPositions(res.open_positions || []);
     renderHeatmap(strat.heatmap);

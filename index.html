@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v4.1｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v4.1.1｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -44,7 +44,7 @@
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v4.1 交易之路 7-10-5 實戰版</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v4.1.1 交易之路 7-10-5 實戰版</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
             TW Chip &amp; Broker Backtest Lab · 100% 免費量化研究站
@@ -101,7 +101,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <div id="globalSizingPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1" title="切換 100 萬整張 / 1,000 萬整張（含 3% 成交額上限） / 零股等額研究（1 元低消）三口徑，皆採動態淨值等權重"></div>
-          <div id="globalExitPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1" title="切換固定停損利（-7%/+15%）vs 移動停利（初始-8%、高點回落-10% 無獲利上限）"></div>
+          <div id="globalExitPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1" title="切換固定停損利（-7%/+15%）vs 移動停利（-10%無上限）vs 7-10-5 發動日模式"></div>
           <label class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 cursor-pointer">
             <input id="globalRegimeFilter" type="checkbox" class="accent-sky-500 w-4 h-4" />
             <span>空手避險濾網（空頭／急殺空手）</span>
@@ -202,7 +202,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-sm sm:text-base font-bold">總帳戶淨值報酬（MTM）vs 全市場等權重基準＆回撤曲線</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">基準資金 100 萬元 · 嚴格整張最多 5 檔 · T+1 開盤進場 · 除權息前結算＆一字跌停延後出場</p>
+            <p id="equitySubTitle" class="text-xs text-slate-500 dark:text-slate-400">基準資金 100 萬元 · 嚴格整張最多 5 檔 · T+1 開盤進場 · 除權息／減資前結算＆一字跌停延後出場</p>
           </div>
           <div class="flex flex-wrap items-center gap-4 text-xs">
             <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span>策略淨報酬 (%)</span>
@@ -249,7 +249,7 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm sm:text-base font-bold">近期模擬交易明細（最新 40 筆）</h2>
+            <h2 id="tradesTitle" class="text-sm sm:text-base font-bold">近期模擬交易明細（最新 20 筆）</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">淨報酬隨上方成本試算器即時連動</p>
           </div>
           <div class="flex items-center gap-2">
@@ -267,7 +267,7 @@
               <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
                 <th class="py-2 px-2">代號 / 名稱</th>
                 <th class="py-2 px-2">訊號日</th>
-                <th class="py-2 px-2">進場日 (T+1開)</th>
+                <th id="entryDateColHead" class="py-2 px-2">進場日 (T+1開)</th>
                 <th class="py-2 px-2 text-right">進場價</th>
                 <th class="py-2 px-2">出場日</th>
                 <th class="py-2 px-2 text-right">出場價</th>
@@ -494,7 +494,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v4.1 交易之路 7-10-5 機構級 5 年跨多空引擎提供「100 萬整張」、「1,000 萬整張（含單筆 ≤ 3% 日成交額衝擊上限）」與「零股等額研究（1 元低消、無高價股偏差）」三模式全站同步對照，並落實<strong>動態淨值等權重現金帳本</strong>、同日名額與交割資金凍結、除權息前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與全市場等權重基準；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v4.1.1 交易之路 7-10-5 機構級 5 年跨多空引擎提供「100 萬整張」、「1,000 萬整張（含單筆 ≤ 3% 日成交額衝擊上限）」與「零股等額研究（1 元低消、無高價股偏差）」三模式全站同步對照，並落實<strong>動態淨值等權重現金帳本</strong>、同日名額與交割資金凍結、除權息與減資換股跳空前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與全市場等權重基準；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
     </footer>
   </main>
 

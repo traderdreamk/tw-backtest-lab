@@ -640,7 +640,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="台股上市櫃日K、三大法人、融資融券與當沖比自動回補與自癒 (v4.0)")
     parser.add_argument("--mode", choices=["backfill", "daily"], default="backfill")
     parser.add_argument("--max-days", type=int, default=18, help="本次最多處理幾個交易日")
-    parser.add_argument("--lookback-days", type=int, default=365, help="往回追溯日曆天數")
+    parser.add_argument("--lookback-days", type=int, default=1825, help="往回追溯日曆天數")
     parser.add_argument("--with-extra", action="store_true", help="同步抓取融資融券與當沖比")
     parser.add_argument("--write-status-file", type=str, default="", help="將本次新增/修復天數寫入指定暫存檔")
     args = parser.parse_args()

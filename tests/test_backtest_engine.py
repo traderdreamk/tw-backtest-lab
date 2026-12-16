@@ -584,5 +584,86 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertLess(by_key["pure_daytrade_only"]["t1_close_vs_c0_pct"], 0.0)
 
 
+    def test_v411_upward_corp_action_gap_settles_at_prev_close(self) -> None:
+        """v4.1.1: 持股遇減資換股隔夜向上跳空 >= +10.5%，應比照除權息以前一日收盤價結算，不製造虛假暴利。"""
+        dates = make_dates(5)
+        market_data = {
+            dates[0]: {"2317": make_bar("2317", 50.0, 51.0, 49.5, 50.0)},
+            dates[1]: {"2317": make_bar("2317", 50.0, 52.0, 49.5, 51.0)},
+            dates[2]: {"2317": make_bar("2317", 82.0, 84.0, 81.0, 83.0)},  # 減資換股隔夜跳空 +60.8%
+            dates[3]: {"2317": make_bar("2317", 83.0, 85.0, 82.0, 84.0)},
+            dates[4]: {"2317": make_bar("2317", 84.0, 86.0, 83.0, 85.0)},
+        }
+        regime = {dt: "多頭" for dt in dates}
+        bench_ret = {dt: 0.0 for dt in dates}
+        signals = {dates[0]: [("2317", 100.0)]}
+
+        res = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, signals,
+            horizon=5, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+        )
+        self.assertEqual(res["corp_action_settled"], 1)
+        self.assertEqual(res["trades"], 1)
+        tr = res["recent_trades"][0]
+        self.assertEqual(tr["reason"], "除權息前結算")
+        self.assertEqual(tr["exit_px"], 51.0)
+        self.assertLess(tr["net_ret"], 5.0)
+
+    def test_v411_r7105_and_trailing_with_avoid_bear_skip_bear_entries(self) -> None:
+        """v4.1.1: 空手避險濾網 (avoid_bear=True) 在 trailing 與 r7105 模式皆須實際跳過空頭日進場。"""
+        dates = make_dates(5)
+        market_data = {
+            dates[0]: {"2317": make_bar("2317", 50.0, 50.0, 50.0, 50.0, vol=5000)},
+            dates[1]: {"2317": make_bar("2317", 51.0, 55.0, 51.0, 55.0, vol=5000)},
+            dates[2]: {"2317": make_bar("2317", 56.0, 58.0, 55.0, 57.0, vol=5000)},
+            dates[3]: {"2317": make_bar("2317", 57.0, 59.0, 56.0, 58.0, vol=5000)},
+            dates[4]: {"2317": make_bar("2317", 58.0, 60.0, 57.0, 59.0, vol=5000)},
+        }
+        regime = {dt: "空頭" for dt in dates}
+        bench_ret = {dt: 0.0 for dt in dates}
+        signals = {dates[1]: [("2317", 100.0)]}
+
+        res_r7105 = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, signals,
+            horizon=5, stop_loss_pct=-7.0, take_profit_pct=10.0, cfg=self.cfg,
+            exit_mode="r7105", avoid_bear=True,
+        )
+        self.assertEqual(res_r7105["trades"], 0)
+        self.assertEqual(res_r7105["skipped_bear"], 1)
+
+        res_trail = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, signals,
+            horizon=5, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+            exit_mode="trailing", avoid_bear=True,
+        )
+        self.assertEqual(res_trail["trades"], 0)
+        self.assertEqual(res_trail["skipped_bear"], 1)
+
+    def test_v411_track_b_limit_up_broker_compare_reads_singular_buy_key(self) -> None:
+        """v4.1.1: 軌道 B 鎖漲停對照須相容實際線上資料之單數 buy 欄位與權威分點角色表。"""
+        all_dates = make_dates(5)
+        merged_prices = {
+            all_dates[0]: {"2301": ["A", 50, 50, 50, 50, 1000], "2302": ["B", 50, 50, 50, 50, 1000]},
+            all_dates[1]: {"2301": ["A", 51, 55, 51, 55, 5000], "2302": ["B", 51, 55, 51, 55, 5000]},
+            all_dates[2]: {"2301": ["A", 57, 59, 56, 58, 4000], "2302": ["B", 57, 57.5, 53, 53.5, 4000]},
+            all_dates[3]: {"2301": ["A", 58, 60, 57, 59, 3000], "2302": ["B", 53, 54, 51, 52, 3000]},
+            all_dates[4]: {"2301": ["A", 59, 61, 58, 60, 3000], "2302": ["B", 52, 53, 50, 51, 3000]},
+        }
+        # 實際主站/回補 JSON 格式：無 role 欄位，且買超鍵名為單數 "buy"，格式為 [code, name, net]
+        merged_broker_days = {
+            all_dates[1]: {
+                "branches": [
+                    {"name": "凱基信義", "buy": [["2301", "光寶科", 800]]},
+                    {"name": "富邦嘉義", "buy": [["2302", "麗正", 900]]},
+                ]
+            }
+        }
+        res = sync_archive.compute_limit_up_broker_compare(
+            [all_dates[1]], merged_broker_days, all_dates, merged_prices
+        )
+        by_key = {x["key"]: x for x in res}
+        self.assertEqual(by_key["swing_foreign_only"]["samples"], 1)
+        self.assertEqual(by_key["pure_daytrade_only"]["samples"], 1)
+
 if __name__ == "__main__":
     unittest.main()
