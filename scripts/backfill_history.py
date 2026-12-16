@@ -76,7 +76,7 @@ HEADERS = {
 VALID_CODE_RE = re.compile(r"^[0-9]{4,6}[A-Z]?$")
 
 
-def sleep_polite(min_sec: float = 2.4, max_sec: float = 4.2) -> None:
+def sleep_polite(min_sec: float = 1.4, max_sec: float = 2.4) -> None:
     time.sleep(random.uniform(min_sec, max_sec))
 
 
@@ -84,10 +84,10 @@ def fetch_json_with_status(
     session: requests.Session,
     url: str,
     params: dict[str, Any] | None = None,
-    timeout: int = 25,
+    timeout: int = 18,
 ) -> tuple[str, dict[str, Any] | None]:
     """回傳 (status, data)，其中 status 為 'ok'（HTTP 200 合法 JSON）或 'error'（HTTP/網路/解析失敗）。"""
-    backoff = [10, 30, 60]
+    backoff = [4, 12]
     for attempt in range(len(backoff) + 1):
         try:
             resp = session.get(url, params=params, headers=HEADERS, timeout=timeout)
@@ -118,7 +118,7 @@ def fetch_json_with_retry(
     session: requests.Session,
     url: str,
     params: dict[str, Any] | None = None,
-    timeout: int = 25,
+    timeout: int = 18,
 ) -> dict[str, Any] | None:
     status, data = fetch_json_with_status(session, url, params=params, timeout=timeout)
     return data if status == "ok" else None
@@ -642,6 +642,7 @@ def main() -> None:
     parser.add_argument("--max-days", type=int, default=18, help="本次最多處理幾個交易日")
     parser.add_argument("--lookback-days", type=int, default=1825, help="往回追溯日曆天數")
     parser.add_argument("--with-extra", action="store_true", help="同步抓取融資融券與當沖比")
+    parser.add_argument("--max-minutes", type=float, default=18.0, help="單次執行時間預算（分鐘），超時前主動存檔結束避免被排程中斷")
     parser.add_argument("--write-status-file", type=str, default="", help="將本次新增/修復天數寫入指定暫存檔")
     args = parser.parse_args()
 
@@ -699,11 +700,21 @@ def main() -> None:
 
     session = requests.Session()
     processed = 0
+    consecutive_failures = 0
+    run_start = time.monotonic()
+    budget_sec = max(1.0, float(args.max_minutes)) * 60.0
     month_cache: dict[str, dict[str, Any]] = {}
     dirty_months: set[str] = set()
 
     for dt in candidates:
         if processed >= args.max_days:
+            break
+        elapsed = time.monotonic() - run_start
+        if elapsed >= budget_sec:
+            print(f"  [時間預算達標] 已執行 {elapsed / 60.0:.1f} 分鐘（上限 {args.max_minutes:.1f} 分鐘），提前安全存檔以確保正常提交。")
+            break
+        if consecutive_failures >= 5:
+            print("  [連續異常熔斷] 連續 5 個交易日抓取失敗，提前安全存檔結束本輪。")
             break
         iso = dt.isoformat()
         ym = dt.strftime("%Y-%m")
@@ -712,6 +723,7 @@ def main() -> None:
         rows, day_status = collect_one_day(session, dt, with_extra=args.with_extra)
 
         if day_status == "holiday":
+            consecutive_failures = 0
             if (end_date - dt).days >= 3:
                 holidays.add(iso)
                 failed_dates.discard(iso)
@@ -722,14 +734,17 @@ def main() -> None:
 
         if day_status == "failed" or rows is None:
             failed_dates.add(iso)
+            consecutive_failures += 1
             print(f"  [抓取失敗] API／連線異常或籌碼尚未發布，已寫入 failed_dates.json：{iso}")
             continue
 
         if len(rows) < 500:
             failed_dates.add(iso)
+            consecutive_failures += 1
             print(f"  [異常] 檔數過少 ({len(rows)})，略過並寫入 failed_dates.json：{iso}")
             continue
 
+        consecutive_failures = 0
         if ym not in month_cache:
             month_cache[ym] = load_month_file(ym)
         month_cache[ym]["days"][iso] = rows

@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "4.1.1"
+ENGINE_VERSION = "4.1.2"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -194,7 +194,7 @@ def is_limit_down_locked(bar: dict[str, Any], prev_close: float) -> bool:
 
 
 def is_corp_action_gap(bar: dict[str, Any], prev_close: float, threshold_pct: float = -10.5) -> bool:
-    """v4.1.1 雙向對稱除權息／減資跳空防護：台股 ±10% 漲跌幅外之隔夜跳空（<= -10.5% 或 >= +10.5%）一律視同公司事件。"""
+    """v4.1.2 雙向對稱除權息／減資跳空防護：台股 ±10% 漲跌幅外之隔夜跳空（<= -10.5% 或 >= +10.5%）一律視同公司事件。"""
     if prev_close <= 0 or bar["o"] <= 0:
         return False
     gap_pct = (bar["o"] - prev_close) / prev_close * 100.0
@@ -1206,7 +1206,7 @@ def main() -> None:
                 avoid_bear=True, sizing_mode="research_equal", exit_mode="trailing", bench_daily=bench_daily,
             )
 
-            # v4.1.1 7-10-5 發動日模式（含／不含空手避險濾網全聯動）
+            # v4.1.2 7-10-5 發動日模式（含／不含空手避險濾網全聯動）
             horizons_r7105[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],

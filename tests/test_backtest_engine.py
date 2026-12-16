@@ -665,5 +665,21 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(by_key["swing_foreign_only"]["samples"], 1)
         self.assertEqual(by_key["pure_daytrade_only"]["samples"], 1)
 
+    def test_v412_backfill_time_budget_exits_gracefully_and_preserves_progress(self) -> None:
+        """v4.1.2: 歷史回補觸及時間預算上限時須提前安全收尾並存檔，絕不超時丟失已抓進度。"""
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            status_file = tmp / "added.txt"
+            fake_rows = [
+                [f"{1100 + i}", "測試", "TWSE", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 50, 5.0]
+                for i in range(600)
+            ]
+            # 模擬時間推進：第 1 天開始時 elapsed=0，第 2 天開始時 elapsed=120s (>= 60s 預算)
+            ticks = iter([0.0, 0.0, 120.0, 120.0])
+            with patch.object(backfill_history, "HISTORY_DIR", tmp / "history"),                  patch.object(backfill_history, "HOLIDAYS_FILE", tmp / "history" / "holidays.json"),                  patch.object(backfill_history, "FAILED_FILE", tmp / "history" / "failed_dates.json"),                  patch.object(backfill_history, "collect_one_day", return_value=(fake_rows, "ok")),                  patch.object(backfill_history.time, "monotonic", side_effect=lambda: next(ticks, 200.0)),                  patch.object(sys, "argv", ["backfill_history.py", "--mode", "backfill", "--max-days", "10", "--lookback-days", "30", "--max-minutes", "1", "--write-status-file", str(status_file)]):
+                backfill_history.main()
+            self.assertEqual(status_file.read_text(encoding="utf-8").strip(), "1")
+
 if __name__ == "__main__":
     unittest.main()
