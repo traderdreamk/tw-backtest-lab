@@ -1,8 +1,8 @@
 {
-  "engine_version": "4.1",
+  "engine_version": "4.1.2",
   "data_version": "2.0",
   "broker_scope_note": "每日公開買賣超前 15 名",
-  "generated_at": "2026-12-15 23:32",
+  "generated_at": "2026-12-16 20:57",
   "days_count": 47,
   "broker_count": 27,
   "sample_warning": false,

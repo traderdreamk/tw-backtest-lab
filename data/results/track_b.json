@@ -1,8 +1,8 @@
 {
-  "engine_version": "4.1",
+  "engine_version": "4.1.2",
   "data_version": "2.0",
   "broker_scope_note": "每日公開買賣超前 15 名",
-  "generated_at": "2026-12-15 23:32",
+  "generated_at": "2026-12-16 20:57",
   "sync_ok": true,
   "days_count": 47,
   "archive_days_count": 7,
@@ -3512,34 +3512,34 @@
       "key": "swing_foreign_only",
       "label": "波段主力／外資鎖碼",
       "desc": "凱基信義、凱基三多、富邦新店或外資券商進場鎖漲停，且無隔日沖分點介入",
-      "samples": 0,
-      "avg_t1_gap_pct": null,
-      "ohcl_pct": null,
-      "t1_close_vs_c0_pct": null,
-      "t3_vs_c0_pct": null,
-      "low_sample": true
+      "samples": 69,
+      "avg_t1_gap_pct": 2.57,
+      "ohcl_pct": 26.1,
+      "t1_close_vs_c0_pct": 0.31,
+      "t3_vs_c0_pct": 1.73,
+      "low_sample": false
     },
     {
       "key": "mixed_battle",
       "label": "波段主力＋隔日沖同場",
       "desc": "波段主力／外資與隔日沖分點同日進場鎖漲停（隔日多空換手激烈）",
-      "samples": 0,
-      "avg_t1_gap_pct": null,
-      "ohcl_pct": null,
-      "t1_close_vs_c0_pct": null,
-      "t3_vs_c0_pct": null,
-      "low_sample": true
+      "samples": 139,
+      "avg_t1_gap_pct": 1.37,
+      "ohcl_pct": 33.1,
+      "t1_close_vs_c0_pct": -0.32,
+      "t3_vs_c0_pct": -1.41,
+      "low_sample": false
     },
     {
       "key": "pure_daytrade_only",
       "label": "純隔日沖鎖板",
       "desc": "僅見隔日沖分點進場鎖漲停，無波段型分點或外資券商認養（留意隔日開高倒貨）",
-      "samples": 0,
-      "avg_t1_gap_pct": null,
-      "ohcl_pct": null,
-      "t1_close_vs_c0_pct": null,
-      "t3_vs_c0_pct": null,
-      "low_sample": true
+      "samples": 476,
+      "avg_t1_gap_pct": 2.03,
+      "ohcl_pct": 35.9,
+      "t1_close_vs_c0_pct": 0.25,
+      "t3_vs_c0_pct": -0.87,
+      "low_sample": false
     }
   ],
   "events": {
