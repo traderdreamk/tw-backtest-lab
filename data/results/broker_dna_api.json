@@ -2,7 +2,7 @@
   "engine_version": "4.1.2",
   "data_version": "2.0",
   "broker_scope_note": "每日公開買賣超前 15 名",
-  "generated_at": "2026-12-18 18:13",
+  "generated_at": "2026-12-18 21:11",
   "days_count": 49,
   "broker_count": 27,
   "sample_warning": false,
@@ -15,9 +15,9 @@
       "grade_code": "neutral",
       "active_days": 48,
       "reverse_dump_pct": 18.1,
-      "t1_avg_ret": -0.52,
-      "t3_avg_ret": -1.89,
-      "samples": 679
+      "t1_avg_ret": -0.55,
+      "t3_avg_ret": -1.68,
+      "samples": 694
     },
     "高盛": {
       "hq": "1480",
@@ -27,9 +27,9 @@
       "grade_code": "neutral",
       "active_days": 48,
       "reverse_dump_pct": 17.1,
-      "t1_avg_ret": -0.39,
-      "t3_avg_ret": -1.84,
-      "samples": 671
+      "t1_avg_ret": -0.43,
+      "t3_avg_ret": -1.67,
+      "samples": 686
     },
     "小摩-摩根大通": {
       "hq": "8440",
@@ -39,21 +39,21 @@
       "grade_code": "neutral",
       "active_days": 48,
       "reverse_dump_pct": 17.7,
-      "t1_avg_ret": -0.31,
-      "t3_avg_ret": -1.72,
-      "samples": 626
+      "t1_avg_ret": -0.33,
+      "t3_avg_ret": -1.48,
+      "samples": 641
     },
     "國票-敦北法人": {
       "hq": "7790",
       "b": "0037003700390063",
       "role": "隔日沖",
-      "grade": "追高風險分點",
-      "grade_code": "daytrade_warn",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 20.7,
-      "t1_avg_ret": -0.4,
-      "t3_avg_ret": -2.19,
-      "samples": 604
+      "t1_avg_ret": -0.44,
+      "t3_avg_ret": -1.9,
+      "samples": 619
     },
     "美林": {
       "hq": "1440",
@@ -63,21 +63,21 @@
       "grade_code": "neutral",
       "active_days": 48,
       "reverse_dump_pct": 19.0,
-      "t1_avg_ret": -0.57,
-      "t3_avg_ret": -1.89,
-      "samples": 594
+      "t1_avg_ret": -0.61,
+      "t3_avg_ret": -1.69,
+      "samples": 609
     },
     "國票-安和": {
       "hq": "7790",
       "b": "003700370039005a",
       "role": "隔日沖",
-      "grade": "追高風險分點",
-      "grade_code": "daytrade_warn",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 30.0,
-      "t1_avg_ret": -0.51,
-      "t3_avg_ret": -2.05,
-      "samples": 554
+      "t1_avg_ret": -0.66,
+      "t3_avg_ret": -1.87,
+      "samples": 569
     },
     "群益金鼎-大安": {
       "hq": "9100",
@@ -87,9 +87,9 @@
       "grade_code": "daytrade_warn",
       "active_days": 49,
       "reverse_dump_pct": 39.1,
-      "t1_avg_ret": -0.85,
-      "t3_avg_ret": -2.76,
-      "samples": 551
+      "t1_avg_ret": -0.94,
+      "t3_avg_ret": -2.56,
+      "samples": 566
     },
     "凱基-城中": {
       "hq": "9200",
@@ -99,33 +99,33 @@
       "grade_code": "daytrade_warn",
       "active_days": 49,
       "reverse_dump_pct": 47.6,
-      "t1_avg_ret": -0.97,
-      "t3_avg_ret": -2.65,
-      "samples": 529
+      "t1_avg_ret": -1.12,
+      "t3_avg_ret": -2.52,
+      "samples": 544
     },
     "凱基-信義": {
       "hq": "9200",
       "b": "9216",
       "role": "波段型分點",
-      "grade": "追高風險分點",
-      "grade_code": "daytrade_warn",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 30.9,
-      "t1_avg_ret": -0.33,
-      "t3_avg_ret": -2.16,
-      "samples": 524
+      "t1_avg_ret": -0.37,
+      "t3_avg_ret": -1.86,
+      "samples": 539
     },
     "瑞銀": {
       "hq": "1650",
       "b": "1650",
       "role": "外資券商",
-      "grade": "短線活躍分點",
-      "grade_code": "neutral",
+      "grade": "抗跌穩健分點",
+      "grade_code": "swing_star",
       "active_days": 48,
       "reverse_dump_pct": 15.6,
-      "t1_avg_ret": -0.35,
-      "t3_avg_ret": -1.43,
-      "samples": 505
+      "t1_avg_ret": -0.43,
+      "t3_avg_ret": -1.16,
+      "samples": 520
     },
     "統一": {
       "hq": "5850",
@@ -135,21 +135,21 @@
       "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 16.3,
-      "t1_avg_ret": -0.35,
-      "t3_avg_ret": -1.97,
-      "samples": 496
+      "t1_avg_ret": -0.47,
+      "t3_avg_ret": -1.76,
+      "samples": 511
     },
     "統一-城中": {
       "hq": "5850",
       "b": "5854",
       "role": "隔日沖",
-      "grade": "追高風險分點",
-      "grade_code": "daytrade_warn",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 41.9,
-      "t1_avg_ret": -0.67,
-      "t3_avg_ret": -2.06,
-      "samples": 487
+      "t1_avg_ret": -0.81,
+      "t3_avg_ret": -1.83,
+      "samples": 502
     },
     "富邦": {
       "hq": "9600",
@@ -159,9 +159,9 @@
       "grade_code": "daytrade_warn",
       "active_days": 48,
       "reverse_dump_pct": 16.2,
-      "t1_avg_ret": -0.63,
-      "t3_avg_ret": -2.49,
-      "samples": 438
+      "t1_avg_ret": -0.83,
+      "t3_avg_ret": -2.17,
+      "samples": 453
     },
     "統一-台中": {
       "hq": "5850",
@@ -171,33 +171,33 @@
       "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 18.8,
-      "t1_avg_ret": -0.35,
-      "t3_avg_ret": -1.91,
-      "samples": 414
+      "t1_avg_ret": -0.43,
+      "t3_avg_ret": -1.52,
+      "samples": 429
     },
     "凱基-站前": {
       "hq": "9200",
       "b": "0039003200300046",
       "role": "隔日沖",
-      "grade": "追高風險分點",
-      "grade_code": "daytrade_warn",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "active_days": 48,
       "reverse_dump_pct": 39.3,
-      "t1_avg_ret": -0.74,
-      "t3_avg_ret": -2.18,
-      "samples": 412
+      "t1_avg_ret": -0.87,
+      "t3_avg_ret": -1.86,
+      "samples": 427
     },
     "凱基-松山": {
       "hq": "9200",
       "b": "9217",
       "role": "隔日沖",
-      "grade": "追高風險分點",
-      "grade_code": "daytrade_warn",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 22.8,
-      "t1_avg_ret": -0.37,
-      "t3_avg_ret": -2.29,
-      "samples": 377
+      "t1_avg_ret": -0.48,
+      "t3_avg_ret": -1.99,
+      "samples": 392
     },
     "凱基-永和": {
       "hq": "9200",
@@ -207,9 +207,9 @@
       "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 17.6,
-      "t1_avg_ret": -0.36,
-      "t3_avg_ret": -1.83,
-      "samples": 364
+      "t1_avg_ret": -0.44,
+      "t3_avg_ret": -1.43,
+      "samples": 379
     },
     "凱基-三多": {
       "hq": "9200",
@@ -219,21 +219,21 @@
       "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 20.4,
-      "t1_avg_ret": -0.51,
-      "t3_avg_ret": -1.62,
-      "samples": 363
+      "t1_avg_ret": -0.63,
+      "t3_avg_ret": -1.26,
+      "samples": 378
     },
     "元大-土城永寧": {
       "hq": "9800",
       "b": "9875",
       "role": "隔日沖",
-      "grade": "短線活躍分點",
-      "grade_code": "neutral",
+      "grade": "抗跌穩健分點",
+      "grade_code": "swing_star",
       "active_days": 49,
       "reverse_dump_pct": 23.3,
-      "t1_avg_ret": -0.4,
-      "t3_avg_ret": -1.47,
-      "samples": 355
+      "t1_avg_ret": -0.49,
+      "t3_avg_ret": -1.1,
+      "samples": 370
     },
     "凱基-市政": {
       "hq": "9200",
@@ -243,9 +243,9 @@
       "grade_code": "swing_star",
       "active_days": 49,
       "reverse_dump_pct": 28.3,
-      "t1_avg_ret": -0.4,
-      "t3_avg_ret": -0.9,
-      "samples": 350
+      "t1_avg_ret": -0.42,
+      "t3_avg_ret": -0.48,
+      "samples": 365
     },
     "凱基": {
       "hq": "9200",
@@ -255,21 +255,21 @@
       "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 12.0,
-      "t1_avg_ret": -0.31,
-      "t3_avg_ret": -1.95,
-      "samples": 332
+      "t1_avg_ret": -0.43,
+      "t3_avg_ret": -1.59,
+      "samples": 347
     },
     "富邦-新店": {
       "hq": "9600",
       "b": "9661",
       "role": "波段型分點",
-      "grade": "追高風險分點",
-      "grade_code": "daytrade_warn",
+      "grade": "短線活躍分點",
+      "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 21.5,
-      "t1_avg_ret": -0.81,
-      "t3_avg_ret": -2.23,
-      "samples": 325
+      "t1_avg_ret": -0.9,
+      "t3_avg_ret": -1.76,
+      "samples": 340
     },
     "富邦-建國": {
       "hq": "9600",
@@ -279,9 +279,9 @@
       "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 18.7,
-      "t1_avg_ret": -0.56,
-      "t3_avg_ret": -1.59,
-      "samples": 321
+      "t1_avg_ret": -0.71,
+      "t3_avg_ret": -1.27,
+      "samples": 336
     },
     "永豐金-敦北": {
       "hq": "9A00",
@@ -291,9 +291,9 @@
       "grade_code": "daytrade_warn",
       "active_days": 49,
       "reverse_dump_pct": 32.4,
-      "t1_avg_ret": -0.78,
-      "t3_avg_ret": -2.72,
-      "samples": 324
+      "t1_avg_ret": -0.88,
+      "t3_avg_ret": -2.28,
+      "samples": 339
     },
     "元大": {
       "hq": "9800",
@@ -303,9 +303,9 @@
       "grade_code": "neutral",
       "active_days": 49,
       "reverse_dump_pct": 16.1,
-      "t1_avg_ret": -0.5,
-      "t3_avg_ret": -1.97,
-      "samples": 322
+      "t1_avg_ret": -0.58,
+      "t3_avg_ret": -1.68,
+      "samples": 337
     },
     "凱基-台北": {
       "hq": "9200",
@@ -315,9 +315,9 @@
       "grade_code": "daytrade_warn",
       "active_days": 43,
       "reverse_dump_pct": 20.7,
-      "t1_avg_ret": -0.67,
-      "t3_avg_ret": -2.96,
-      "samples": 237
+      "t1_avg_ret": -0.86,
+      "t3_avg_ret": -2.47,
+      "samples": 246
     },
     "群益金鼎": {
       "hq": "9100",
@@ -327,9 +327,9 @@
       "grade_code": "daytrade_warn",
       "active_days": 37,
       "reverse_dump_pct": 12.5,
-      "t1_avg_ret": -0.44,
-      "t3_avg_ret": -3.4,
-      "samples": 136
+      "t1_avg_ret": -1.11,
+      "t3_avg_ret": -2.84,
+      "samples": 150
     }
   }
 }
