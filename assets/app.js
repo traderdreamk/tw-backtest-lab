@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.1.2 交易之路 7-10-5 實戰版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.2 交易之路 7-10-5 實戰版) */
 (function () {
   "use strict";
 
@@ -16,6 +16,7 @@
     exitMode: "fixed",       // fixed | trailing | r7105
     feeDiscount: 2.8,
     slippagePct: 0.2,
+    lockSuccessRate: 65,
     tradeQuery: "",
     brokerQuery: "",
     brokerRoleFilter: "全部",
@@ -297,7 +298,7 @@
       const kelly = typeof r.half_kelly_pct === "number" ? (r.trades < 100 ? `${r.half_kelly_pct.toFixed(1)}%*` : `${r.half_kelly_pct.toFixed(1)}%`) : "—";
       return `
         <tr data-jump="${esc(s.id)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-          <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">${s.group === "主站動能" ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300">動能</span>` : ""}${esc(s.name)}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
+          <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">${s.group === "主站動能" ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300">動能</span>` : ""}${esc(s.name)}${(state.exitMode === "r7105" && (s.limit_up_hindsight || s.id === "main_first_limit" || s.id === "main_all_limit")) ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300" title="此策略條件要求收盤鎖死漲停，日K回測不含盤中鎖不住之假突破試錯虧損，請至深檢頁搭配盤中鎖板成功率滑桿檢視">含鎖板偏差</span>` : ""}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
           <td class="py-3 px-2 font-mono font-bold text-right ${twCls(r.total_ret_pct)}">${fmtPct(r.total_ret_pct)}</td>
           <td class="py-3 px-2 font-mono font-semibold text-right ${twCls(r.cagr_pct)}">${cagr}</td>
           <td class="py-3 px-2 font-mono text-right tw-down">${fmtPct(r.mdd_pct, false)}</td>
@@ -321,7 +322,7 @@
     if (rNotice) {
       if (state.exitMode === "r7105") {
         rNotice.classList.remove("hidden");
-        rNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（理論上限口徑）：</strong>以發動當天（T 日）確認轉強／鎖板切入（嚴格排除一字鎖），次日開盤先賣一半落袋（+10% 目標），剩餘部位採「高點回落 -5%／破 5 日線／前低」出場、硬停損 -7%。<strong>誠實揭露：</strong>日 K 無法模擬盤中衝高失敗之假突破 -2% 試錯耗損，本口徑代表鎖板成功理論上限，請對照自身盤中鎖板成功率解讀。`;
+        rNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利校準版）：</strong>以發動當天（T 日）切入（排除一字鎖），次日開盤賣 50%、剩餘採 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。<strong>防失真校準：</strong>本模式採<strong>固定基準本金（單利不滾雪球，賺錢落袋、賠錢縮倉）</strong>避免複利滾出虛假大單；標註「含鎖板偏差」之漲停策略請點入深檢頁，拖動「盤中鎖板成功率」滑桿試算假突破 -2% 耗損後的真實期望值。`;
       } else {
         rNotice.classList.add("hidden");
       }
@@ -425,12 +426,31 @@
       現股一買一賣總摩擦成本：<strong class="text-rose-500">${singleRoundCost}%</strong><br/>
       近期明細調整後均報酬：<strong class="${twCls(estAdjAvg)}">${estAdjAvg === "—" ? "—" : fmtPct(estAdjAvg)}</strong>
     `;
+    const lockWrap = document.getElementById("r7105LockStressWrap");
+    const lockBox = document.getElementById("lockRateImpactBox");
+    if (lockWrap && lockBox) {
+      if (state.exitMode === "r7105") {
+        lockWrap.classList.remove("hidden");
+        const p = Math.max(0.05, Math.min(1.0, state.lockSuccessRate / 100));
+        const failLoss = -(2.0 + Number(singleRoundCost));
+        const baseWinAvg = typeof res.avg_ret_pct === "number" ? res.avg_ret_pct : 0;
+        const blendedAvg = +(p * baseWinAvg + (1 - p) * failLoss).toFixed(2);
+        const beRate = baseWinAvg > 0 ? Math.ceil((Math.abs(failLoss) / (baseWinAvg + Math.abs(failLoss))) * 100) : null;
+        const beStr = beRate !== null && beRate <= 100 ? `≥ ${beRate}%` : "無法兩平";
+        lockBox.innerHTML = `
+          含試錯實戰預期均報：<strong class="${twCls(blendedAvg)}">${fmtPct(blendedAvg)}</strong><br/>
+          損益兩平鎖板率需：<strong class="text-amber-600 dark:text-amber-300">${beStr}</strong>
+        `;
+      } else {
+        lockWrap.classList.add("hidden");
+      }
+    }
 
     const rDeepNotice = document.getElementById("r7105NoticeDeep");
     if (rDeepNotice) {
       if (state.exitMode === "r7105") {
         rDeepNotice.classList.remove("hidden");
-        rDeepNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（理論上限）：</strong>T 日非一字鎖切入 → 次日開盤賣 50% → 剩餘部位 +10% 停利／回落 -5%／破 5MA 或前低出場（硬停損 -7%）。此為鎖板成功上限，不含盤中假突破 -2% 試錯耗損。`;
+        rDeepNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利）：</strong>T 日非一字鎖切入 → 次日開盤賣 50% → 剩餘部位 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。本模式鎖定基準本金上限（不滾雪球複利）；若檢視漲停類策略，請使用上方「盤中鎖板成功率」滑桿評估假突破 -2% 試錯耗損。`;
       } else {
         rDeepNotice.classList.add("hidden");
       }
@@ -544,7 +564,7 @@
           ? "基準資金 100 萬元 · 零股等額研究（1 元低消、最多 5 檔）"
           : "基準資金 100 萬元 · 嚴格整張最多 5 檔");
       const entryLabel = state.exitMode === "r7105"
-        ? "T 日發動日收盤確認切入（7-10-5 分批出場）"
+        ? "T 日發動日切入（固定本金單利・7-10-5 分批出場）"
         : (state.exitMode === "trailing" ? "T+1 開盤進場（移動停利 -10%）" : "T+1 開盤進場（固定停損利）");
       eqSub.textContent = `${capLabel} · ${entryLabel} · 除權息／減資前結算＆一字跌停延後出場`;
     }
@@ -1165,8 +1185,17 @@
     };
     feeSlider?.addEventListener("input", updateCost);
     slipSlider?.addEventListener("input", updateCost);
+    const lockSlider = document.getElementById("lockRateSlider");
+    lockSlider?.addEventListener("input", () => {
+      state.lockSuccessRate = Number(lockSlider.value);
+      const lv = document.getElementById("lockRateVal");
+      if (lv) lv.textContent = `${state.lockSuccessRate}%`;
+      renderDeep();
+    });
     document.getElementById("resetCostBtn")?.addEventListener("click", () => {
-      feeSlider.value = "2.8"; slipSlider.value = "0.2"; updateCost();
+      feeSlider.value = "2.8"; slipSlider.value = "0.2";
+      if (lockSlider) { lockSlider.value = "65"; state.lockSuccessRate = 65; const lv = document.getElementById("lockRateVal"); if (lv) lv.textContent = "65%"; }
+      updateCost();
     });
 
     document.getElementById("tradeSearch")?.addEventListener("input", (e) => {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v4.1.2｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v4.2｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -44,7 +44,7 @@
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v4.1.2 交易之路 7-10-5 實戰版</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v4.2 交易之路 7-10-5 實戰版</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
             TW Chip &amp; Broker Backtest Lab · 100% 免費量化研究站
@@ -184,6 +184,16 @@
             <input id="slipSlider" type="range" min="0" max="0.6" step="0.05" value="0.2" class="w-full accent-rose-500" />
           </div>
           <div id="costImpactSummary" class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 px-3 py-2 text-xs font-mono"></div>
+        </div>
+        <div id="r7105LockStressWrap" class="hidden mt-3 pt-3 border-t border-amber-200/70 dark:border-amber-800/50 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+          <div class="space-y-1 md:col-span-2">
+            <div class="flex justify-between text-xs">
+              <span class="font-semibold text-amber-700 dark:text-amber-300">🔥 盤中鎖板成功率壓力測試（失敗假突破以 -2% 試錯停損計）</span>
+              <span id="lockRateVal" class="font-mono font-bold text-amber-600 dark:text-amber-300">65%</span>
+            </div>
+            <input id="lockRateSlider" type="range" min="30" max="100" step="5" value="65" class="w-full accent-amber-500" />
+          </div>
+          <div id="lockRateImpactBox" class="rounded-xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/60 px-3 py-2 text-xs font-mono"></div>
         </div>
       </div>
 
@@ -494,7 +504,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v4.1.2 交易之路 7-10-5 機構級 5 年跨多空引擎提供「100 萬整張」、「1,000 萬整張（含單筆 ≤ 3% 日成交額衝擊上限）」與「零股等額研究（1 元低消、無高價股偏差）」三模式全站同步對照，並落實<strong>動態淨值等權重現金帳本</strong>、同日名額與交割資金凍結、除權息與減資換股跳空前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與全市場等權重基準；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v4.2 交易之路 7-10-5 機構級 5 年跨多空引擎提供「100 萬整張」、「1,000 萬整張（含單筆 ≤ 3% 日成交額衝擊上限）」與「零股等額研究（1 元低消、無高價股偏差）」三模式全站同步對照，並落實<strong>動態淨值等權重現金帳本</strong>、同日名額與交割資金凍結、除權息與減資換股跳空前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與全市場等權重基準；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
     </footer>
   </main>
 

@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "4.1.2"
+ENGINE_VERSION = "4.2"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -60,8 +60,8 @@ DEFAULT_CONFIG = {
 
 STRATEGIES_META = [
     # ---- 主站動能短線組（4 組，參數直接對齊 tw-stock-screener 一鍵策略） ----
-    {"id": "main_first_limit", "group": "主站動能", "name": "底部放量首根漲停", "tag": "主站動能", "desc": "對齊主站 first_limit：當日漲幅 ≥ 9.5% 且前日未漲停（首根）、前日位處近 20 日相對低檔、量 ≥ 1,000 張且量比 ≥ 1.5 倍（依成交值排序）"},
-    {"id": "main_all_limit", "group": "主站動能", "name": "高人氣鎖漲停", "tag": "主站動能", "desc": "對齊主站 all_limit：當日漲幅 ≥ 9.5% 且收盤鎖死漲停、成交值 ≥ 1 億元（依成交值排序，實測 T+1 開盤追強與一字鎖錯過率）"},
+    {"id": "main_first_limit", "group": "主站動能", "name": "底部放量首根漲停", "tag": "主站動能", "limit_up_hindsight": True, "desc": "對齊主站 first_limit：當日漲幅 ≥ 9.5% 且前日未漲停（首根）、前日位處近 20 日相對低檔、量 ≥ 1,000 張且量比 ≥ 1.5 倍（依成交值排序）"},
+    {"id": "main_all_limit", "group": "主站動能", "name": "高人氣鎖漲停", "tag": "主站動能", "limit_up_hindsight": True, "desc": "對齊主站 all_limit：當日漲幅 ≥ 9.5% 且收盤鎖死漲停、成交值 ≥ 1 億元（依成交值排序，實測 T+1 開盤追強與一字鎖錯過率）"},
     {"id": "main_vol_attack", "group": "主站動能", "name": "放量長紅轉強", "tag": "主站動能", "desc": "對齊主站 vol_attack：當日漲幅 ≥ 4% 收實體紅 K、成交量 ≥ 1,500 張、成交值 ≥ 2 億元、量比 ≥ 1.5 倍（依量比排序）"},
     {"id": "main_jin_bao_yin", "group": "主站動能", "name": "金包銀續攻", "tag": "主站動能", "desc": "對齊主站 jin_bao_yin：前日強勢長紅（≥ 5%），當日開高洗盤收小黑但死守前日紅 K 上半部與 5 日線、量 ≥ 1,000 張（依成交值排序）"},
     {"id": "road_vol_ma5", "group": "主站動能", "name": "放量長紅破5MA", "tag": "7-10-5口訣", "desc": "對齊交易之路口訣：股價站上 5/10/20 日線多頭排列、當日放量長紅（漲幅 ≥ 4%、量 ≥ 1,500 張、量比 ≥ 1.5 倍、成交值 ≥ 1.5 億），建議搭配 7-10-5 破 5MA 模式"},
@@ -194,7 +194,7 @@ def is_limit_down_locked(bar: dict[str, Any], prev_close: float) -> bool:
 
 
 def is_corp_action_gap(bar: dict[str, Any], prev_close: float, threshold_pct: float = -10.5) -> bool:
-    """v4.1.2 雙向對稱除權息／減資跳空防護：台股 ±10% 漲跌幅外之隔夜跳空（<= -10.5% 或 >= +10.5%）一律視同公司事件。"""
+    """v4.2 雙向對稱除權息／減資跳空防護：台股 ±10% 漲跌幅外之隔夜跳空（<= -10.5% 或 >= +10.5%）一律視同公司事件。"""
     if prev_close <= 0 or bar["o"] <= 0:
         return False
     gap_pct = (bar["o"] - prev_close) / prev_close * 100.0
@@ -684,7 +684,8 @@ def simulate_strategy(
                 for p in active_positions
             )
             cur_eq_now = cash + close_pos_val
-            slot_budget = max(0.0, cur_eq_now / max_pos)
+            # v4.2 固定基準本金上限（單利不滾雪球）：獲利落袋不無限放大單筆部位，虧損仍隨淨值縮倉保護
+            slot_budget = max(0.0, min(cur_eq_now, initial_capital) / max_pos)
 
             if avoid_bear and regime.get(dt) == "空頭":
                 skipped_bear += len(day_signals.get(dt, []))
@@ -1206,7 +1207,7 @@ def main() -> None:
                 avoid_bear=True, sizing_mode="research_equal", exit_mode="trailing", bench_daily=bench_daily,
             )
 
-            # v4.1.2 7-10-5 發動日模式（含／不含空手避險濾網全聯動）
+            # v4.2 7-10-5 發動日模式（含／不含空手避險濾網全聯動）
             horizons_r7105[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],

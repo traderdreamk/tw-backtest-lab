@@ -681,5 +681,37 @@ class TestBacktestEngineV40(unittest.TestCase):
                 backfill_history.main()
             self.assertEqual(status_file.read_text(encoding="utf-8").strip(), "1")
 
+    def test_v42_r7105_fixed_base_cap_prevents_exponential_compounding_whale(self) -> None:
+        """v4.2: 7-10-5 模式獲利後單檔預算須鎖定在 initial_capital / max_pos，防止複利滾出超大異常部位。"""
+        dates = make_dates(6)
+        market_data = {
+            dates[0]: {"1101": make_bar("1101", 50.0, 50.0, 50.0, 50.0), "1102": make_bar("1102", 50.0, 50.0, 50.0, 50.0)},
+            dates[1]: {"1101": make_bar("1101", 50.0, 52.0, 50.0, 52.0), "1102": make_bar("1102", 50.0, 50.0, 50.0, 50.0)},
+            dates[2]: {"1101": make_bar("1101", 56.0, 57.5, 55.5, 57.2), "1102": make_bar("1102", 50.0, 50.0, 50.0, 50.0)},
+            dates[3]: {"1101": make_bar("1101", 57.0, 58.0, 56.0, 57.0), "1102": make_bar("1102", 50.0, 52.0, 50.0, 52.0)},
+            dates[4]: {"1101": make_bar("1101", 57.0, 58.0, 56.0, 57.0), "1102": make_bar("1102", 53.0, 54.0, 52.5, 53.5)},
+            dates[5]: {"1101": make_bar("1101", 57.0, 58.0, 56.0, 57.0), "1102": make_bar("1102", 53.5, 54.5, 53.0, 54.0)},
+        }
+        regime = {dt: "多頭" for dt in dates}
+        bench_ret = {dt: 0.0 for dt in dates}
+        signals = {dates[1]: [("1101", 100.0)], dates[3]: [("1102", 100.0)]}
+
+        res = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, signals,
+            horizon=1, stop_loss_pct=-7.0, take_profit_pct=10.0, cfg=self.cfg,
+            sizing_mode="whole_lot", exit_mode="r7105",
+        )
+        t_1102 = [t for t in res["recent_trades"] if t["code"] == "1102"]
+        total_sh_1102 = sum(t["shares"] for t in t_1102)
+        self.assertGreater(total_sh_1102, 0)
+        self.assertLessEqual(total_sh_1102, 3000)
+
+    def test_v42_r7105_limit_up_strategies_carry_hindsight_flag(self) -> None:
+        """v4.2: 兩支收盤鎖漲停策略須明確標記 limit_up_hindsight=True 供前端揭露偏差。"""
+        by_id = {m["id"]: m for m in run_backtest.STRATEGIES_META}
+        self.assertTrue(by_id["main_first_limit"].get("limit_up_hindsight"))
+        self.assertTrue(by_id["main_all_limit"].get("limit_up_hindsight"))
+        self.assertFalse(by_id["road_vol_ma5"].get("limit_up_hindsight", False))
+
 if __name__ == "__main__":
     unittest.main()
