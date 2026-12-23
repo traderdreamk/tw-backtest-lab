@@ -1,9 +1,9 @@
 {
-  "schema_version": "5.0",
-  "engine_version": "5.0",
+  "schema_version": "5.0.1",
+  "engine_version": "5.0.1",
   "data_version": "2.0",
   "broker_scope_note": "每日公開買賣超前 15 名",
-  "generated_at": "2026-12-23 18:25",
+  "generated_at": "2026-12-23 19:17",
   "days_count": 52,
   "broker_count": 27,
   "sample_warning": false,
@@ -22,6 +22,7 @@
       "t1_avg_ret": -0.54,
       "t3_avg_ret": -1.55,
       "t5_avg_ret": -2.75,
+      "t5_win_rate": 37.5,
       "t5_alpha_pct": -1.05,
       "alpha_pct": -1.05,
       "beat_market_rate": 43.4
@@ -40,6 +41,7 @@
       "t1_avg_ret": -0.43,
       "t3_avg_ret": -1.55,
       "t5_avg_ret": -3.02,
+      "t5_win_rate": 38.2,
       "t5_alpha_pct": -1.25,
       "alpha_pct": -1.25,
       "beat_market_rate": 43.5
@@ -58,6 +60,7 @@
       "t1_avg_ret": -0.34,
       "t3_avg_ret": -1.34,
       "t5_avg_ret": -2.49,
+      "t5_win_rate": 36.0,
       "t5_alpha_pct": -0.68,
       "alpha_pct": -0.68,
       "beat_market_rate": 47.6
@@ -76,6 +79,7 @@
       "t1_avg_ret": -0.43,
       "t3_avg_ret": -1.68,
       "t5_avg_ret": -3.39,
+      "t5_win_rate": 35.5,
       "t5_alpha_pct": -1.67,
       "alpha_pct": -1.67,
       "beat_market_rate": 40.4
@@ -94,6 +98,7 @@
       "t1_avg_ret": -0.6,
       "t3_avg_ret": -1.55,
       "t5_avg_ret": -2.89,
+      "t5_win_rate": 36.4,
       "t5_alpha_pct": -1.14,
       "alpha_pct": -1.14,
       "beat_market_rate": 45.9
@@ -112,6 +117,7 @@
       "t1_avg_ret": -0.6,
       "t3_avg_ret": -1.83,
       "t5_avg_ret": -3.1,
+      "t5_win_rate": 40.3,
       "t5_alpha_pct": -1.27,
       "alpha_pct": -1.27,
       "beat_market_rate": 43.4
@@ -130,6 +136,7 @@
       "t1_avg_ret": -0.88,
       "t3_avg_ret": -2.51,
       "t5_avg_ret": -3.82,
+      "t5_win_rate": 31.7,
       "t5_alpha_pct": -1.9,
       "alpha_pct": -1.9,
       "beat_market_rate": 37.1
@@ -148,6 +155,7 @@
       "t1_avg_ret": -1.0,
       "t3_avg_ret": -2.5,
       "t5_avg_ret": -3.82,
+      "t5_win_rate": 35.8,
       "t5_alpha_pct": -2.03,
       "alpha_pct": -2.03,
       "beat_market_rate": 39.1
@@ -166,6 +174,7 @@
       "t1_avg_ret": -0.29,
       "t3_avg_ret": -1.55,
       "t5_avg_ret": -3.22,
+      "t5_win_rate": 35.6,
       "t5_alpha_pct": -1.41,
       "alpha_pct": -1.41,
       "beat_market_rate": 39.3
@@ -184,6 +193,7 @@
       "t1_avg_ret": -0.46,
       "t3_avg_ret": -1.1,
       "t5_avg_ret": -2.23,
+      "t5_win_rate": 40.2,
       "t5_alpha_pct": -0.67,
       "alpha_pct": -0.67,
       "beat_market_rate": 48.6
@@ -202,6 +212,7 @@
       "t1_avg_ret": -0.4,
       "t3_avg_ret": -1.73,
       "t5_avg_ret": -2.83,
+      "t5_win_rate": 36.4,
       "t5_alpha_pct": -1.32,
       "alpha_pct": -1.32,
       "beat_market_rate": 42.2
@@ -220,6 +231,7 @@
       "t1_avg_ret": -0.71,
       "t3_avg_ret": -1.9,
       "t5_avg_ret": -3.26,
+      "t5_win_rate": 37.4,
       "t5_alpha_pct": -1.5,
       "alpha_pct": -1.5,
       "beat_market_rate": 38.5
@@ -238,6 +250,7 @@
       "t1_avg_ret": -0.72,
       "t3_avg_ret": -2.16,
       "t5_avg_ret": -3.79,
+      "t5_win_rate": 31.9,
       "t5_alpha_pct": -2.16,
       "alpha_pct": -2.16,
       "beat_market_rate": 40.2
@@ -256,6 +269,7 @@
       "t1_avg_ret": -0.35,
       "t3_avg_ret": -1.38,
       "t5_avg_ret": -3.05,
+      "t5_win_rate": 32.8,
       "t5_alpha_pct": -1.4,
       "alpha_pct": -1.4,
       "beat_market_rate": 38.3
@@ -274,6 +288,7 @@
       "t1_avg_ret": -0.83,
       "t3_avg_ret": -1.84,
       "t5_avg_ret": -2.91,
+      "t5_win_rate": 39.0,
       "t5_alpha_pct": -1.29,
       "alpha_pct": -1.29,
       "beat_market_rate": 39.5
@@ -292,6 +307,7 @@
       "t1_avg_ret": -0.46,
       "t3_avg_ret": -1.73,
       "t5_avg_ret": -3.54,
+      "t5_win_rate": 32.7,
       "t5_alpha_pct": -1.79,
       "alpha_pct": -1.79,
       "beat_market_rate": 36.6
@@ -310,6 +326,7 @@
       "t1_avg_ret": -0.42,
       "t3_avg_ret": -1.18,
       "t5_avg_ret": -2.37,
+      "t5_win_rate": 35.8,
       "t5_alpha_pct": -0.76,
       "alpha_pct": -0.76,
       "beat_market_rate": 42.4
@@ -328,6 +345,7 @@
       "t1_avg_ret": -0.54,
       "t3_avg_ret": -0.98,
       "t5_avg_ret": -1.9,
+      "t5_win_rate": 37.6,
       "t5_alpha_pct": -0.52,
       "alpha_pct": -0.52,
       "beat_market_rate": 43.7
@@ -346,6 +364,7 @@
       "t1_avg_ret": -0.47,
       "t3_avg_ret": -1.02,
       "t5_avg_ret": -2.37,
+      "t5_win_rate": 37.4,
       "t5_alpha_pct": -1.0,
       "alpha_pct": -1.0,
       "beat_market_rate": 39.7
@@ -364,6 +383,7 @@
       "t1_avg_ret": -0.31,
       "t3_avg_ret": -0.23,
       "t5_avg_ret": -1.32,
+      "t5_win_rate": 39.1,
       "t5_alpha_pct": 0.17,
       "alpha_pct": 0.17,
       "beat_market_rate": 45.1
@@ -382,6 +402,7 @@
       "t1_avg_ret": -0.33,
       "t3_avg_ret": -1.46,
       "t5_avg_ret": -1.93,
+      "t5_win_rate": 37.2,
       "t5_alpha_pct": -0.57,
       "alpha_pct": -0.57,
       "beat_market_rate": 45.7
@@ -400,6 +421,7 @@
       "t1_avg_ret": -0.89,
       "t3_avg_ret": -1.48,
       "t5_avg_ret": -3.34,
+      "t5_win_rate": 34.2,
       "t5_alpha_pct": -1.81,
       "alpha_pct": -1.81,
       "beat_market_rate": 36.5
@@ -418,6 +440,7 @@
       "t1_avg_ret": -0.66,
       "t3_avg_ret": -1.27,
       "t5_avg_ret": -2.37,
+      "t5_win_rate": 39.9,
       "t5_alpha_pct": -0.75,
       "alpha_pct": -0.75,
       "beat_market_rate": 43.8
@@ -436,6 +459,7 @@
       "t1_avg_ret": -0.81,
       "t3_avg_ret": -2.14,
       "t5_avg_ret": -3.29,
+      "t5_win_rate": 34.4,
       "t5_alpha_pct": -1.88,
       "alpha_pct": -1.88,
       "beat_market_rate": 38.3
@@ -454,6 +478,7 @@
       "t1_avg_ret": -0.51,
       "t3_avg_ret": -1.48,
       "t5_avg_ret": -2.65,
+      "t5_win_rate": 35.5,
       "t5_alpha_pct": -1.35,
       "alpha_pct": -1.35,
       "beat_market_rate": 42.7
@@ -472,6 +497,7 @@
       "t1_avg_ret": -0.78,
       "t3_avg_ret": -2.45,
       "t5_avg_ret": -3.34,
+      "t5_win_rate": 35.1,
       "t5_alpha_pct": -1.88,
       "alpha_pct": -1.88,
       "beat_market_rate": 41.8
@@ -490,6 +516,7 @@
       "t1_avg_ret": -0.92,
       "t3_avg_ret": -2.86,
       "t5_avg_ret": -3.29,
+      "t5_win_rate": 33.6,
       "t5_alpha_pct": -2.59,
       "alpha_pct": -2.59,
       "beat_market_rate": 36.1
