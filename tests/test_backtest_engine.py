@@ -1640,7 +1640,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             }],
         }
         api_doc = run_backtest.build_strategy_scorecard_api(fake_full)
-        self.assertEqual(api_doc["schema_version"], "5.1")
+        self.assertEqual(api_doc["schema_version"], "5.2")
         self.assertEqual(api_doc["strategy_count"], 1)
         st = api_doc["strategies"]["rs_leader_breakout"]
         for k in (
@@ -1713,7 +1713,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "brokers_no_etf": brokers,
         }
         b_api = sync_archive.build_broker_dna_api(report)
-        self.assertEqual(b_api["schema_version"], "5.1")
+        self.assertEqual(b_api["schema_version"], "5.2")
         b_entry = b_api["brokers"]["摩根大通"]
         for k in ("style_tag", "samples", "t5_win_rate", "t5_avg_ret", "t5_alpha_pct", "alpha_pct", "beat_market_rate"):
             self.assertIn(k, b_entry)
@@ -2245,6 +2245,212 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(by_sec["半導體業"]["t5_win_rate"], 100.0)
         self.assertEqual(by_sec["生技醫療業"]["t5_samples"], 1)
         self.assertTrue(by_sec["生技醫療業"]["low_sample"])
+
+    # ==================== v5.2 2019 疫情前起算・8 年長週期升級 ====================
+
+    def test_v52_backfill_start_date_and_days_compat(self) -> None:
+        """v5.2: backfill_history 支援 --start-date 2019-01-01 並向下相容 --days 與 --lookback-days。"""
+        import tempfile
+        from datetime import date
+
+        end_dt = date(2026, 12, 23)
+        self.assertEqual(
+            backfill_history.resolve_backfill_start_date("backfill", end_dt, "2019-01-01", 1825),
+            date(2019, 1, 1),
+        )
+        self.assertEqual(
+            backfill_history.resolve_backfill_start_date("backfill", end_dt, "none", 365),
+            date(2025, 12, 23),
+        )
+        self.assertEqual(
+            backfill_history.resolve_backfill_start_date("daily", end_dt, "2019-01-01", 1825),
+            date(2026, 11, 18),
+        )
+
+        retry, heal, regular = backfill_history.build_backfill_candidates(
+            start_date=date(2019, 1, 1),
+            end_date=date(2019, 1, 4),
+            complete_dates={"2019-01-04"},
+            holidays={"2019-01-01"},
+            failed_dates={"2019-01-03"},
+            incomplete_map={"2019-01-02": "上櫃檔數過少"},
+            mode="backfill",
+        )
+        self.assertEqual([d.isoformat() for d in retry], ["2019-01-03"])
+        self.assertEqual([d.isoformat() for d in heal], ["2019-01-02"])
+        self.assertEqual(regular, [])
+
+        # 驗證 CLI --days 向下相容別名與 --start-date 優先權
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            hdir = tmp / "history"
+            hdir.mkdir(parents=True)
+            status_file = tmp / "added.txt"
+            with patch.object(backfill_history, "HISTORY_DIR", hdir), \
+                 patch.object(backfill_history, "HOLIDAYS_FILE", hdir / "holidays.json"), \
+                 patch.object(backfill_history, "FAILED_FILE", hdir / "failed_dates.json"), \
+                 patch.object(backfill_history, "collect_one_day", return_value=(None, "holiday")) as mock_collect, \
+                 patch.object(sys, "argv", [
+                     "backfill_history.py", "--mode", "backfill", "--days", "30",
+                     "--start-date", "2019-01-01", "--max-days", "0",
+                     "--write-status-file", str(status_file),
+                 ]):
+                backfill_history.main()
+            mock_collect.assert_not_called()
+            self.assertEqual(status_file.read_text(encoding="utf-8").strip(), "0")
+
+    def test_v52_backfill_2019_holidays_recorded_without_circuit_breaker(self) -> None:
+        """v5.2: 連假期間雙交易所回傳空資料時，連續 7 日皆記為 holiday 且不觸發連續失敗熔斷。"""
+        import json
+        import tempfile
+        from datetime import date, datetime
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            hdir = tmp / "history"
+            hdir.mkdir(parents=True)
+            status_file = tmp / "added.txt"
+            good_rows = [
+                [f"{1100 + i}", "上市測試", "TWSE", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 50, 5.0]
+                for i in range(520)
+            ]
+            # 2019-02-01 (週五交易日) ~ 2019-02-12 (週二)，中間含 7 個平日休市 (模擬連假連續 7 天)
+            holiday_isos = {
+                "2019-02-04", "2019-02-05", "2019-02-06", "2019-02-07", "2019-02-08",
+                "2019-02-11", "2019-02-12",
+            }
+            complete_after = {
+                "2019-02-13", "2019-02-14", "2019-02-15",
+                "2019-02-18", "2019-02-19", "2019-02-20", "2019-02-21", "2019-02-22",
+            }
+            seen: list[str] = []
+
+            def fake_collect(_sess, dt, with_extra=True):
+                iso = dt.isoformat()
+                seen.append(iso)
+                if iso in holiday_isos:
+                    return (None, "holiday")
+                return (good_rows, "ok")
+
+            class _FakeNow:
+                @classmethod
+                def now(cls, tz=None):
+                    return datetime(2019, 2, 22, 22, 0, tzinfo=tz)
+
+            with patch.object(backfill_history, "HISTORY_DIR", hdir), \
+                 patch.object(backfill_history, "HOLIDAYS_FILE", hdir / "holidays.json"), \
+                 patch.object(backfill_history, "FAILED_FILE", hdir / "failed_dates.json"), \
+                 patch.object(backfill_history, "scan_existing_and_incomplete_dates", return_value=(complete_after, {})), \
+                 patch.object(backfill_history, "collect_one_day", side_effect=fake_collect), \
+                 patch.object(backfill_history, "datetime", _FakeNow), \
+                 patch.object(sys, "argv", [
+                     "backfill_history.py", "--mode", "backfill", "--start-date", "2019-02-01",
+                     "--max-days", "1", "--with-extra", "--write-status-file", str(status_file),
+                 ]):
+                backfill_history.main()
+
+            saved_holidays = set(json.loads((hdir / "holidays.json").read_text(encoding="utf-8")))
+            saved_failed = json.loads((hdir / "failed_dates.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved_failed, [])
+            self.assertTrue(holiday_isos.issubset(saved_holidays))
+            self.assertEqual(status_file.read_text(encoding="utf-8").strip(), "1")
+            self.assertIn("2019-02-01", seen)
+
+    def test_v52_tpex_quotes_17col_2019_and_19col_2021_compat(self) -> None:
+        """v5.2: TPEx dailyQuotes 動態欄位對齊須同時相容 2019 (17欄) 與 2021 (19欄)，並拒收日期不符回應。"""
+        from datetime import date
+
+        payload_2019 = {
+            "date": "20190102",
+            "tables": [{
+                "fields": [
+                    "代號", "名稱", "收盤", "漲跌", "開盤", "最高", "最低", "均價", "成交股數",
+                    "成交金額(元)", "成交筆數", "最後買價", "最後賣價", "發行股數", "次日 參考價",
+                    "次日 漲停價", "次日 跌停價",
+                ],
+                "data": [[
+                    "6488", "環球晶", "273.00", "-13.00", "286.00", "286.00", "273.00", "279.0",
+                    "9,664,000", "2,700,000,000", "8,000", "272.50", "273.00", "437,250,000",
+                    "273.00", "300.00", "246.00",
+                ]],
+            }],
+        }
+        payload_2021 = {
+            "date": "20210512",
+            "tables": [{
+                "fields": [
+                    "代號", "名稱", "收盤", "漲跌", "開盤", "最高", "最低", "均價", "成交股數",
+                    "成交金額(元)", "成交筆數", "最後買價", "最後買量(千股)", "最後賣價",
+                    "最後賣量(千股)", "發行股數", "次日 參考價", "次日 漲停價", "次日 跌停價",
+                ],
+                "data": [[
+                    "6488", "環球晶", "650.00", "-28.00", "678.00", "706.00", "621.00", "655.0",
+                    "8,904,000", "5,800,000,000", "12,000", "649.00", "3", "650.00", "5",
+                    "437,250,000", "650.00", "715.00", "585.00",
+                ]],
+            }],
+        }
+        with patch.object(backfill_history, "fetch_json_with_status", return_value=("ok", payload_2019)):
+            q19, st19 = backfill_history.fetch_tpex_quotes_with_status(unittest.mock.MagicMock(), date(2019, 1, 2))
+        self.assertEqual(st19, "ok")
+        self.assertEqual(q19["6488"], {"name": "環球晶", "market": "TPEx", "o": 286.0, "h": 286.0, "l": 273.0, "c": 273.0, "vol": 9664})
+
+        with patch.object(backfill_history, "fetch_json_with_status", return_value=("ok", payload_2021)):
+            q21, st21 = backfill_history.fetch_tpex_quotes_with_status(unittest.mock.MagicMock(), date(2021, 5, 12))
+        self.assertEqual(st21, "ok")
+        self.assertEqual(q21["6488"]["vol"], 8904)
+        self.assertEqual(q21["6488"]["c"], 650.0)
+
+        with patch.object(backfill_history, "fetch_json_with_status", return_value=("ok", payload_2021)):
+            q_bad, st_bad = backfill_history.fetch_tpex_quotes_with_status(unittest.mock.MagicMock(), date(2019, 1, 2))
+        self.assertEqual(st_bad, "error")
+        self.assertEqual(q_bad, {})
+
+    def test_v52_fetch_corp_actions_2019_default_and_auto_full_vs_incremental(self) -> None:
+        """v5.2: fetch_corp_actions 預設 2019 起算，且既有最早年份 > 2019 時自動切回全量補齊。"""
+        self.assertEqual(fetch_corp_actions.ENGINE_VERSION, "5.2")
+        self.assertEqual(fetch_corp_actions.DEFAULT_START_YEAR, 2019)
+
+        existing_5y = [{"date": f"{y}-07-01"} for y in (2022, 2023, 2024, 2025, 2026)]
+        yrs_full, lbl_full = fetch_corp_actions.determine_fetch_years(existing_5y, 2019, 2026, incremental=True)
+        self.assertEqual(yrs_full, [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026])
+        self.assertIn("全量補齊", lbl_full)
+
+        existing_8y = [{"date": f"{y}-07-01"} for y in range(2019, 2027)]
+        yrs_inc, lbl_inc = fetch_corp_actions.determine_fetch_years(existing_8y, 2019, 2026, incremental=True)
+        self.assertEqual(yrs_inc, [2025, 2026])
+        self.assertIn("增量更新", lbl_inc)
+
+        yrs_empty, _ = fetch_corp_actions.determine_fetch_years([], 2019, 2026, incremental=True)
+        self.assertEqual(yrs_empty, [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026])
+
+    def test_v52_scorecard_api_span_years_and_backward_compat_keys(self) -> None:
+        """v5.2: compute_span_years 正確計算 5.0 / 8.0 年，scorecard API 保留 benchmark_5y_pct 並新增 span_years / benchmark_total_pct。"""
+        self.assertEqual(run_backtest.ENGINE_VERSION, "5.2")
+        self.assertEqual(run_backtest.compute_span_years(["2021-12-21", "2026-12-23"], 1214), 5.0)
+        self.assertEqual(run_backtest.compute_span_years(["2019-01-02", "2026-12-23"], 1937), 8.0)
+
+        fake_8y = {
+            "engine_version": "5.2",
+            "data_version": "2.0",
+            "generated_at": "2026-12-23 22:50",
+            "days_count": 1937,
+            "date_range": ["2019-01-02", "2026-12-23"],
+            "current_regime": "bull",
+            "current_regime_zh": "多頭",
+            "benchmark_total_ret": 118.4,
+            "config": self.cfg,
+            "strategies": [],
+        }
+        api_8y = run_backtest.build_strategy_scorecard_api(fake_8y)
+        self.assertEqual(api_8y["schema_version"], "5.2")
+        self.assertEqual(api_8y["span_years"], 8.0)
+        self.assertEqual(api_8y["benchmark_5y_pct"], 118.4)
+        self.assertEqual(api_8y["benchmark_total_pct"], 118.4)
+        self.assertEqual(api_8y["benchmark_total_ret"], 118.4)
+
+        idx_doc, _, _ = run_backtest.build_split_outputs(fake_8y)
+        self.assertEqual(idx_doc["span_years"], 8.0)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """
-軌道 A（v4.3 數據真相止血與上櫃當沖輕量補丁版）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動回補腳本（免金鑰）
-v4.3 關鍵升級：
-  1. 封堵上櫃時空穿越毒資料（P0-1）：移除失效的 stk_quote_result.php fallback，所有 TWSE/TPEx 端點強制驗證回傳日期 resp_date == dt
-  2. 擴充 is_day_incomplete() 納入 TPEx 檢核（檔數、三大法人、融資融券），並新增跨日上櫃異常跳空偵測（精準捕獲污染日）
-  3. 修復 fetch_tpex_daytrade()（P0-4）：改採 POST + type=Daily，正確讀取 tables[1] 個股明細並核對日期
-  4. 新增輕量單欄補丁模式 --patch-tpex-dt：每天僅打 1 支 TPEx intraday/stat 補寫第 15/16 欄，搭配時間預算安全存檔
-  5. 維持 v4.0～v4.2 自營商恆等式 d = tot - f - t、21:00 切點、嚴格區分休市與失敗、時間預算與熔斷機制
+軌道 A（v5.2 8 年長週期 2019–2026 回補、自癒與上櫃當沖輕量補丁版）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動回補腳本（免金鑰）
+v5.2 關鍵升級：
+  1. 新增 --start-date YYYY-MM-DD（預設支援自 2019-01-01 疫情前起算回補 8 年無倖存偏差長週期，保留 --lookback-days / --days 向下相容）
+  2. TPEx dailyQuotes 動態欄位對齊（同時相容 2019–2020 年 17 欄與 2021+ 年 19 欄格式），並嚴格維持 resp_date == dt 零時空穿越鐵律
+  3. 維持 v4.3～v5.1 自營商恆等式 d = tot - f - t、21:00 切點、嚴格區分休市與失敗、時間預算、連續失敗熔斷與 --patch-tpex-dt 輕量單欄補丁
 """
 
 from __future__ import annotations
@@ -23,13 +21,14 @@ from typing import Any
 
 import requests
 
+ENGINE_VERSION = "5.2"
 TZ_TW = timezone(timedelta(hours=8))
 ROOT_DIR = Path(__file__).resolve().parent.parent
 HISTORY_DIR = ROOT_DIR / "data" / "history"
 HOLIDAYS_FILE = HISTORY_DIR / "holidays.json"
 FAILED_FILE = HISTORY_DIR / "failed_dates.json"
 
-# 台灣證交所 2022～2026 官方休市日（支援 5 年跨多空回補，避免舊國定假日卡在 failed_dates 重複白跑）
+# 台灣證交所 2022～2026 官方休市日（2019～2021 國定假日於回補時由雙交易所空資料自動寫入 holidays.json）
 KNOWN_TW_HOLIDAYS: set[str] = {
     # 2022 年
     "2022-01-27", "2022-01-28", "2022-01-31", "2022-02-01", "2022-02-02",
@@ -444,9 +443,22 @@ def fetch_twse_daytrade(session: requests.Session, dt: date) -> dict[str, int]:
     return res
 
 
+def _find_col_idx(fields: list[Any], names: tuple[str, ...], fallback: int) -> int:
+    norm = [str(f).strip() for f in (fields or [])]
+    for kw in names:
+        for i, f_name in enumerate(norm):
+            if f_name == kw:
+                return i
+    for kw in names:
+        for i, f_name in enumerate(norm):
+            if kw in f_name:
+                return i
+    return fallback
+
+
 # ---------------- TPEx 上櫃抓取 ----------------
 def fetch_tpex_quotes_with_status(session: requests.Session, dt: date) -> tuple[dict[str, dict[str, Any]], str]:
-    """回傳 (quotes_dict, status)，status 為 'ok' | 'empty' | 'error'。v4.3 移除失效舊端點並強制核對日期。"""
+    """回傳 (quotes_dict, status)，status 為 'ok' | 'empty' | 'error'。v5.2 動態對齊欄位以同時相容 2019–2020 (17欄) 與 2021+ (19欄)，並強制核對日期。"""
     ymd_slash = dt.strftime("%Y/%m/%d")
     status, data = fetch_json_with_status(
         session,
@@ -457,8 +469,10 @@ def fetch_tpex_quotes_with_status(session: requests.Session, dt: date) -> tuple[
         return {}, "error"
 
     resp_iso = extract_response_date_iso(data)
+    fields: list[Any] = []
     rows = []
     if "tables" in data and data["tables"]:
+        fields = data["tables"][0].get("fields") or []
         rows = data["tables"][0].get("data") or []
     elif "aaData" in data:
         rows = data.get("aaData") or []
@@ -472,22 +486,32 @@ def fetch_tpex_quotes_with_status(session: requests.Session, dt: date) -> tuple[
             return {}, "error"
         return {}, "empty"
 
+    i_code = _find_col_idx(fields, ("代號", "股票代號"), 0)
+    i_name = _find_col_idx(fields, ("名稱", "股票名稱"), 1)
+    i_close = _find_col_idx(fields, ("收盤", "收盤價"), 2)
+    i_open = _find_col_idx(fields, ("開盤", "開盤價"), 4)
+    i_high = _find_col_idx(fields, ("最高", "最高價"), 5)
+    i_low = _find_col_idx(fields, ("最低", "最低價"), 6)
+    i_vol = _find_col_idx(fields, ("成交股數",), 8)
+    min_req = max(i_code, i_name, i_close, i_open, i_high, i_low) + 1
+
     result: dict[str, dict[str, Any]] = {}
     for r in rows:
-        if len(r) < 8:
+        if len(r) < max(8, min_req):
             continue
-        code = str(r[0]).strip()
+        code = str(r[i_code]).strip()
         if not is_target_security(code):
             continue
-        c, o, h, l = parse_float(r[2]), parse_float(r[4]), parse_float(r[5]), parse_float(r[6])
-        vol_shares = parse_int(r[8] if len(r) > 8 else r[7])
+        c, o, h, l = parse_float(r[i_close]), parse_float(r[i_open]), parse_float(r[i_high]), parse_float(r[i_low])
+        vol_idx = i_vol if len(r) > i_vol else (7 if (not fields and len(r) == 8) else -1)
+        vol_shares = parse_int(r[vol_idx]) if vol_idx >= 0 else 0
         if c is None or c <= 0:
             continue
         o = c if (o is None or o <= 0) else o
         h = max(o, c) if (h is None or h <= 0) else h
         l = min(o, c) if (l is None or l <= 0) else l
         result[code] = {
-            "name": str(r[1]).strip(),
+            "name": str(r[i_name]).strip(),
             "market": "TPEx",
             "o": round(o, 2),
             "h": round(h, 2),
@@ -930,11 +954,68 @@ def patch_tpex_daytrade_history(
     return patched
 
 
+def resolve_backfill_start_date(
+    mode: str,
+    end_date: date,
+    start_date_arg: str = "",
+    lookback_days: int = 1825,
+) -> date:
+    """決定回補起始日：daily 模式固定近 35 日；backfill 模式優先採用 --start-date，否則退回 --lookback-days/--days。"""
+    if mode == "daily":
+        return end_date - timedelta(days=35)
+    raw = str(start_date_arg or "").strip()
+    if raw and raw.lower() != "none":
+        parsed = date.fromisoformat(raw)
+        return min(parsed, end_date)
+    return end_date - timedelta(days=max(30, int(lookback_days)))
+
+
+def build_backfill_candidates(
+    start_date: date,
+    end_date: date,
+    complete_dates: set[str],
+    holidays: set[str],
+    failed_dates: set[str],
+    incomplete_map: dict[str, str],
+    mode: str = "backfill",
+) -> tuple[list[date], list[date], list[date]]:
+    """建立待處理日期佇列，回傳 (retry_candidates, heal_candidates, regular_candidates)。"""
+    retry_candidates: list[date] = []
+    heal_candidates: list[date] = []
+    regular_candidates: list[date] = []
+
+    cur = end_date
+    while cur >= start_date:
+        if cur.weekday() < 5:
+            iso = cur.isoformat()
+            if iso not in complete_dates and iso not in holidays:
+                if iso in failed_dates:
+                    retry_candidates.append(cur)
+                elif iso in incomplete_map:
+                    heal_candidates.append(cur)
+                else:
+                    regular_candidates.append(cur)
+        cur -= timedelta(days=1)
+
+    if mode == "backfill":
+        seen_dates = set(retry_candidates) | set(heal_candidates)
+        for iso in sorted(incomplete_map.keys(), reverse=True):
+            if iso in holidays:
+                continue
+            dt_inc = date.fromisoformat(iso)
+            if dt_inc not in seen_dates and dt_inc <= end_date:
+                heal_candidates.append(dt_inc)
+                seen_dates.add(dt_inc)
+
+    return retry_candidates, heal_candidates, regular_candidates
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="台股上市櫃日K、三大法人、融資融券與當沖比自動回補、自癒與當沖補丁 (v4.3)")
+    parser = argparse.ArgumentParser(description=f"台股上市櫃日K、三大法人、融資融券與當沖比自動回補、自癒與當沖補丁 (v{ENGINE_VERSION})")
     parser.add_argument("--mode", choices=["backfill", "daily"], default="backfill")
     parser.add_argument("--max-days", type=int, default=18, help="本次最多處理幾個交易日")
-    parser.add_argument("--lookback-days", type=int, default=1825, help="往回追溯日曆天數")
+    parser.add_argument("--start-date", type=str, default="", help="最早回補起始日 YYYY-MM-DD（優先於 --lookback-days/--days，例如 2019-01-01）")
+    parser.add_argument("--lookback-days", "--days", dest="lookback_days", type=int, default=1825, help="往回追溯日曆天數（向下相容 --days）")
     parser.add_argument("--with-extra", action="store_true", help="同步抓取融資融券與當沖比")
     parser.add_argument("--patch-tpex-dt", action="store_true", help="輕量單欄補齊歷史月檔缺漏之上櫃當沖（每日僅 1 支 API）")
     parser.add_argument("--max-minutes", type=float, default=18.0, help="單次執行時間預算（分鐘），超時前主動存檔結束避免被排程中斷")
@@ -954,8 +1035,12 @@ def main() -> None:
     # 台灣時間 21:00 後三大法人＋融資融券＋當沖比才全數公告，避免 17:00 抓到 0 籌碼半殘日
     end_date = now_tw.date() if now_tw.hour >= 21 else (now_tw.date() - timedelta(days=1))
 
-    lookback = 35 if args.mode == "daily" else max(30, args.lookback_days)
-    start_date = end_date - timedelta(days=lookback)
+    start_date = resolve_backfill_start_date(
+        mode=args.mode,
+        end_date=end_date,
+        start_date_arg=args.start_date,
+        lookback_days=args.lookback_days,
+    )
 
     complete_dates, incomplete_map = scan_existing_and_incomplete_dates(require_extra=args.with_extra)
     holidays = load_json_set(HOLIDAYS_FILE)
@@ -970,32 +1055,15 @@ def main() -> None:
         print(f"已自動將 {len(migrated)} 個已知台灣官方休市日從重試清單移入 holidays.json。")
     holidays |= (KNOWN_TW_HOLIDAYS - complete_dates)
 
-    retry_candidates: list[date] = []
-    heal_candidates: list[date] = []
-    regular_candidates: list[date] = []
-
-    cur = end_date
-    while cur >= start_date:
-        if cur.weekday() < 5:
-            iso = cur.isoformat()
-            if iso not in complete_dates and iso not in holidays:
-                if iso in failed_dates:
-                    retry_candidates.append(cur)
-                elif iso in incomplete_map:
-                    heal_candidates.append(cur)
-                else:
-                    regular_candidates.append(cur)
-        cur -= timedelta(days=1)
-
-    if args.mode == "backfill":
-        seen_dates = set(retry_candidates) | set(heal_candidates)
-        for iso in sorted(incomplete_map.keys(), reverse=True):
-            if iso in holidays:
-                continue
-            dt_inc = date.fromisoformat(iso)
-            if dt_inc not in seen_dates and dt_inc <= end_date:
-                heal_candidates.append(dt_inc)
-                seen_dates.add(dt_inc)
+    retry_candidates, heal_candidates, regular_candidates = build_backfill_candidates(
+        start_date=start_date,
+        end_date=end_date,
+        complete_dates=complete_dates,
+        holidays=holidays,
+        failed_dates=failed_dates,
+        incomplete_map=incomplete_map,
+        mode=args.mode,
+    )
 
     candidates = retry_candidates + heal_candidates + regular_candidates
 
