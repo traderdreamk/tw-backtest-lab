@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.0）：官方 5 年上市櫃除權息與減資恢復買賣事件抓取腳本（100% 免費官方 API）
+軌道 A（v5.0.1）：官方 5 年上市櫃除權息與減資恢復買賣事件抓取腳本（100% 免費官方 API）
 
 抓取 4 支官方端點（一律逐年抓取避免逾時）：
   1. 證交所除權息結果：GET  https://www.twse.com.tw/rwd/zh/exRight/TWT49U
@@ -28,7 +28,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.0"
+ENGINE_VERSION = "5.0.1"
 SCHEMA_VERSION = "1.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -598,7 +598,7 @@ def main() -> None:
     default_end = now_tw.year
     default_start = default_end - 4
 
-    parser = argparse.ArgumentParser(description="抓取官方上市櫃除權息與減資恢復買賣事件 (v4.4)")
+    parser = argparse.ArgumentParser(description=f"抓取官方上市櫃除權息與減資恢復買賣事件 (v{ENGINE_VERSION})")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="輸出 JSON 路徑")
     parser.add_argument("--start-year", type=int, default=default_start, help="起始西元年（預設當年-4）")
     parser.add_argument("--end-year", type=int, default=default_end, help="結束西元年（預設當年）")

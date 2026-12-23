@@ -123,14 +123,14 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (v5.0)
-test("version 5.0 is synchronized across frontend and backend files", () => {
-  assert.match(indexHtml, /v5\.0/);
-  assert.match(appJs, /v5\.0/);
-  assert.match(demoJs, /engine_version:\s*"5\.0"/);
-  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.0"/);
-  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.0"/);
-  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.0"/);
+// 4. 版本同步檢查 (v5.0.1)
+test("version 5.0.1 is synchronized across frontend and backend files", () => {
+  assert.match(indexHtml, /v5\.0\.1/);
+  assert.match(appJs, /v5\.0\.1/);
+  assert.match(demoJs, /engine_version:\s*"5\.0\.1"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.0\.1"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.0\.1"/);
+  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.0\.1"/);
 });
 
 // 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
@@ -159,6 +159,7 @@ test("app.js exposes __TW_LAB_TEST_API__", () => {
     "formatPositionQty",
     "parseOptionalNum",
     "isLimitUpHindsightStrat",
+    "usesPostCloseDataStrat",
     "loadTrackAData",
     "ensureStrategyDetail",
     "ensurePortfolioData",
@@ -295,16 +296,17 @@ test("normalizeYearlyRow expands compact v4.4 tuple with yearly_benchmark", () =
   });
 });
 
-// 8. 離線 demo_bundle.js 完整性 (v5.0)
-test("demo_bundle.js matches v5.0 16-strategy schema with RS strategies, FDR, correlation_matrix, and Track B alpha", () => {
+// 8. 離線 demo_bundle.js 完整性 (v5.0.1)
+test("demo_bundle.js matches v5.0.1 16-strategy schema with RS strategies, post-close flags, FDR, correlation_matrix, and Track B alpha", () => {
   const win = loadDemoBundle();
   const a = win.DEMO_TRACK_A;
-  assert.equal(a.engine_version, "5.0");
+  assert.equal(a.engine_version, "5.0.1");
+  assert.equal(a.current_regime, "bear");
   assert.equal(a.strategies.length, 16);
   assert.ok(a.strategies[0].horizons["T+20"], "Missing T+20 in DEMO_TRACK_A");
   assert.ok(Array.isArray(a.strategies[0].horizons["T+5"].yearly_stats) && a.strategies[0].horizons["T+5"].yearly_stats.length >= 5);
   assert.ok(a.strategies[0].horizons_r7105["T+5"].recent_trades[0].legs.length === 2);
-  assert.equal(win.DEMO_SANDBOX.engine_version, "5.0");
+  assert.equal(win.DEMO_SANDBOX.engine_version, "5.0.1");
   assert.equal(win.DEMO_SANDBOX.trading_days, 90);
   const byId = Object.fromEntries(a.strategies.map((s) => [s.id, s]));
   assert.ok(byId.rs_leader_breakout, "Missing rs_leader_breakout in DEMO_TRACK_A");
@@ -312,14 +314,19 @@ test("demo_bundle.js matches v5.0 16-strategy schema with RS strategies, FDR, co
   assert.equal(byId.main_first_limit.limit_up_hindsight, true);
   assert.equal(byId.main_all_limit.limit_up_hindsight, true);
   assert.equal(byId.road_vol_ma5.limit_up_hindsight, false);
+  assert.equal(byId.road_vol_ma5.uses_post_close_data, false);
+  assert.equal(byId.rs_leader_breakout.uses_post_close_data, true);
+  assert.equal(byId.rs_leader_breakout.horizons_r7105["T+5"].post_close_lookahead, true);
+  assert.equal(byId.rs_leader_breakout.horizons["T+5"].post_close_lookahead, false);
   assert.ok(a.portfolio && a.portfolio.correlation_matrix && a.portfolio.annual_vol);
   assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 16);
-  assert.equal(win.DEMO_TRACK_B.engine_version, "5.0");
+  assert.equal(win.DEMO_TRACK_B.engine_version, "5.0.1");
+  assert.ok(typeof win.DEMO_TRACK_B.brokers_no_etf[0].t5_win_rate === "number");
   assert.ok(win.DEMO_TRACK_B.limit_up_broker_compare.length === 3);
   assert.ok(win.DEMO_TRACK_B.derivatives_env && win.DEMO_TRACK_B.sbl_tracker);
 });
 
-// 9. v5.0 自營風控徽章、Risk Parity 配置器、低相關精選與分點 Alpha 排序
+// 9. v5.0 / v5.0.1 自營風控徽章、Risk Parity 配置器、低相關精選、盤後前視揭露與分點 Alpha 排序
 test("statGradeBadgeHtml renders all 4 FDR grades and escapes unsafe strings", () => {
   assert.match(api.statGradeBadgeHtml("robust", 0.012), /穩健/);
   assert.match(api.statGradeBadgeHtml("pass", 0.03), /通過/);
@@ -374,6 +381,61 @@ test("sortBrokers sorts by t5_alpha, t5_ret, and buy_events with nulls last", ()
   assert.deepEqual(api.sortBrokers(rows, "t5_alpha").map((r) => r.name), ["A", "C", "B"]);
   assert.deepEqual(api.sortBrokers(rows, "t5_ret").map((r) => r.name), ["C", "B", "A"]);
   assert.deepEqual(api.sortBrokers(rows, "buy_events").map((r) => r.name), ["C", "B", "A"]);
+});
+
+// 10. v5.0.1 盤後籌碼前視揭露、Risk Parity / Low-Corr 邊界與行動裝置相關性矩陣保護
+test("usesPostCloseDataStrat accurately separates pure price/volume vs post-close chip strategies", () => {
+  assert.equal(api.usesPostCloseDataStrat({ id: "main_vol_attack" }), false);
+  assert.equal(api.usesPostCloseDataStrat({ id: "road_vol_ma5" }), false);
+  assert.equal(api.usesPostCloseDataStrat({ id: "rs_leader_breakout" }), true);
+  assert.equal(api.usesPostCloseDataStrat({ id: "road_healthy_turnover" }), true);
+  assert.equal(api.usesPostCloseDataStrat({ id: "custom_strat", uses_post_close_data: true }), true);
+  assert.equal(api.usesPostCloseDataStrat({ id: "rs_leader_breakout", uses_post_close_data: false }), false);
+});
+
+test("frontend discloses r7105 post-close look-ahead bias and uses sticky column for 16x16 heatmap", () => {
+  assert.match(indexHtml, /含盤後籌碼前視/);
+  assert.match(appJs, /含盤後籌碼前視/);
+  assert.match(appJs, /sticky left-0 z-10/);
+  assert.match(appJs, /皆為負夏普/);
+});
+
+test("computePortfolioWeights guards against zero, NaN, and Infinity volatilities", () => {
+  const sids = ["z1", "z2", "z3"];
+  const allBad = api.computePortfolioWeights(sids, {}, "risk_parity", { z1: 0, z2: NaN, z3: Infinity });
+  assert.ok(Math.abs(sids.reduce((a, k) => a + allBad[k], 0) - 1.0) < 1e-9);
+  assert.ok(Math.abs(allBad.z1 - 1 / 3) < 1e-9);
+
+  const partial = api.computePortfolioWeights(["good", "bad"], {}, "risk_parity", { good: 15, bad: NaN });
+  assert.equal(partial.good, 1.0);
+  assert.equal(partial.bad, 0.0);
+});
+
+test("selectLowCorrPack handles all-negative Sharpe, NaN Sharpe, and missing correlation pairs", () => {
+  const strats = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
+  const sharpeMap = { a: -1.1, b: -1.5, c: NaN, d: -2.0 };
+  const corr = {
+    a: { a: 1, b: 0.2, d: 0.1 },
+    b: { a: 0.2, b: 1, d: 0.15 },
+    d: { a: 0.1, b: 0.15, d: 1 },
+    // c deliberately missing from corrMatrix -> conservatively treated as 1.0, not 0
+  };
+  const picked = Array.from(api.selectLowCorrPack(strats, corr, sharpeMap, { maxCorr: 0.35, minCount: 3, maxCount: 4 }));
+  assert.deepEqual(picked, ["a", "b", "d"]);
+});
+
+test("calcPortfolioStats resists NaN and missing daily return entries without NaN output", () => {
+  const st = api.calcPortfolioStats(
+    ["s1", "s2"],
+    { s1: 0.5, s2: 0.5 },
+    { s1: [1.0, NaN, 0.5, -0.3, 0.8], s2: [0.2, 0.4, undefined, -0.1] },
+    [0.1, NaN, 0.2, -0.1, 0.0],
+    1.5,
+  );
+  assert.ok(Number.isFinite(st.totalRet));
+  assert.ok(Number.isFinite(st.cagr));
+  assert.ok(Number.isFinite(st.sharpe));
+  assert.ok(Number.isFinite(st.maxDd));
 });
 
 async function runAsyncTests() {

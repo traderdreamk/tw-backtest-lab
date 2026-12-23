@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.0 法人自營交易室級量化研究站）：寫實台股策略回測引擎
-v5.0 關鍵升級：
+軌道 A（v5.0.1 法人自營交易室級量化研究站・深度檢修收官版）：寫實台股策略回測引擎
+v5.0.1 關鍵升級：
   1. 原生 5 年零前視每日橫截面 RS Rating (1–99) 評級引擎（0.6*r20 + 0.4*r60 搭配官方除權息減資還原與 ±10.5% 安全網），
      新增 2 組 RS 強勢策略（rs_leader_breakout、rs_pullback_inst），總計 16 組策略（1,440 組合）。
-  2. 自營級風控指標矩陣：Sharpe (Rf=1.5%)、Sortino、Calmar、Expectancy、最長水下天數、最大連敗、
-     平均曝險利用率、年化換手次數、多空狀態機歸因（含總淨損益貢獻）、固定日曆切分 OOS 檢定、
-     Benjamini-Hochberg FDR 多重檢定校正、資金胃納量估算與 1.0x/1.5x/2.0x 滑價壓力測試。
-  3. 產出 16×16 策略日報酬相關性矩陣與各策略年化波動率至 portfolio.json。
-  4. 產出輕量唯讀 API：data/api/strategy_scorecard_api.json 供姊妹主站直接讀取。
+  2. 誠實揭露盤後籌碼前視偏差（uses_post_close_data / post_close_lookahead）：標註 11 組盤後三大法人／融資／當沖策略
+     於 r7105 T 日 13:30 收盤進場模式之盤後前視風險，並在跨站 API best_verified 中嚴格排除前視組合。
+  3. 修正 r7105 固定基準本金滑價壓力測試縮放公式、t 檢定 p-value 採未捨入 t 值計算，以及減資後 20 日內還原價訊號防呆。
+  4. 升級輕量唯讀 API（data/api/strategy_scorecard_api.json，< 50 KB）：新增頂層 current_regime、benchmark_5y_pct，
+     以及各策略 strict_baseline、best_verified 與 current_regime_fit 供姊妹主站 v7.6 直接串接。
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "5.0"
+ENGINE_VERSION = "5.0.1"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -36,17 +36,30 @@ INDEX_FILE = RESULTS_DIR / "summary_index.json"
 PORTFOLIO_FILE = RESULTS_DIR / "portfolio.json"
 SANDBOX_FILE = RESULTS_DIR / "sandbox_pool.json"
 
-HORIZON_BUCKET_KEYS: tuple[str, ...] = (
-    "horizons", "horizons_filtered",
-    "horizons_10m", "horizons_10m_filtered",
-    "horizons_research", "horizons_research_filtered",
-    "horizons_trailing", "horizons_trailing_filtered",
-    "horizons_trailing_10m", "horizons_trailing_10m_filtered",
-    "horizons_trailing_research", "horizons_trailing_research_filtered",
-    "horizons_r7105", "horizons_r7105_filtered",
-    "horizons_r7105_10m", "horizons_r7105_10m_filtered",
-    "horizons_r7105_research", "horizons_r7105_research_filtered",
+HORIZON_BUCKET_SPECS: tuple[tuple[str, str, str, bool], ...] = (
+    ("horizons", "whole_lot", "fixed", False),
+    ("horizons_filtered", "whole_lot", "fixed", True),
+    ("horizons_10m", "whole_lot_10m", "fixed", False),
+    ("horizons_10m_filtered", "whole_lot_10m", "fixed", True),
+    ("horizons_research", "research_equal", "fixed", False),
+    ("horizons_research_filtered", "research_equal", "fixed", True),
+    ("horizons_trailing", "whole_lot", "trailing", False),
+    ("horizons_trailing_filtered", "whole_lot", "trailing", True),
+    ("horizons_trailing_10m", "whole_lot_10m", "trailing", False),
+    ("horizons_trailing_10m_filtered", "whole_lot_10m", "trailing", True),
+    ("horizons_trailing_research", "research_equal", "trailing", False),
+    ("horizons_trailing_research_filtered", "research_equal", "trailing", True),
+    ("horizons_r7105", "whole_lot", "r7105", False),
+    ("horizons_r7105_filtered", "whole_lot", "r7105", True),
+    ("horizons_r7105_10m", "whole_lot_10m", "r7105", False),
+    ("horizons_r7105_10m_filtered", "whole_lot_10m", "r7105", True),
+    ("horizons_r7105_research", "research_equal", "r7105", False),
+    ("horizons_r7105_research_filtered", "research_equal", "r7105", True),
 )
+
+HORIZON_BUCKET_KEYS: tuple[str, ...] = tuple(spec[0] for spec in HORIZON_BUCKET_SPECS)
+
+REGIME_ZH_TO_EN: dict[str, str] = {"多頭": "bull", "盤整": "sideways", "空頭": "bear"}
 
 INDEX_KPI_KEYS: tuple[str, ...] = (
     "total_ret_pct", "cagr_pct", "mdd_pct", "calmar_ratio", "sharpe_est",
@@ -90,24 +103,24 @@ DEFAULT_CONFIG = {
 
 STRATEGIES_META = [
     # ---- 主站動能短線組（6 組，參數直接對齊 tw-stock-screener 一鍵策略與交易之路口訣） ----
-    {"id": "main_first_limit", "group": "主站動能", "name": "底部放量首根漲停", "tag": "主站動能", "limit_up_hindsight": True, "desc": "對齊主站 first_limit：當日漲幅 ≥ 9.5% 且前日未漲停（首根）、前日位處近 20 日相對低檔、量 ≥ 1,000 張且量比 ≥ 1.5 倍（依成交值排序）"},
-    {"id": "main_all_limit", "group": "主站動能", "name": "高人氣鎖漲停", "tag": "主站動能", "limit_up_hindsight": True, "desc": "對齊主站 all_limit：當日漲幅 ≥ 9.5% 且收盤鎖死漲停、成交值 ≥ 1 億元（依成交值排序，實測 T+1 開盤追強與一字鎖錯過率）"},
-    {"id": "main_vol_attack", "group": "主站動能", "name": "放量長紅轉強", "tag": "主站動能", "desc": "對齊主站 vol_attack：當日漲幅 ≥ 4% 收實體紅 K、成交量 ≥ 1,500 張、成交值 ≥ 2 億元、量比 ≥ 1.5 倍（依量比排序）"},
-    {"id": "main_jin_bao_yin", "group": "主站動能", "name": "金包銀續攻", "tag": "主站動能", "desc": "對齊主站 jin_bao_yin：前日強勢長紅（≥ 5%），當日開高洗盤收小黑但死守前日紅 K 上半部與 5 日線、量 ≥ 1,000 張（依成交值排序）"},
-    {"id": "road_vol_ma5", "group": "主站動能", "name": "放量長紅破5MA", "tag": "7-10-5口訣", "desc": "對齊交易之路口訣：股價站上 5/10/20 日線多頭排列、當日放量長紅（漲幅 ≥ 4%、量 ≥ 1,500 張、量比 ≥ 1.5 倍、成交值 ≥ 1.5 億），建議搭配 7-10-5 破 5MA 模式"},
-    {"id": "road_healthy_turnover", "group": "主站動能", "name": "健康換手突破", "tag": "籌碼濾網", "desc": "對齊交易之路濾網：漲幅 3.5%～9.2% 實體紅 K 站上 20 日線、量比 ≥ 1.5 倍且量 ≥ 1,500 張、三大法人買超 > 300 張且當沖比 ≤ 45%（濾除極端過熱當沖踩踏）"},
+    {"id": "main_first_limit", "group": "主站動能", "name": "底部放量首根漲停", "tag": "主站動能", "limit_up_hindsight": True, "uses_post_close_data": False, "desc": "對齊主站 first_limit：當日漲幅 ≥ 9.5% 且前日未漲停（首根）、前日位處近 20 日相對低檔、量 ≥ 1,000 張且量比 ≥ 1.5 倍（依成交值排序）"},
+    {"id": "main_all_limit", "group": "主站動能", "name": "高人氣鎖漲停", "tag": "主站動能", "limit_up_hindsight": True, "uses_post_close_data": False, "desc": "對齊主站 all_limit：當日漲幅 ≥ 9.5% 且收盤鎖死漲停、成交值 ≥ 1 億元（依成交值排序，實測 T+1 開盤追強與一字鎖錯過率）"},
+    {"id": "main_vol_attack", "group": "主站動能", "name": "放量長紅轉強", "tag": "主站動能", "uses_post_close_data": False, "desc": "對齊主站 vol_attack：當日漲幅 ≥ 4% 收實體紅 K、成交量 ≥ 1,500 張、成交值 ≥ 2 億元、量比 ≥ 1.5 倍（依量比排序）"},
+    {"id": "main_jin_bao_yin", "group": "主站動能", "name": "金包銀續攻", "tag": "主站動能", "uses_post_close_data": False, "desc": "對齊主站 jin_bao_yin：前日強勢長紅（≥ 5%），當日開高洗盤收小黑但死守前日紅 K 上半部與 5 日線、量 ≥ 1,000 張（依成交值排序）"},
+    {"id": "road_vol_ma5", "group": "主站動能", "name": "放量長紅破5MA", "tag": "7-10-5口訣", "uses_post_close_data": False, "desc": "對齊交易之路口訣：股價站上 5/10/20 日線多頭排列、當日放量長紅（漲幅 ≥ 4%、量 ≥ 1,500 張、量比 ≥ 1.5 倍、成交值 ≥ 1.5 億），建議搭配 7-10-5 破 5MA 模式"},
+    {"id": "road_healthy_turnover", "group": "主站動能", "name": "健康換手突破", "tag": "籌碼濾網", "uses_post_close_data": True, "desc": "對齊交易之路濾網：漲幅 3.5%～9.2% 實體紅 K 站上 20 日線、量比 ≥ 1.5 倍且量 ≥ 1,500 張、三大法人買超 > 300 張且當沖比 ≤ 45%（濾除極端過熱當沖踩踏）"},
     # ---- 籌碼波段組（8 組） ----
-    {"id": "inst_sync_breakout", "group": "籌碼波段", "name": "土洋合買突破", "tag": "波段主流", "desc": "外資與投信同日淨買超且合計 > 500 張、收紅站上 20 日線、量 > 5 日均量 1.5 倍（日均量 ≥ 1,000 張）"},
-    {"id": "trust_streak_start", "group": "籌碼波段", "name": "投信連買初起", "tag": "認養波段", "desc": "投信連買 ≥ 3 日、收在 20 日線上且乖離率 < 8%（防追高）、成交量 ≥ 800 張"},
-    {"id": "volume_surge_momentum", "group": "籌碼波段", "name": "爆量長紅動能", "tag": "短線追強", "desc": "當日漲幅 4%～8.5%（避開已漲停）、量 ≥ 20 日均量 2.5 倍且 ≥ 2,000 張、創 20 日收盤新高、三大法人買超"},
-    {"id": "foreign_pullback_buy", "group": "籌碼波段", "name": "外資回頭低接", "tag": "均線回測", "desc": "多頭排列（20 日線 > 60 日線）、前 3 日曾拉回但守住 20 日線、當日收紅且外資買超 > 300 張"},
-    {"id": "chip_squeeze_turn", "group": "籌碼波段", "name": "籌碼集中轉強", "tag": "潛伏轉折", "desc": "近 5 日三大法人累計買超 > 1,000 張、近 5 日振幅 < 6%、當日量 > 5 日均量 1.3 倍收紅站上 5/10 日線"},
-    {"id": "triple_inst_resonance", "group": "籌碼波段", "name": "三法人同步起漲", "tag": "強勢共振", "desc": "外資、投信、自營商同日皆為淨買超（合計 > 800 張）、收紅站上 20 日線、成交量 ≥ 1,200 張"},
-    {"id": "quiet_new_high", "group": "籌碼波段", "name": "溫和量創高惜售", "tag": "低滑價波段", "desc": "收盤創近 20 日新高、量比溫和（5 日均量的 0.9～1.8 倍，避開爆量隔日沖）、三大法人淨買超 > 300 張"},
-    {"id": "margin_drop_inst_buy", "group": "籌碼波段", "name": "融資減法人接手", "tag": "籌碼換手", "desc": "單日融資減少 > 100 張（散戶退場）且三大法人淨買超 > 300 張、收紅且成交量 ≥ 800 張（需融資資料）"},
+    {"id": "inst_sync_breakout", "group": "籌碼波段", "name": "土洋合買突破", "tag": "波段主流", "uses_post_close_data": True, "desc": "外資與投信同日淨買超且合計 > 500 張、收紅站上 20 日線、量 > 5 日均量 1.5 倍（日均量 ≥ 1,000 張）"},
+    {"id": "trust_streak_start", "group": "籌碼波段", "name": "投信連買初起", "tag": "認養波段", "uses_post_close_data": True, "desc": "投信連買 ≥ 3 日、收在 20 日線上且乖離率 < 8%（防追高）、成交量 ≥ 800 張"},
+    {"id": "volume_surge_momentum", "group": "籌碼波段", "name": "爆量長紅動能", "tag": "短線追強", "uses_post_close_data": True, "desc": "當日漲幅 4%～8.5%（避開已漲停）、量 ≥ 20 日均量 2.5 倍且 ≥ 2,000 張、創 20 日收盤新高、三大法人買超"},
+    {"id": "foreign_pullback_buy", "group": "籌碼波段", "name": "外資回頭低接", "tag": "均線回測", "uses_post_close_data": True, "desc": "多頭排列（20 日線 > 60 日線）、前 3 日曾拉回但守住 20 日線、當日收紅且外資買超 > 300 張"},
+    {"id": "chip_squeeze_turn", "group": "籌碼波段", "name": "籌碼集中轉強", "tag": "潛伏轉折", "uses_post_close_data": True, "desc": "近 5 日三大法人累計買超 > 1,000 張、近 5 日振幅 < 6%、當日量 > 5 日均量 1.3 倍收紅站上 5/10 日線"},
+    {"id": "triple_inst_resonance", "group": "籌碼波段", "name": "三法人同步起漲", "tag": "強勢共振", "uses_post_close_data": True, "desc": "外資、投信、自營商同日皆為淨買超（合計 > 800 張）、收紅站上 20 日線、成交量 ≥ 1,200 張"},
+    {"id": "quiet_new_high", "group": "籌碼波段", "name": "溫和量創高惜售", "tag": "低滑價波段", "uses_post_close_data": True, "desc": "收盤創近 20 日新高、量比溫和（5 日均量的 0.9～1.8 倍，避開爆量隔日沖）、三大法人淨買超 > 300 張"},
+    {"id": "margin_drop_inst_buy", "group": "籌碼波段", "name": "融資減法人接手", "tag": "籌碼換手", "uses_post_close_data": True, "desc": "單日融資減少 > 100 張（散戶退場）且三大法人淨買超 > 300 張、收紅且成交量 ≥ 800 張（需融資資料）"},
     # ---- RS 強勢組（2 組，v5.0 新增） ----
-    {"id": "rs_leader_breakout", "group": "RS強勢", "name": "RS 90+ 領漲創高", "tag": "RS領漲", "desc": "RS 評級 ≥ 90、收紅創 20 日收盤新高、成交量 ≥ 5 日均量 1.5 倍、三大法人合計買超、有當沖資料時當沖比 < 50%（排除 ETF 與 >10.5% 異常跳空，依法人買超金額排序）"},
-    {"id": "rs_pullback_inst", "group": "RS強勢", "name": "RS 85+ 強勢回檔承接", "tag": "RS回檔承接", "desc": "RS 評級 ≥ 85、前 3 日曾拉回整理且守穩 20 日線（未破月線、乖離 ≤ 8%）、當日收紅站穩 20MA 且外資＋投信合計買超（排除 ETF 與 >10.5% 異常跳空，依法人買超金額排序）"},
+    {"id": "rs_leader_breakout", "group": "RS強勢", "name": "RS 90+ 領漲創高", "tag": "RS領漲", "uses_post_close_data": True, "desc": "RS 評級 ≥ 90、收紅創 20 日收盤新高、成交量 ≥ 5 日均量 1.5 倍、三大法人合計買超、有當沖資料時當沖比 < 50%（排除 ETF 與 >10.5% 異常跳空，依法人買超金額排序）"},
+    {"id": "rs_pullback_inst", "group": "RS強勢", "name": "RS 85+ 強勢回檔承接", "tag": "RS回檔承接", "uses_post_close_data": True, "desc": "RS 評級 ≥ 85、前 3 日曾拉回整理且守穩 20 日線（未破月線、乖離 ≤ 8%）、當日收紅站穩 20MA 且外資＋投信合計買超（排除 ETF 與 >10.5% 異常跳空，依法人買超金額排序）"},
 ]
 
 
@@ -573,6 +586,31 @@ def summarize_regime_advice(regime_stats: dict[str, Any]) -> str:
     return "多空均偏弱"
 
 
+def _resolve_corp_action_ref(day_events: list[dict[str, Any]] | dict[str, Any] | None, prev_c: float) -> float:
+    eff_ref = 0.0
+    if not day_events:
+        return eff_ref
+    events = [day_events] if isinstance(day_events, dict) else day_events
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        rp = float(ev.get("ref_price") or 0.0)
+        if rp > 0:
+            eff_ref = rp
+        else:
+            ev_type = str(ev.get("type") or "")
+            c_div = max(0.0, float(ev.get("cash_div") or 0.0))
+            if ev_type == "ex_dividend":
+                denom = 1.0 + max(0.0, float(ev.get("stock_div") or 0.0))
+                if prev_c > c_div and denom > 0:
+                    eff_ref = (prev_c - c_div) / denom
+            elif ev_type == "capital_reduction":
+                ex_r = float(ev.get("exchange_ratio") or 1.0)
+                if prev_c > c_div and ex_r > 0:
+                    eff_ref = (prev_c - c_div) / ex_r
+    return eff_ref
+
+
 def precompute_rs_rating_table(
     dates: list[str],
     market_data: dict[str, dict[str, dict[str, Any]]],
@@ -609,23 +647,7 @@ def precompute_rs_rating_table(
                 continue
 
             day_events = corp_actions.get((dt, code)) if corp_actions else None
-            eff_ref = 0.0
-            if day_events:
-                for ev in day_events:
-                    rp = float(ev.get("ref_price") or 0.0)
-                    if rp > 0:
-                        eff_ref = rp
-                    else:
-                        ev_type = str(ev.get("type") or "")
-                        c_div = max(0.0, float(ev.get("cash_div") or 0.0))
-                        if ev_type == "ex_dividend":
-                            denom = 1.0 + max(0.0, float(ev.get("stock_div") or 0.0))
-                            if prev_c > c_div and denom > 0:
-                                eff_ref = (prev_c - c_div) / denom
-                        elif ev_type == "capital_reduction":
-                            ex_r = float(ev.get("exchange_ratio") or 1.0)
-                            if prev_c > c_div and ex_r > 0:
-                                eff_ref = (prev_c - c_div) / ex_r
+            eff_ref = _resolve_corp_action_ref(day_events, prev_c)
 
             if eff_ref > 0:
                 ratio = cur_c / eff_ref
@@ -707,6 +729,7 @@ def precompute_signals_and_sandbox(
         for code, bar in market_data[dt].items():
             stock_series[code].append((d_idx, bar))
 
+    ca_codes: set[str] = {c for (_dt, c) in corp_actions.keys()} if corp_actions else set()
     min_price = float(cfg.get("min_price", 10.0))
     min_turnover = float(cfg.get("min_turnover_twd", 20_000_000))
     # v4.4 真 90 天沙盒視窗：扣除最後一日無 T+1 資料後，往前推 90 個完整可驗證交易日
@@ -723,6 +746,26 @@ def precompute_signals_and_sandbox(
         vols = [b["vol"] for _, b in seq]
         trusts = [b["t"] for _, b in seq]
         insts = [b["inst"] for _, b in seq]
+
+        # v5.0.1 還原價均線／20日高低防呆：消除減資後 20 日內假創高與除權息後假破均線
+        if code in ca_codes and corp_actions:
+            adj_closes: list[float] = [0.0] * n
+            adj_closes[0] = float(closes[0])
+            for k in range(1, n):
+                prev_ck = float(closes[k - 1])
+                cur_ck = float(closes[k])
+                prev_ak = adj_closes[k - 1]
+                if prev_ck <= 0 or cur_ck <= 0 or prev_ak <= 0:
+                    adj_closes[k] = prev_ak
+                    continue
+                dt_k = dates[seq[k][0]]
+                eff_ref = _resolve_corp_action_ref(corp_actions.get((dt_k, code)), prev_ck)
+                if eff_ref > 0:
+                    adj_closes[k] = prev_ak * (cur_ck / eff_ref)
+                else:
+                    adj_closes[k] = prev_ak * (cur_ck / prev_ck)
+        else:
+            adj_closes = closes
 
         for i in range(20, n):
             d_idx, bar = seq[i]
@@ -741,14 +784,16 @@ def precompute_signals_and_sandbox(
             if abs(pct) > 10.5:
                 continue
             prev_pct = ((prev_c - prev2_c) / prev2_c * 100.0) if prev2_c > 0 else 0.0
-            ma5 = sum(closes[i - 4 : i + 1]) / 5.0
-            ma10 = sum(closes[i - 9 : i + 1]) / 10.0
-            ma20 = sum(closes[i - 19 : i + 1]) / 20.0
-            ma60 = sum(closes[i - 59 : i + 1]) / 60.0 if i >= 59 else None
+            adj_c = adj_closes[i]
+            adj_prev_c = adj_closes[i - 1]
+            ma5 = sum(adj_closes[i - 4 : i + 1]) / 5.0
+            ma10 = sum(adj_closes[i - 9 : i + 1]) / 10.0
+            ma20 = sum(adj_closes[i - 19 : i + 1]) / 20.0
+            ma60 = sum(adj_closes[i - 59 : i + 1]) / 60.0 if i >= 59 else None
             vol5 = sum(vols[i - 4 : i + 1]) / 5.0
             vol20 = sum(vols[i - 19 : i + 1]) / 20.0
-            high20_prev = max(closes[i - 20 : i])
-            low20_prev = min(closes[i - 20 : i])
+            high20_prev = max(adj_closes[i - 20 : i])
+            low20_prev = min(adj_closes[i - 20 : i])
             vol_ratio5 = (bar["vol"] / vol5) if vol5 > 0 else 0.0
             triggered_any = False
 
@@ -765,7 +810,7 @@ def precompute_signals_and_sandbox(
                     and bar["vol"] >= 1000
                     and vol_ratio5 >= 1.5
                     and low20_prev > 0
-                    and prev_c <= low20_prev * 1.25
+                    and adj_prev_c <= low20_prev * 1.25
                 ):
                     signals["main_first_limit"][dt].append((code, turnover_twd))
                     triggered_any = True
@@ -791,7 +836,7 @@ def precompute_signals_and_sandbox(
                     and bar["o"] >= prev_bar["c"] * 0.995
                     and bar["c"] < bar["o"]
                     and bar["c"] >= prev_body_mid
-                    and bar["c"] >= ma5
+                    and adj_c >= ma5
                     and bar["vol"] >= 1000
                 ):
                     signals["main_jin_bao_yin"][dt].append((code, turnover_twd))
@@ -801,7 +846,7 @@ def precompute_signals_and_sandbox(
                 if (
                     pct >= 4.0
                     and bar["c"] > bar["o"]
-                    and bar["c"] > ma5 > ma10 > ma20
+                    and adj_c > ma5 > ma10 > ma20
                     and bar["vol"] >= 1500
                     and turnover_twd >= 150_000_000
                     and vol_ratio5 >= 1.5
@@ -813,7 +858,7 @@ def precompute_signals_and_sandbox(
                 if (
                     3.5 <= pct <= 9.2
                     and bar["c"] > bar["o"]
-                    and bar["c"] > ma20
+                    and adj_c > ma20
                     and bar["vol"] >= 1500
                     and vol_ratio5 >= 1.5
                     and bar["inst"] > 300
@@ -823,21 +868,21 @@ def precompute_signals_and_sandbox(
                     triggered_any = True
 
                 # ---- 籌碼波段組（8 組，排序權重採法人買超金額 = 張數 × 收盤價） ----
-                if bar["f"] > 0 and bar["t"] > 0 and (bar["f"] + bar["t"]) > 500 and bar["c"] > bar["o"] and bar["c"] > ma20 and vol5 >= 1000 and bar["vol"] > vol5 * 1.5:
+                if bar["f"] > 0 and bar["t"] > 0 and (bar["f"] + bar["t"]) > 500 and bar["c"] > bar["o"] and adj_c > ma20 and vol5 >= 1000 and bar["vol"] > vol5 * 1.5:
                     signals["inst_sync_breakout"][dt].append((code, float(bar["f"] + bar["t"]) * bar["c"]))
                     triggered_any = True
 
-                if trusts[i] > 0 and trusts[i - 1] > 0 and trusts[i - 2] > 0 and bar["c"] > ma20 and (bar["c"] - ma20) / ma20 < 0.08 and bar["vol"] >= 800:
+                if trusts[i] > 0 and trusts[i - 1] > 0 and trusts[i - 2] > 0 and adj_c > ma20 and (adj_c - ma20) / ma20 < 0.08 and bar["vol"] >= 800:
                     signals["trust_streak_start"][dt].append((code, float(trusts[i] + trusts[i - 1] + trusts[i - 2]) * bar["c"]))
                     triggered_any = True
 
-                if 4.0 <= pct <= 8.5 and bar["c"] > bar["o"] and bar["vol"] >= 2000 and vol20 > 0 and bar["vol"] >= vol20 * 2.5 and bar["c"] > high20_prev and bar["inst"] > 0:
+                if 4.0 <= pct <= 8.5 and bar["c"] > bar["o"] and bar["vol"] >= 2000 and vol20 > 0 and bar["vol"] >= vol20 * 2.5 and adj_c > high20_prev and bar["inst"] > 0:
                     signals["volume_surge_momentum"][dt].append((code, pct * (bar["vol"] / vol20)))
                     triggered_any = True
 
                 if ma60 is not None and ma20 > ma60:
                     had_pullback = any(seq[j][1]["c"] < seq[j][1]["o"] for j in range(i - 3, i))
-                    held_ma20 = min(closes[i - 3 : i + 1]) >= ma20 * 0.99
+                    held_ma20 = min(adj_closes[i - 3 : i + 1]) >= ma20 * 0.99
                     if had_pullback and held_ma20 and bar["c"] > bar["o"] and bar["f"] > 300:
                         signals["foreign_pullback_buy"][dt].append((code, float(bar["f"]) * bar["c"]))
                         triggered_any = True
@@ -846,15 +891,15 @@ def precompute_signals_and_sandbox(
                 hi5 = max(highs[i - 5 : i])
                 lo5 = min(lows[i - 5 : i])
                 amp5 = (hi5 - lo5) / lo5 * 100.0 if lo5 > 0 else 99.0
-                if inst5 > 1000 and amp5 < 6.0 and bar["c"] > bar["o"] and bar["c"] > ma5 and bar["c"] > ma10 and vol5 > 0 and bar["vol"] > vol5 * 1.3 and bar["vol"] >= 600:
+                if inst5 > 1000 and amp5 < 6.0 and bar["c"] > bar["o"] and adj_c > ma5 and adj_c > ma10 and vol5 > 0 and bar["vol"] > vol5 * 1.3 and bar["vol"] >= 600:
                     signals["chip_squeeze_turn"][dt].append((code, float(inst5) * bar["c"]))
                     triggered_any = True
 
-                if bar["f"] > 0 and bar["t"] > 0 and bar["d"] > 0 and bar["inst"] > 800 and bar["c"] > bar["o"] and bar["c"] > ma20 and bar["vol"] >= 1200:
+                if bar["f"] > 0 and bar["t"] > 0 and bar["d"] > 0 and bar["inst"] > 800 and bar["c"] > bar["o"] and adj_c > ma20 and bar["vol"] >= 1200:
                     signals["triple_inst_resonance"][dt].append((code, float(bar["inst"]) * bar["c"]))
                     triggered_any = True
 
-                if bar["c"] > high20_prev and bar["c"] > bar["o"] and 0.9 <= vol_ratio5 <= 1.8 and bar["vol"] >= 800 and bar["inst"] > 300:
+                if adj_c > high20_prev and bar["c"] > bar["o"] and 0.9 <= vol_ratio5 <= 1.8 and bar["vol"] >= 800 and bar["inst"] > 300:
                     signals["quiet_new_high"][dt].append((code, float(bar["inst"]) * bar["c"]))
                     triggered_any = True
 
@@ -866,7 +911,7 @@ def precompute_signals_and_sandbox(
                 if (
                     rs_val >= 90
                     and bar["c"] > bar["o"]
-                    and bar["c"] > high20_prev
+                    and adj_c > high20_prev
                     and vol5 > 0
                     and bar["vol"] >= vol5 * 1.5
                     and bar["inst"] > 0
@@ -876,14 +921,14 @@ def precompute_signals_and_sandbox(
                     triggered_any = True
 
                 had_pullback_rs = any(
-                    seq[j][1]["c"] < seq[j][1]["o"] or seq[j][1]["c"] < closes[j - 1]
+                    seq[j][1]["c"] < seq[j][1]["o"] or adj_closes[j] < adj_closes[j - 1]
                     for j in range(i - 3, i)
                 )
                 held_ma20_rs = (
-                    min(closes[i - 3 : i + 1]) >= ma20 * 0.99
-                    and bar["c"] >= ma20
+                    min(adj_closes[i - 3 : i + 1]) >= ma20 * 0.99
+                    and adj_c >= ma20
                     and ma20 > 0
-                    and (bar["c"] - ma20) / ma20 <= 0.08
+                    and (adj_c - ma20) / ma20 <= 0.08
                 )
                 if (
                     rs_val >= 85
@@ -908,7 +953,7 @@ def precompute_signals_and_sandbox(
                         return None
                     sandbox_rows.append([
                         dt, code, bar["name"], round(pct, 2), bar["vol"], round(vol_ratio5, 2),
-                        bar["f"], bar["t"], bar["inst"], 1 if bar["c"] > ma20 else 0,
+                        bar["f"], bar["t"], bar["inst"], 1 if adj_c > ma20 else 0,
                         bar["mb_chg"], bar["dt_ratio"], locked,
                         round((b1["c"] - o1) / o1 * 100.0, 2), fwd_ret(3), fwd_ret(5), fwd_ret(10),
                     ])
@@ -1058,6 +1103,7 @@ def simulate_strategy(
     ma5_table: dict[str, dict[str, float]] | None = None,
     corp_actions: dict[tuple[str, str], list[dict[str, Any]]] | None = None,
     turnover5_table: dict[str, dict[str, float]] | None = None,
+    uses_post_close_data: bool = False,
 ) -> dict[str, Any]:
     initial_capital = float(cfg["initial_capital"])
     max_pos = int(cfg["max_positions"])
@@ -1554,8 +1600,9 @@ def simulate_strategy(
         t_mean = sum(t_rets) / n_trades
         t_var = sum((x - t_mean) ** 2 for x in t_rets) / (n_trades - 1)
         t_se = math.sqrt(t_var / n_trades) if t_var > 0 else 0.0
-        t_stat = round(t_mean / t_se, 2) if t_se > 1e-9 else 0.0
-        p_value = round(student_t_two_sided_p(t_stat, n_trades - 1), 6) if t_stat > 0 else 1.0
+        raw_t_stat = (t_mean / t_se) if t_se > 1e-9 else 0.0
+        t_stat = round(raw_t_stat, 2)
+        p_value = round(student_t_two_sided_p(raw_t_stat, n_trades - 1), 6) if raw_t_stat > 0 else 1.0
     else:
         t_stat = 0.0
         p_value = 1.0
@@ -1712,14 +1759,8 @@ def simulate_strategy(
         "samples": len(entered_t5_turnovers),
     }
 
-    # v5.0 滑價壓力測試表（1.0x / 1.5x / 2.0x）
+    # v5.0.1 滑價壓力測試表（1.0x / 1.5x / 2.0x；複利模式同分母對齊 prev_e，r7105 依固定基準本金縮放金額）
     base_slip = float(cfg.get("slippage", 0.002))
-    day_slip_unit_drag: list[float] = []
-    for i in range(len(daily_eq_vals)):
-        eq_i = daily_eq_vals[i]
-        drag = (day_traded_notionals[i] / eq_i) * base_slip if eq_i > 0 else 0.0
-        day_slip_unit_drag.append(max(0.0, min(0.5, drag)))
-
     scenarios: list[dict[str, Any]] = []
     ret_2x = total_ret
     for mult in (1.0, 1.5, 2.0):
@@ -1729,13 +1770,19 @@ def simulate_strategy(
         else:
             eq_m = initial_capital
             for i in range(len(daily_eq_vals)):
-                if i == 0:
-                    raw_d = (daily_eq_vals[0] / initial_capital - 1.0) if initial_capital > 0 else 0.0
+                prev_e = initial_capital if i == 0 else daily_eq_vals[i - 1]
+                if is_r7105:
+                    delta_eq_i = daily_eq_vals[i] - prev_e
+                    extra_slip_i = (mult - 1.0) * day_traded_notionals[i] * base_slip
+                    base_deploy = min(prev_e, initial_capital)
+                    cur_deploy = min(eq_m, initial_capital)
+                    scale_i = (cur_deploy / base_deploy) if base_deploy > 1e-6 else 1.0
+                    eq_m = max(initial_capital * 0.01, eq_m + (delta_eq_i - extra_slip_i) * scale_i)
                 else:
-                    prev_e = daily_eq_vals[i - 1]
                     raw_d = (daily_eq_vals[i] / prev_e - 1.0) if prev_e > 0 else 0.0
-                adj_d = raw_d - (mult - 1.0) * day_slip_unit_drag[i]
-                eq_m = max(initial_capital * 0.01, eq_m * (1.0 + adj_d))
+                    unit_drag = max(0.0, min(0.5, (day_traded_notionals[i] / prev_e) * base_slip)) if prev_e > 0 else 0.0
+                    adj_d = raw_d - (mult - 1.0) * unit_drag
+                    eq_m = max(initial_capital * 0.01, eq_m * (1.0 + adj_d))
             s_ret = round((eq_m / initial_capital - 1.0) * 100.0, 2)
             s_cagr = round(((eq_m / initial_capital) ** (252.0 / n_days) - 1.0) * 100.0, 2)
             s_avg = round(avg_ret - 2.0 * (mult - 1.0) * base_slip * 100.0, 2) if n_trades else 0.0
@@ -1814,6 +1861,7 @@ def simulate_strategy(
         "sizing_mode": sizing_mode,
         "exit_mode": exit_mode,
         "entry_timing": "day_t_close_upper_bound" if is_r7105 else "t1_open",
+        "post_close_lookahead": bool(is_r7105 and uses_post_close_data),
         "total_ret_pct": total_ret,
         "realized_pnl_pct": realized_pnl_pct,
         "unrealized_pnl_pct": unrealized_pnl_pct,
@@ -1970,8 +2018,64 @@ def compute_correlation_matrix_and_vol(
     return matrix, annual_vol
 
 
+def evaluate_current_regime_fit(
+    current_regime: str,
+    best_verified: dict[str, Any] | None,
+    best_bucket_obj: dict[str, Any] | None,
+    baseline_obj: dict[str, Any] | None,
+) -> str:
+    """依最新市場環境（bull/sideways/bear）與策略歷史盤勢表現判定 favorable / neutral / avoid。"""
+    rg_key = current_regime if current_regime in ("bull", "sideways", "bear") else "sideways"
+    bv = best_verified or {}
+    if rg_key == "bear" and bv.get("avoid_bear"):
+        return "avoid"
+
+    # 若 best_verified 含鎖漲停後見之明偏差，改以無偏差之 strict_baseline 評定當前盤勢適配度
+    use_base_first = bool(bv.get("limit_up_hindsight"))
+    primary = baseline_obj if use_base_first else best_bucket_obj
+    fallback = best_bucket_obj if use_base_first else baseline_obj
+
+    def _pick_rg(obj: dict[str, Any] | None) -> dict[str, Any]:
+        if not isinstance(obj, dict):
+            return {}
+        rstats = obj.get("regime_stats") or {}
+        zh_map = {"bull": "多頭", "sideways": "盤整", "bear": "空頭"}
+        return rstats.get(rg_key) or rstats.get(zh_map[rg_key]) or {}
+
+    rg_stat = _pick_rg(primary)
+    if int(rg_stat.get("trades") or 0) < 10:
+        fb_stat = _pick_rg(fallback)
+        if int(fb_stat.get("trades") or 0) >= 10:
+            rg_stat = fb_stat
+
+    trades = int(rg_stat.get("trades") or 0)
+    avg_ret = rg_stat.get("avg_ret")
+    win_rate = rg_stat.get("win_rate")
+    if trades < 10 or avg_ret is None:
+        return "neutral"
+    avg_f = float(avg_ret)
+    wr_f = float(win_rate) if win_rate is not None else None
+    if avg_f >= 0.3 and (wr_f is None or wr_f >= 45.0):
+        return "favorable"
+    if avg_f <= -0.3 or (avg_f < 0.0 and wr_f is not None and wr_f < 42.0):
+        return "avoid"
+    return "neutral"
+
+
 def build_strategy_scorecard_api(out_full: dict[str, Any]) -> dict[str, Any]:
-    """v5.0 產出輕量唯讀 API（data/api/strategy_scorecard_api.json，< 50 KB）供姊妹主站 fetch。"""
+    """
+    v5.0.1 產出輕量唯讀 API（data/api/strategy_scorecard_api.json，< 50 KB）供姊妹主站 v7.6 直接 fetch：
+      - 頂層新增 current_regime（bull/sideways/bear）與 benchmark_5y_pct
+      - 每組策略除保留原有扁平指標與 strict_baseline（whole_lot/fixed/T+5）外，
+        新增 best_verified（排除樣本不足與盤後籌碼前視組合之最佳實戰組合）與 current_regime_fit
+    """
+    raw_regime = str(out_full.get("current_regime") or "sideways")
+    current_regime = REGIME_ZH_TO_EN.get(raw_regime, raw_regime if raw_regime in ("bull", "sideways", "bear") else "sideways")
+    regime_en_to_zh = {"bull": "多頭", "sideways": "盤整", "bear": "空頭"}
+    current_regime_zh = str(out_full.get("current_regime_zh") or regime_en_to_zh.get(current_regime, "盤整"))
+    grade_rank = {"robust": 3, "pass": 2, "borderline": 1, "noise": 0}
+    sizing_pref = {"whole_lot": 2, "whole_lot_10m": 1, "research_equal": 0}
+
     strategies_api: dict[str, dict[str, Any]] = {}
     for s in out_full.get("strategies") or []:
         sid = s["id"]
@@ -1984,16 +2088,97 @@ def build_strategy_scorecard_api(out_full: dict[str, Any]) -> dict[str, Any]:
             if sh_v > best_sh:
                 best_sh = sh_v
                 best_hk = hk
+
+        uses_pc = bool(s.get("uses_post_close_data", False))
+        limit_up_flag = bool(s.get("limit_up_hindsight", False))
+
+        # 篩選 best_verified：排除 r7105 × 盤後籌碼前視組合，優先取樣本數 >= 30 之組合
+        cands_valid: list[tuple[tuple[Any, ...], str, str, bool, str, dict[str, Any]]] = []
+        cands_fallback: list[tuple[tuple[Any, ...], str, str, bool, str, dict[str, Any]]] = []
+        for b_key, sz_mode, ex_mode, av_bear in HORIZON_BUCKET_SPECS:
+            bucket = s.get(b_key)
+            if not isinstance(bucket, dict):
+                continue
+            if ex_mode == "r7105" and uses_pc:
+                continue
+            for hk, hv in bucket.items():
+                if not isinstance(hv, dict):
+                    continue
+                if hv.get("post_close_lookahead"):
+                    continue
+                tr = int(hv.get("trades") or 0)
+                sh_v = hv.get("sharpe", hv.get("sharpe_est"))
+                cagr_v = hv.get("cagr_pct")
+                sh_num = float(sh_v) if isinstance(sh_v, (int, float)) and math.isfinite(sh_v) else -999.0
+                cagr_num = float(cagr_v) if isinstance(cagr_v, (int, float)) and math.isfinite(cagr_v) else -999.0
+                g_score = grade_rank.get(str(hv.get("stat_grade") or "noise"), 0)
+                rank_key = (g_score, sh_num, cagr_num, 1 if av_bear else 0, sizing_pref.get(sz_mode, 0))
+                rec = (rank_key, sz_mode, ex_mode, av_bear, hk, hv)
+                if tr >= 30:
+                    cands_valid.append(rec)
+                elif tr > 0:
+                    cands_fallback.append(rec)
+
+        chosen_pool = cands_valid if cands_valid else cands_fallback
+        if chosen_pool:
+            chosen_pool.sort(key=lambda x: x[0], reverse=True)
+            _, bv_sz, bv_em, bv_ab, bv_hk, bv_obj = chosen_pool[0]
+        else:
+            bv_sz, bv_em, bv_ab, bv_hk, bv_obj = "whole_lot", "fixed", False, "T+5", d
+
+        bv_oos = bv_obj.get("oos_check") or {}
+        bv_cap = bv_obj.get("capacity_est") or {}
+        bv_slip = bv_obj.get("slippage_stress") or {}
+        best_verified = {
+            "sizing_mode": bv_sz,
+            "mode": bv_em,
+            "horizon": bv_hk,
+            "avoid_bear": bv_ab,
+            "limit_up_hindsight": bool(limit_up_flag and bv_em == "r7105"),
+            "post_close_lookahead": False,
+            "cagr": bv_obj.get("cagr_pct"),
+            "mdd": bv_obj.get("mdd_pct"),
+            "sharpe": bv_obj.get("sharpe", bv_obj.get("sharpe_est")),
+            "oos_cagr": bv_oos.get("oos_cagr", bv_obj.get("oos_cagr")),
+            "fdr_q": bv_obj.get("fdr_q"),
+            "stat_grade": bv_obj.get("stat_grade", "noise"),
+            "trades": bv_obj.get("trades"),
+            "suggested_max_pos_wan": bv_cap.get("suggested_max_pos_wan", bv_obj.get("suggested_max_pos_wan")),
+            "slippage_2x_positive": bool(bv_slip.get("positive_at_2x", bv_obj.get("slip_2x_pos", False))),
+        }
+
         rg = d.get("regime_stats") or {}
         oos = d.get("oos_check") or {}
         cap = d.get("capacity_est") or {}
         slip = d.get("slippage_stress") or {}
+        strict_baseline = {
+            "sizing_mode": "whole_lot",
+            "mode": "fixed",
+            "horizon": "T+5",
+            "avoid_bear": False,
+            "total_ret_pct": d.get("total_ret_pct"),
+            "cagr": d.get("cagr_pct"),
+            "mdd": d.get("mdd_pct"),
+            "sharpe": d.get("sharpe", d.get("sharpe_est")),
+            "oos_cagr": oos.get("oos_cagr", d.get("oos_cagr")),
+            "fdr_q": d.get("fdr_q"),
+            "stat_grade": d.get("stat_grade", "noise"),
+            "trades": d.get("trades"),
+            "suggested_max_pos_wan": cap.get("suggested_max_pos_wan", d.get("suggested_max_pos_wan")),
+            "slippage_2x_positive": bool(slip.get("positive_at_2x", d.get("slip_2x_pos", False))),
+        }
+        regime_fit = evaluate_current_regime_fit(current_regime, best_verified, bv_obj, d)
+
         strategies_api[sid] = {
             "name": s.get("name", sid),
             "group": s.get("group", ""),
             "tag": s.get("tag", ""),
-            "limit_up_hindsight": bool(s.get("limit_up_hindsight", False)),
+            "limit_up_hindsight": limit_up_flag,
+            "uses_post_close_data": uses_pc,
             "default_horizon": "T+5",
+            "current_regime_fit": regime_fit,
+            "strict_baseline": strict_baseline,
+            "best_verified": best_verified,
             "total_ret_pct": d.get("total_ret_pct"),
             "cagr_pct": d.get("cagr_pct"),
             "mdd_pct": d.get("mdd_pct"),
@@ -2035,6 +2220,7 @@ def build_strategy_scorecard_api(out_full: dict[str, Any]) -> dict[str, Any]:
             "best_horizon_sharpe": round(best_sh, 2) if best_sh > -900 else None,
         }
 
+    bench_5y = out_full.get("benchmark_total_ret", 0.0)
     return {
         "schema_version": ENGINE_VERSION,
         "engine_version": out_full.get("engine_version", ENGINE_VERSION),
@@ -2042,7 +2228,10 @@ def build_strategy_scorecard_api(out_full: dict[str, Any]) -> dict[str, Any]:
         "generated_at": out_full.get("generated_at", ""),
         "days_count": out_full.get("days_count", 0),
         "date_range": out_full.get("date_range", []),
-        "benchmark_total_ret": out_full.get("benchmark_total_ret", 0.0),
+        "current_regime": current_regime,
+        "current_regime_zh": current_regime_zh,
+        "benchmark_5y_pct": bench_5y,
+        "benchmark_total_ret": bench_5y,
         "default_mode": "whole_lot/fixed/T+5/unfiltered",
         "risk_free_rate_pct": (out_full.get("config") or DEFAULT_CONFIG).get("risk_free_rate_pct", 1.5),
         "strategy_count": len(strategies_api),
@@ -2054,7 +2243,7 @@ def build_split_outputs(
     out_full: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]], dict[str, Any]]:
     """
-    v5.0 報表拆分純函式：
+    v5.0.1 報表拆分純函式：
       - summary_index.json：首頁輕量索引（保留全站 meta、核心精簡 KPI、wf_verdict 與緊湊 yearly_stats）
       - details/<strategy_id>.json：各策略深度體檢完整資料（equity_curve、monthly_returns、recent_trades、
         oos_check、capacity_est、slippage_stress、heatmap 等）
@@ -2133,6 +2322,8 @@ def build_split_outputs(
         "ready": out_full.get("ready", True),
         "days_count": out_full.get("days_count", 0),
         "date_range": out_full.get("date_range", []),
+        "current_regime": out_full.get("current_regime", "sideways"),
+        "current_regime_zh": out_full.get("current_regime_zh", "盤整"),
         "data_health": out_full.get("data_health", {}),
         "corp_actions_meta": out_full.get("corp_actions_meta", {"loaded": False, "events_count": 0, "date_range": []}),
         "benchmark_total_ret": out_full.get("benchmark_total_ret", 0.0),
@@ -2450,13 +2641,15 @@ def main() -> None:
                 turnover5_table=turnover5_table,
             )
 
-            # v4.4 7-10-5 發動日模式（含預計算 ma5_table 加速＋同倉分批合併統計＋含／不含空手避險濾網全聯動）
+            # v5.0.1 7-10-5 發動日模式（含預計算 ma5_table 加速＋同倉分批合併統計＋含／不含空手避險濾網全聯動＋盤後籌碼前視標記）
+            uses_pc_flag = bool(meta.get("uses_post_close_data", False))
             horizons_r7105[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
                 horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
                 take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=False, sizing_mode="whole_lot", exit_mode="r7105", bench_daily=bench_daily,
                 ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+                uses_post_close_data=uses_pc_flag,
             )
             horizons_r7105_filtered[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
@@ -2464,6 +2657,7 @@ def main() -> None:
                 take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=True, sizing_mode="whole_lot", exit_mode="r7105", bench_daily=bench_daily,
                 ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+                uses_post_close_data=uses_pc_flag,
             )
             horizons_r7105_10m[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
@@ -2471,6 +2665,7 @@ def main() -> None:
                 take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=cfg_10m,
                 avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="r7105", bench_daily=bench_daily,
                 ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+                uses_post_close_data=uses_pc_flag,
             )
             horizons_r7105_10m_filtered[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
@@ -2478,6 +2673,7 @@ def main() -> None:
                 take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=cfg_10m,
                 avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="r7105", bench_daily=bench_daily,
                 ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+                uses_post_close_data=uses_pc_flag,
             )
             horizons_r7105_research[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
@@ -2485,6 +2681,7 @@ def main() -> None:
                 take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=False, sizing_mode="research_equal", exit_mode="r7105", bench_daily=bench_daily,
                 ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+                uses_post_close_data=uses_pc_flag,
             )
             horizons_r7105_research_filtered[f"T+{h}"] = simulate_strategy(
                 dates, market_data, regime, bench_ret, signals[sid],
@@ -2492,6 +2689,7 @@ def main() -> None:
                 take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
                 avoid_bear=True, sizing_mode="research_equal", exit_mode="r7105", bench_daily=bench_daily,
                 ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+                uses_post_close_data=uses_pc_flag,
             )
 
         heatmap_rows = []
@@ -2555,6 +2753,8 @@ def main() -> None:
     corr_re, vol_re = compute_correlation_matrix_and_vol(strategy_ids, portfolio_series_research)
 
     generated_at = datetime.now(TZ_TW).strftime("%Y-%m-%d %H:%M")
+    latest_regime_zh = regime.get(dates[-1], "盤整") if dates else "盤整"
+    latest_regime_en = REGIME_ZH_TO_EN.get(latest_regime_zh, "sideways")
     out_full = {
         "engine_version": ENGINE_VERSION,
         "data_version": DATA_VERSION,
@@ -2563,6 +2763,8 @@ def main() -> None:
         "ready": True,
         "days_count": len(dates),
         "date_range": [dates[0], dates[-1]],
+        "current_regime": latest_regime_en,
+        "current_regime_zh": latest_regime_zh,
         "data_health": data_health,
         "corp_actions_meta": corp_meta,
         "benchmark_total_ret": bench_ret.get(dates[-1], 0.0),

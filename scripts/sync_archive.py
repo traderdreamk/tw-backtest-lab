@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-軌道 B（v5.0 法人自營交易室升級版）：
+軌道 B（v5.0.1 法人自營交易室升級版）：
   1. 唯讀同步主站壓縮冷備份與每週集保（TDCC），保留主站 v7.6 進階個股欄位
      （sector、revYoy、big400Pct、big1000Pct、vipCnt、vipNet）與大盤衍生品環境
      （taiex、otc、txForeignOiNet、mtxRetailRatio、tmfRetailRatio、top10SpecNearNet），舊檔缺欄優雅降級為 None。
-  2. 分點績效新增 T+5 超額 Alpha（扣除同期大盤基準報酬）與打敗大盤勝率（beat_market_rate）。
+  2. 分點績效新增 T+5 勝率（t5_win_rate）、T+5 超額 Alpha（扣除同期大盤基準報酬）與打敗大盤勝率（beat_market_rate）。
   3. 每日單次唯讀 GET 讀取主站 stocks.json 擷取借券欄位（sblBalance、sblChg、sblSell、sblReturn）
      累積日快照至 sbl_history.json.gz（失敗優雅略過，不中斷主流程）。
   4. 維持智慧改版偵測、權威分點角色表、active_days >= 30 且 samples >= 30 評級門檻，
@@ -23,7 +23,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.0"
+ENGINE_VERSION = "5.0.1"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -50,7 +50,7 @@ MACRO_ENV_FIELDS: tuple[str, ...] = (
 STOCK_META_COLS: list[str] = ["sector", "revYoy", "big400Pct", "big1000Pct", "vipCnt", "vipNet"]
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/5.0 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/5.0.1 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -558,6 +558,7 @@ def compute_broker_dna(
             "alpha_pct": t5_alpha,
             "beat_market_rate": beat_mkt,
             "t3_win_rate": wr(st["t3_rets"]),
+            "t5_win_rate": wr(st["t5_rets"]),
             "low_sample": (p_n < 30 or active_days < 30),
             "latest_buys": st["latest_buys"],
         })
@@ -882,7 +883,7 @@ def _derive_broker_style_tag(role: str, grade_code: str, grade_label: str) -> st
 
 
 def build_broker_dna_api(report: dict[str, Any]) -> dict[str, Any]:
-    """v5.0 產出輕量唯讀 API（data/api/broker_dna_api.json，< 50 KB）供姊妹主站直接讀取。"""
+    """v5.0.1 產出輕量唯讀 API（data/api/broker_dna_api.json，< 50 KB）供姊妹主站直接讀取。"""
     return {
         "schema_version": ENGINE_VERSION,
         "engine_version": ENGINE_VERSION,
@@ -907,6 +908,7 @@ def build_broker_dna_api(report: dict[str, Any]) -> dict[str, Any]:
                 "t1_avg_ret": b["t1_avg_ret"],
                 "t3_avg_ret": b["t3_avg_ret"],
                 "t5_avg_ret": b.get("t5_avg_ret"),
+                "t5_win_rate": b.get("t5_win_rate"),
                 "t5_alpha_pct": b.get("t5_alpha_pct"),
                 "alpha_pct": b.get("alpha_pct"),
                 "beat_market_rate": b.get("beat_market_rate"),

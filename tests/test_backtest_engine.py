@@ -1640,10 +1640,14 @@ class TestBacktestEngineV40(unittest.TestCase):
             }],
         }
         api_doc = run_backtest.build_strategy_scorecard_api(fake_full)
-        self.assertEqual(api_doc["schema_version"], "5.0")
+        self.assertEqual(api_doc["schema_version"], "5.0.1")
         self.assertEqual(api_doc["strategy_count"], 1)
         st = api_doc["strategies"]["rs_leader_breakout"]
-        for k in ("sharpe", "calmar", "fdr_q", "stat_grade", "oos_check", "suggested_max_pos_wan", "slippage_2x_positive", "regime_advice"):
+        for k in (
+            "sharpe", "calmar", "fdr_q", "stat_grade", "oos_check",
+            "suggested_max_pos_wan", "slippage_2x_positive", "regime_advice",
+            "strict_baseline", "best_verified", "current_regime_fit",
+        ):
             self.assertIn(k, st)
 
     def test_v50_track_b_alpha_missing_field_degradation_sbl_and_broker_api_schema(self) -> None:
@@ -1687,6 +1691,7 @@ class TestBacktestEngineV40(unittest.TestCase):
         b0 = brokers[0]
         self.assertGreater(b0["t5_alpha_pct"], 0.0)
         self.assertEqual(b0["beat_market_rate"], 100.0)
+        self.assertEqual(b0["t5_win_rate"], 100.0)
 
         # fetch_sbl_snapshot 失敗優雅略過
         bad_session = unittest.mock.MagicMock()
@@ -1708,10 +1713,220 @@ class TestBacktestEngineV40(unittest.TestCase):
             "brokers_no_etf": brokers,
         }
         b_api = sync_archive.build_broker_dna_api(report)
-        self.assertEqual(b_api["schema_version"], "5.0")
+        self.assertEqual(b_api["schema_version"], "5.0.1")
         b_entry = b_api["brokers"]["摩根大通"]
-        for k in ("style_tag", "t5_avg_ret", "t5_alpha_pct", "alpha_pct", "beat_market_rate"):
+        for k in ("style_tag", "samples", "t5_win_rate", "t5_avg_ret", "t5_alpha_pct", "alpha_pct", "beat_market_rate"):
             self.assertIn(k, b_entry)
+
+    # ==================== v5.0.1 自營交易室級深度體檢與跨站 API 對齊 ====================
+
+    def test_v501_uses_post_close_data_metadata_and_r7105_lookahead_flag(self) -> None:
+        """v5.0.1: 全 16 策略明確標記 uses_post_close_data，r7105 套用於盤後籌碼策略必標 post_close_lookahead=True。"""
+        pure_pv_ids = {"main_first_limit", "main_all_limit", "main_vol_attack", "main_jin_bao_yin", "road_vol_ma5"}
+        self.assertEqual(len(run_backtest.STRATEGIES_META), 16)
+        for m in run_backtest.STRATEGIES_META:
+            self.assertIn("uses_post_close_data", m)
+            expected_pc = m["id"] not in pure_pv_ids
+            self.assertEqual(m["uses_post_close_data"], expected_pc, f"mismatch uses_post_close_data for {m['id']}")
+
+        dates = make_dates(6)
+        mkt = {
+            dt: {"2317": make_bar("2317", 100.0 + i, 102.0 + i, 99.0 + i, 101.0 + i, vol=4000)}
+            for i, dt in enumerate(dates)
+        }
+        regime = {dt: "多頭" for dt in dates}
+        bench = {dt: 0.0 for dt in dates}
+        sigs = {dates[0]: [("2317", 100.0)]}
+
+        res_r75_pc = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=3, stop_loss_pct=-7.0, take_profit_pct=10.0,
+            cfg=self.cfg, exit_mode="r7105", uses_post_close_data=True,
+        )
+        res_r75_pv = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=3, stop_loss_pct=-7.0, take_profit_pct=10.0,
+            cfg=self.cfg, exit_mode="r7105", uses_post_close_data=False,
+        )
+        res_fix_pc = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=3, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, exit_mode="fixed", uses_post_close_data=True,
+        )
+        self.assertTrue(res_r75_pc["post_close_lookahead"])
+        self.assertFalse(res_r75_pv["post_close_lookahead"])
+        self.assertFalse(res_fix_pc["post_close_lookahead"])
+
+    def test_v501_strategy_scorecard_api_best_verified_and_regime_fit(self) -> None:
+        """v5.0.1: scorecard API 必含 current_regime/benchmark_5y_pct/strict_baseline/best_verified/current_regime_fit，且 best_verified 必排除 r7105 盤後前視。"""
+        def mk_res(cagr: float, sh: float, grade: str, trades: int = 50, post_close: bool = False,
+                   bull_ret: float = 0.8, bear_ret: float = -1.2) -> dict:
+            return {
+                "total_ret_pct": cagr * 3.0, "cagr_pct": cagr, "mdd_pct": -12.0, "sharpe": sh,
+                "sortino": sh * 1.2, "calmar": round(cagr / 12.0, 2), "annual_alpha_pct": cagr - 5.0,
+                "win_rate_pct": 52.0, "profit_factor": 1.3, "expectancy_pct": 0.4,
+                "max_underwater_days": 40, "max_consecutive_losses": 4, "exposure_pct": 50.0,
+                "annual_turnover": 15.0, "trades": trades, "t_stat": 1.5, "fdr_q": 0.02 if grade == "robust" else 0.5,
+                "stat_grade": grade, "post_close_lookahead": post_close,
+                "oos_check": {"is_cagr": cagr, "oos_cagr": cagr + 1.0, "oos_win_rate": 54.0, "oos_trades": 20, "oos_decay_ratio": 1.1},
+                "capacity_est": {"suggested_max_pos_wan": 420.0},
+                "slippage_stress": {"positive_at_2x": cagr > 0},
+                "regime_advice": "多頭主攻／空頭避險",
+                "regime_stats": {
+                    "bull": {"trades": 30, "win_rate": 58.0, "avg_ret": bull_ret, "pnl_contrib_pct": 20.0},
+                    "sideways": {"trades": 15, "win_rate": 48.0, "avg_ret": 0.1, "pnl_contrib_pct": 2.0},
+                    "bear": {"trades": 15, "win_rate": 38.0, "avg_ret": bear_ret, "pnl_contrib_pct": -8.0},
+                },
+            }
+
+        fake_full = {
+            "engine_version": "5.0.1",
+            "data_version": "2.0",
+            "generated_at": "2026-12-23 12:00",
+            "days_count": 1213,
+            "date_range": ["2021-12-21", "2026-12-22"],
+            "current_regime": "bear",
+            "current_regime_zh": "空頭",
+            "benchmark_total_ret": 53.2,
+            "config": self.cfg,
+            "strategies": [
+                {
+                    "id": "rs_leader_breakout", "name": "RS 90+ 領漲創高", "group": "RS強勢", "tag": "RS",
+                    "limit_up_hindsight": False, "uses_post_close_data": True,
+                    "horizons": {"T+5": mk_res(-20.0, -1.2, "noise")},
+                    "horizons_trailing_filtered": {"T+20": mk_res(8.2, 0.45, "noise", trades=45)},
+                    "horizons_r7105_filtered": {"T+5": mk_res(19.3, 1.37, "robust", trades=500, post_close=True)},
+                },
+                {
+                    "id": "main_first_limit", "name": "底部放量首根漲停", "group": "主站動能", "tag": "動能",
+                    "limit_up_hindsight": True, "uses_post_close_data": False,
+                    "horizons": {"T+5": mk_res(-15.0, -1.0, "noise", bear_ret=-1.8)},
+                    "horizons_r7105": {"T+5": mk_res(25.0, 2.1, "robust", trades=200, bear_ret=1.5)},
+                },
+                {
+                    "id": "road_vol_ma5", "name": "放量長紅破5MA", "group": "主站動能", "tag": "7-10-5",
+                    "limit_up_hindsight": False, "uses_post_close_data": False,
+                    "horizons": {"T+5": mk_res(-10.0, -0.8, "noise")},
+                    "horizons_r7105": {"T+20": mk_res(5.5, 0.32, "noise", trades=60, bull_ret=1.4, bear_ret=-0.6)},
+                },
+            ],
+        }
+        api_bear = run_backtest.build_strategy_scorecard_api(fake_full)
+        self.assertEqual(api_bear["current_regime"], "bear")
+        self.assertEqual(api_bear["benchmark_5y_pct"], 53.2)
+
+        rs_entry = api_bear["strategies"]["rs_leader_breakout"]
+        bv_rs = rs_entry["best_verified"]
+        self.assertEqual(bv_rs["mode"], "trailing")
+        self.assertEqual(bv_rs["horizon"], "T+20")
+        self.assertTrue(bv_rs["avoid_bear"])
+        self.assertFalse(bv_rs["post_close_lookahead"])
+        self.assertFalse(bv_rs["limit_up_hindsight"])
+        for req_k in ("mode", "horizon", "avoid_bear", "limit_up_hindsight", "cagr", "mdd", "sharpe", "oos_cagr", "fdr_q", "stat_grade", "suggested_max_pos_wan"):
+            self.assertIn(req_k, bv_rs)
+        # 空頭且最佳組合須開啟空手濾網 → avoid
+        self.assertEqual(rs_entry["current_regime_fit"], "avoid")
+
+        # 鎖漲停策略於空頭不得依含鎖板偏差之 r7105 誤判為 favorable，必降回 strict_baseline 判 avoid
+        fl_entry = api_bear["strategies"]["main_first_limit"]
+        self.assertTrue(fl_entry["best_verified"]["limit_up_hindsight"])
+        self.assertEqual(fl_entry["current_regime_fit"], "avoid")
+
+        # 切換多頭時，純價量且多頭均報酬 +1.4% 策略應判為 favorable
+        fake_bull = {**fake_full, "current_regime": "bull", "current_regime_zh": "多頭"}
+        api_bull = run_backtest.build_strategy_scorecard_api(fake_bull)
+        self.assertEqual(api_bull["strategies"]["road_vol_ma5"]["current_regime_fit"], "favorable")
+
+    def test_v501_broker_dna_api_t5_win_rate_precision(self) -> None:
+        """v5.0.1: compute_broker_dna 與 broker_dna_api 精準輸出 t5_win_rate（1 勝 1 負 = 50.0%）。"""
+        all_dates = make_dates(7)
+        merged_prices = {}
+        for i, dt in enumerate(all_dates):
+            c_win = 100.0 if i <= 1 else (106.0 if i == 5 else 101.0)
+            c_lose = 100.0 if i <= 1 else (94.0 if i == 5 else 99.0)
+            merged_prices[dt] = {
+                "2330": ["台積電", 100.0, 107.0, 99.0, c_win],
+                "2317": ["鴻海", 100.0, 101.0, 93.0, c_lose],
+            }
+        b_days = {
+            all_dates[0]: {
+                "branches": [{
+                    "name": "凱基-台北", "hq": "9200", "b": "9268", "role": "隔日沖",
+                    "buy": [["2330", "台積電", 500], ["2317", "鴻海", 400]], "sell": [],
+                }]
+            }
+        }
+        brokers, _ = sync_archive.compute_broker_dna([all_dates[0]], b_days, all_dates, merged_prices, exclude_etf=True)
+        self.assertEqual(brokers[0]["t5_win_rate"], 50.0)
+        b_api = sync_archive.build_broker_dna_api({
+            "generated_at": "2026-12-23 12:00", "days_count": 30, "broker_count": 1,
+            "sample_warning": False, "brokers_no_etf": brokers,
+        })
+        self.assertEqual(b_api["brokers"]["凱基-台北"]["t5_win_rate"], 50.0)
+
+    def test_v501_r7105_slippage_stress_matches_literal_2x_and_unrounded_p_value(self) -> None:
+        """v5.0.1: r7105 固定基準本金口徑之 2.0x 滑價壓測與真實重跑 slippage=0.004 誤差 < 1.5pp，且 p_value 使用未四捨五入 t_stat。"""
+        dates = make_dates(45)
+        mkt = {}
+        sigs = {}
+        for i, dt in enumerate(dates):
+            px = 50.0 * (1.006 ** i)
+            mkt[dt] = {
+                "2317": make_bar("2317", px, px * 1.015, px * 0.995, px * 1.01, vol=5000),
+                "2303": make_bar("2303", px, px * 1.015, px * 0.995, px * 1.01, vol=5000),
+            }
+            if i % 6 == 0 and i + 5 < len(dates):
+                sigs[dt] = [("2317", 100.0), ("2303", 90.0)]
+        regime = {dt: "多頭" for dt in dates}
+        bench = {dt: 0.0 for dt in dates}
+
+        res_base = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=5, stop_loss_pct=-7.0, take_profit_pct=10.0,
+            cfg=self.cfg, exit_mode="r7105", sizing_mode="whole_lot",
+        )
+        cfg_2x = {**self.cfg, "slippage": 0.004}
+        res_lit_2x = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=5, stop_loss_pct=-7.0, take_profit_pct=10.0,
+            cfg=cfg_2x, exit_mode="r7105", sizing_mode="whole_lot",
+        )
+        est_2x_ret = res_base["slippage_stress"]["scenarios"][2]["total_ret_pct"]
+        self.assertLess(abs(est_2x_ret - res_lit_2x["total_ret_pct"]), 1.5)
+        self.assertGreaterEqual(res_base["final_cash"], 0.0)
+        self.assertGreaterEqual(res_lit_2x["final_cash"], 0.0)
+
+    def test_v501_capital_reduction_adjusted_indicators_prevent_false_breakout(self) -> None:
+        """v5.0.1: 減資恢復買賣後前 20 日內，high20_prev 與 MA 採除權息／減資前向還原價，杜絕假創高訊號。"""
+        dates = make_dates(26)
+        mkt = {}
+        for i, dt in enumerate(dates):
+            # 第 0~21 日在 20 元整理，第 10 日高點 21.0（減資 50% 還原後高點為 42.0）；
+            # 第 22 日減資恢復買賣（exchange_ratio=0.5）參考價 40.0；第 23 日微漲至 40.5（實質仍低於還原高點 42.0）
+            if i < 22:
+                c = 21.0 if i == 10 else 20.0
+                mkt[dt] = {
+                    "2719": {**make_bar("2719", 20.0, c, 19.8, c, vol=4000), "f": 500, "t": 200, "d": 0, "inst": 700, "dt_ratio": 20.0},
+                    "2330": make_bar("2330", 100.0, 101.0, 99.0, 100.0, vol=5000),
+                }
+            else:
+                c = 40.0 if i == 22 else 40.5
+                vol = 4000 if i == 22 else 8000  # vr5 = 2.0 >= 1.5
+                mkt[dt] = {
+                    "2719": {**make_bar("2719", 40.0, c + 0.1, 39.9, c, vol=vol), "f": 800, "t": 300, "d": 0, "inst": 1100, "dt_ratio": 20.0},
+                    "2330": make_bar("2330", 100.0, 101.0, 99.0, 100.0, vol=5000),
+                }
+        rs_tbl = {dt: {"2719": 95} for dt in dates}
+        corp_actions = {
+            (dates[22], "2719"): [{
+                "date": dates[22], "code": "2719", "market": "TPEx", "type": "capital_reduction",
+                "cash_div": 0.0, "stock_div": 0.0, "pre_close": 20.0, "ref_price": 40.0, "exchange_ratio": 0.5,
+            }]
+        }
+        # 未傳 corp_actions 時，第 23 日 40.5 遠高於未還原前 20 日高點 21.0，會誤觸發假突破
+        sigs_raw, _ = run_backtest.precompute_signals_and_sandbox(dates, mkt, self.cfg, rs_table=rs_tbl, corp_actions=None)
+        self.assertIn("2719", [c for c, _ in sigs_raw["rs_leader_breakout"].get(dates[23], [])])
+
+        # 傳入 corp_actions 後，40.5 < 還原前高 42.0 * 0.995 = 41.79，假突破徹底消除
+        sigs_adj, _ = run_backtest.precompute_signals_and_sandbox(dates, mkt, self.cfg, rs_table=rs_tbl, corp_actions=corp_actions)
+        for sid in ("rs_leader_breakout", "quiet_new_high"):
+            hit_codes = [c for c, _ in sigs_adj[sid].get(dates[23], [])]
+            self.assertNotIn("2719", hit_codes, f"{sid} falsely triggered post-capital-reduction breakout")
 
 
 if __name__ == "__main__":

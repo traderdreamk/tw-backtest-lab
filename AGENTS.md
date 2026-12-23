@@ -17,8 +17,8 @@
 - **零負現金保證**：所有資金口徑（`whole_lot`、`whole_lot_10m`、`research_equal`）與所有出場模式（`fixed`、`trailing`、`r7105`）任何時刻 `cash >= 0`，禁止超買、禁止同日重複回收資金突破 `max_positions=5` 名額上限。
 - **MTM 全口徑一致**：`total_ret_pct`、`cagr_pct`、`calmar_ratio`、`mdd_pct`、月度報酬與權益曲線一律採「可用現金 ＋ 持倉市值（MTM）」，並與期末未平倉清單一致。
 - **寫實成交防護**：維持一字漲停跳過進場、一字跌停延後出場、官方 5 年除權息／減資精準還原並保留雙向跳空（`±10.5%`）前一日收盤結算作為未收錄公司行動安全網、`whole_lot_10m` 單筆 ≤ 3% 日成交額上限、`research_equal` 零股 1 元低消與 5,000 元最低下單門檻。
-- **`r7105` 防失真口徑**：維持固定基準本金上限（`min(cur_eq_now, initial_capital) / max_pos`，獲利落袋不滾雪球、虧損仍縮倉保護）、同倉分批合併統計（`position_id` + `legs` 摘要，修正筆數與 `t_stat` 膨脹），並保留兩支鎖漲停策略的 `limit_up_hindsight` 偏差標記與鎖板成功率壓力測試。
-- **v5.0 策略規模與法人級指標**：全站共 **16 組策略**（6 組主站動能 ＋ 8 組籌碼波段 ＋ 2 組零前視 RS 強勢策略：`rs_leader_breakout`、`rs_pullback_inst`，共 1,440 組合），同步產出 Sharpe/Sortino/Calmar/最長水下天數/多空狀態機歸因、IS/OOS 樣本外檢定、Benjamini-Hochberg FDR 多重檢定分級（`robust`/`pass`/`borderline`/`noise`）、資金胃納量、2× 滑價壓力測試，以及兩支 `< 50 KB` 唯讀生態系 API（`data/api/strategy_scorecard_api.json`、`data/api/broker_dna_api.json`）。
+- **`r7105` 防失真與前視揭露口徑**：維持固定基準本金上限（`min(cur_eq_now, initial_capital) / max_pos`，獲利落袋不滾雪球、虧損仍縮倉保護）、同倉分批合併統計（`position_id` + `legs` 摘要，修正筆數與 `t_stat` 膨脹）、固定基準本金 `slippage_stress` 計算，並保留兩支鎖漲停策略的 `limit_up_hindsight` 偏差標記與鎖板成功率壓力測試，以及 11 組盤後籌碼策略（`uses_post_close_data=True`）於 `r7105` 下之 `post_close_lookahead=True` 誠實前視揭露。
+- **v5.0.1 策略規模與跨站生態系 API**：全站共 **16 組策略**（6 組主站動能 ＋ 8 組籌碼波段 ＋ 2 組零前視 RS 強勢策略：`rs_leader_breakout`、`rs_pullback_inst`，共 1,440 組合；MA／20 日高低點已採官方除權息減資前向還原），同步產出 Sharpe/Sortino/Calmar/最長水下天數/多空狀態機歸因、IS/OOS 樣本外檢定、Benjamini-Hochberg FDR 多重檢定分級（`robust`/`pass`/`borderline`/`noise`）、資金胃納量、2× 滑價壓力測試，以及兩支 `< 50 KB` 唯讀生態系 API（`data/api/strategy_scorecard_api.json` 含 `current_regime`、`benchmark_5y_pct`、`strict_baseline`、`best_verified`、`current_regime_fit`；`data/api/broker_dna_api.json` 含 `t5_win_rate`、`t5_avg_ret`、`t5_alpha_pct`、`beat_market_rate`、`style_tag`）。
 
 ## 3. 資料抓取與排程防呆（`scripts/backfill_*.py` & `.github/workflows/*.yml`）
 - **嚴格區分休市與失敗**：唯有 TWSE 與 TPEx 皆回傳 HTTP 200 空資料才可寫入 `holidays.json`；任何連線錯誤、逾時或盤後法人尚未公布皆進 `failed_dates.json` 等待重試。
@@ -28,7 +28,7 @@
 ## 4. 改版必跑驗證與同步清單
 每次開立 PR 前，必須全部通過並於 PR 說明附上實測輸出：
 1. `python3 -m py_compile scripts/*.py tests/*.py`
-2. `python3 -m unittest discover -s tests -v`（目前基準 56 項，新功能須同步補齊回歸測試）
+2. `python3 -m unittest discover -s tests -v`（目前基準 61 項，新功能須同步補齊回歸測試）
 3. `node --check assets/app.js`
-4. `node tests/test_frontend.mjs`（目前基準 26 項；前端 DOM ID 完整性、無重複 ID、無違規彈窗、隱私標籤、懶載入與核心計算測試）
+4. `node tests/test_frontend.mjs`（目前基準 31 項；前端 DOM ID 完整性、無重複 ID、無違規彈窗、隱私標籤、懶載入與核心計算測試）
 5. 同步更新版本號至：`index.html`、`assets/app.js`、`assets/demo_bundle.js`、`scripts/run_backtest.py`、`scripts/sync_archive.py`、`scripts/fetch_corp_actions.py`、3 支 `.github/workflows/*.yml` 與 `PROJECT_MEMORY.md`。
