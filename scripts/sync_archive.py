@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-軌道 B（v4.3）：
+軌道 B（v4.4）：
   1. 唯讀同步主站壓縮冷備份與每週集保（TDCC）
   2. 智慧偵測主站改版重跑（若 index.json 的 broker_branches 數量變動，或為最新 2 個交易日，強制重新同步，
      確保主站新增外資分點與新角色分類即時生效，不卡舊快取）
@@ -23,7 +23,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "4.3"
+ENGINE_VERSION = "4.4"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -41,7 +41,7 @@ PRIMARY_BASE = "https://traderdreamk.github.io/tw-stock-screener"
 FALLBACK_BASE = "https://raw.githubusercontent.com/traderdreamk/tw-stock-screener/main"
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/4.3 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/4.4 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 

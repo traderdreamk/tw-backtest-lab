@@ -29,6 +29,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import backfill_history  # noqa: E402
+import fetch_corp_actions  # noqa: E402
 import run_backtest  # noqa: E402
 import sync_archive  # noqa: E402
 
@@ -493,8 +494,10 @@ class TestBacktestEngineV40(unittest.TestCase):
         )
         self.assertEqual(res["entry_timing"], "day_t_close_upper_bound")
         self.assertEqual(res["missed_limit_up"], 1)
-        self.assertEqual(res["trades"], 2)  # 次日開盤賣半 + 盤中 +10% 停利
-        reasons = {t["reason"] for t in res["recent_trades"]}
+        self.assertEqual(res["trades"], 1)  # v4.4 同倉分批合併統計：次日賣半 + 盤中 +10% 停利合併為 1 筆部位
+        legs = res["recent_trades"][0].get("legs") or []
+        self.assertEqual(len(legs), 2)
+        reasons = {lg["reason"] for lg in legs}
         self.assertIn("次日開盤分批(50%)", reasons)
         self.assertTrue(any("目標停利" in r for r in reasons))
         self.assertGreater(res["total_ret_pct"], 0.0)
@@ -1108,6 +1111,300 @@ class TestBacktestEngineV40(unittest.TestCase):
             with gzip.open(hdir / "2021-12.json.gz", "rt", encoding="utf-8") as fp:
                 healed = json.load(fp)["days"]["2021-12-21"]
             self.assertFalse(backfill_history.is_day_incomplete(healed, require_extra=True)[0])
+
+    # ==================== v4.4 官方除權息減資精準還原＋首頁瘦身＋r7105同倉合併＋真90日沙盒 ====================
+
+    def test_v44_fetch_corp_actions_parsers_and_roc_dates(self) -> None:
+        """v4.4: 必須正確解析 4 種民國／西元日期與 4 支官方除權息／減資 API 結構。"""
+        self.assertEqual(fetch_corp_actions.parse_roc_or_iso_date("113年07月01日"), "2024-07-01")
+        self.assertEqual(fetch_corp_actions.parse_roc_or_iso_date("113/07/01"), "2024-07-01")
+        self.assertEqual(fetch_corp_actions.parse_roc_or_iso_date("1130205"), "2024-02-05")
+        self.assertEqual(fetch_corp_actions.parse_roc_or_iso_date("990105"), "2010-01-05")
+        self.assertEqual(fetch_corp_actions.parse_roc_or_iso_date("2024-07-01"), "2024-07-01")
+
+        tw_ex = fetch_corp_actions.parse_twse_ex_dividend({
+            "fields": ["資料日期", "股票代號", "股票名稱", "除權息前收盤價", "除權息參考價", "權值+息值", "權/息", "漲停價格", "跌停價格", "開盤競價基準", "減除股利參考價", "詳細資料"],
+            "data": [
+                ["113年07月01日", "1101", "台泥", "34.20", "33.20", "1.000000", "息", "36.50", "29.90", "33.20", "33.20", "1101,20240701"],
+                ["113年07月02日", "2429", "銘旺科", "38.90", "29.15", "9.743493", "權", "42.75", "26.25", "38.90", "38.90", "2429,20240702"],  # 純現增不應誤判無償配股
+                ["113年07月03日", "2884", "玉山金", "22.00", "20.00", "2.000000", "權", "22.00", "18.00", "20.00", "20.00", "2884,20240703"],  # 無償配股 10%
+                ["113年07月05日", "5706", "鳳凰", "78.10", "69.18", "8.918182", "權息", "76.00", "62.30", "69.20", "69.18", "5706,20240705"],
+            ],
+        })
+        self.assertEqual(len(tw_ex), 4)
+        self.assertEqual((tw_ex[0]["date"], tw_ex[0]["cash_div"], tw_ex[0]["stock_div"]), ("2024-07-01", 1.0, 0.0))
+        self.assertEqual((tw_ex[1]["cash_div"], tw_ex[1]["stock_div"]), (0.0, 0.0))
+        self.assertAlmostEqual(tw_ex[2]["stock_div"], 0.1, places=5)
+        self.assertAlmostEqual(tw_ex[3]["cash_div"], 8.92, places=2)
+
+        tp_ex = fetch_corp_actions.parse_tpex_ex_dividend({
+            "tables": [{
+                "fields": ["除權息日期", "代號", "名稱", "除權息前收盤價", "除權息參考價", "權值", "息值", "權值+息值", "權/息", "漲停價", "跌停價", "開始交易基準價", "減除股利參考價", "現金股利", "每仟股無償配股"],
+                "data": [["113/07/08", "7556", "意德士", "144.00", "134.76", "6.738091", "2.500000", "9.238091", "除權息", "148.00", "121.50", "135.00", "134.76", "2.50000000", "50.00000000"]],
+            }],
+        })
+        self.assertEqual(len(tp_ex), 1)
+        self.assertEqual((tp_ex[0]["date"], tp_ex[0]["cash_div"], tp_ex[0]["stock_div"]), ("2024-07-08", 2.5, 0.05))
+
+        tw_red = fetch_corp_actions.parse_twse_capital_reduction({
+            "fields": ["恢復買賣日期", "股票代號", "名稱", "停止買賣前收盤價格", "恢復買賣參考價", "漲停價格", "跌停價格", "開盤競價基準", "除權參考價", "減資原因", "詳細資料"],
+            "data": [
+                ["113/01/22", "3432", "台端", "10.65", "19.69", "21.65", "17.75", "19.70", "--", "彌補虧損", ""],
+                ["113/07/29", "2363", "矽統", "58.60", "84.76", "93.20", "76.30", "84.80", "--", "退還股款", ""],
+            ],
+        })
+        self.assertEqual(len(tw_red), 2)
+        self.assertAlmostEqual(tw_red[0]["exchange_ratio"], 10.65 / 19.69, places=4)
+        self.assertEqual(tw_red[0]["cash_div"], 0.0)
+        self.assertLess(tw_red[1]["exchange_ratio"], 0.7)
+        self.assertGreater(tw_red[1]["cash_div"], 3.0)
+
+        tp_red = fetch_corp_actions.parse_tpex_capital_reduction({
+            "tables": [{
+                "fields": ["恢復買賣日期", "股票代號", "名稱", "最後交易日之收盤價格", "減資恢復買賣開始日參考價格", "漲停價格", "跌停價格", "開始交易基準價", "除權參考價", "減資原因", "詳細資料"],
+                "data": [[
+                    "1130205", "3064", "泰偉", "10.65", "35.50", "39.05", "31.95", "35.50", "0.00", "彌補虧損",
+                    "<table><tr><th>每壹仟股換發新股票:</th><td>300.00000000&nbsp股</td></tr><tr><th>每股退還股款:</th><td>2.00000000&nbsp元/股</td></tr></table>",
+                ]],
+            }],
+        })
+        self.assertEqual(len(tp_red), 1)
+        self.assertEqual(tp_red[0]["date"], "2024-02-05")
+        self.assertEqual(tp_red[0]["exchange_ratio"], 0.3)
+        self.assertEqual(tp_red[0]["cash_div"], 2.0)
+
+    def test_v44_ex_dividend_restoration_prevents_false_stop_loss_and_preserves_mtm(self) -> None:
+        """v4.4: 除息 -6 元後最低 91.5（未還原 -8.5%，還原僅 -2.66%）不應誤觸 -7% 假停損，且股利完整計入損益與 MTM。"""
+        dates = make_dates(5)
+        market_data = {
+            dates[0]: {"2317": make_bar("2317", 100.0, 101.0, 99.0, 100.0)},
+            dates[1]: {"2317": make_bar("2317", 100.0, 101.0, 99.0, 100.0)},
+            dates[2]: {"2317": make_bar("2317", 94.0, 95.0, 91.5, 94.0)},  # 除息 6 元當日
+            dates[3]: {"2317": make_bar("2317", 94.0, 96.0, 93.5, 95.5)},
+            dates[4]: {"2317": make_bar("2317", 95.5, 96.5, 95.0, 96.0)},
+        }
+        regime = {dt: "多頭" for dt in dates}
+        bench_ret = {dt: 0.0 for dt in dates}
+        signals = {dates[0]: [("2317", 100.0)]}
+
+        # 無除息事件時會誤觸 -7% 假停損
+        res_raw = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, signals,
+            horizon=3, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+        )
+        self.assertEqual(res_raw["exit_breakdown"]["stop_loss"], 1)
+
+        # 套用官方除息事件後，不觸發假停損、到期出場且總報酬含息
+        ca = {(dates[2], "2317"): [{
+            "date": dates[2], "code": "2317", "market": "TWSE", "type": "ex_dividend",
+            "cash_div": 6.0, "stock_div": 0.0, "pre_close": 100.0, "ref_price": 94.0, "exchange_ratio": 1.0,
+        }]}
+        res_adj = run_backtest.simulate_strategy(
+            dates, market_data, regime, bench_ret, signals,
+            horizon=3, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+            corp_actions=ca,
+        )
+        self.assertEqual(res_adj["corp_action_adjusted"], 1)
+        self.assertEqual(res_adj["exit_breakdown"]["stop_loss"], 0)
+        self.assertEqual(res_adj["exit_breakdown"]["horizon_close"], 1)
+        self.assertGreater(res_adj["recent_trades"][0]["net_ret"], 0.0)
+        self.assertGreaterEqual(res_adj["final_cash"], 0)
+        self.assertEqual(res_adj["total_ret_pct"], res_adj["equity_curve"][-1]["ret_pct"])
+        self.assertAlmostEqual(
+            res_adj["realized_pnl_pct"] + res_adj["unrealized_pnl_pct"],
+            res_adj["total_ret_pct"],
+            places=1,
+        )
+
+    def test_v44_stock_dividend_adjusts_shares_and_cost_basis(self) -> None:
+        """v4.4: 除權 10% 無償配股應將持股從 1,000 股調整為 1,100 股並還原成本基準。"""
+        dates = make_dates(5)
+        market_data = {
+            dates[0]: {"2884": make_bar("2884", 100.0, 101.0, 99.0, 100.0)},
+            dates[1]: {"2884": make_bar("2884", 100.0, 101.0, 99.0, 100.0)},
+            dates[2]: {"2884": make_bar("2884", 91.0, 93.0, 90.0, 92.0)},  # 除權參考價 90.91，未還原會假停損
+            dates[3]: {"2884": make_bar("2884", 92.0, 95.5, 91.5, 95.0)},
+            dates[4]: {"2884": make_bar("2884", 95.0, 96.0, 94.0, 95.5)},
+        }
+        ca = {(dates[2], "2884"): [{
+            "date": dates[2], "code": "2884", "market": "TWSE", "type": "ex_dividend",
+            "cash_div": 0.0, "stock_div": 0.1, "pre_close": 100.0, "ref_price": 90.91, "exchange_ratio": 1.0,
+        }]}
+        res = run_backtest.simulate_strategy(
+            dates, market_data, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            {dates[0]: [("2884", 100.0)]}, horizon=3, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, corp_actions=ca,
+        )
+        self.assertEqual(res["corp_action_adjusted"], 1)
+        self.assertEqual(res["exit_breakdown"]["stop_loss"], 0)
+        tr = res["recent_trades"][0]
+        self.assertEqual(tr["shares"], 1100)
+        self.assertGreater(tr["net_ret"], 3.0)
+        self.assertEqual(res["total_ret_pct"], res["equity_curve"][-1]["ret_pct"])
+
+    def test_v44_capital_reduction_adjusts_shares_and_cash_across_halt(self) -> None:
+        """v4.4: 減資停牌期間 prev_bar 為 None 時仍應精準還原股數與退還現金，不產生虛假暴利或誤觸跳空結算。"""
+        dates = make_dates(6)
+        # 1) 彌補虧損減資 50%（停牌 1 天 dates[2]）
+        mkt_def = {
+            dates[0]: {"3432": make_bar("3432", 50.0, 51.0, 49.0, 50.0)},
+            dates[1]: {"3432": make_bar("3432", 50.0, 51.0, 49.0, 50.0)},
+            dates[2]: {},  # 停牌
+            dates[3]: {"3432": make_bar("3432", 100.0, 102.0, 99.0, 101.0)},  # 恢復買賣
+            dates[4]: {"3432": make_bar("3432", 101.0, 103.0, 100.0, 102.0)},
+            dates[5]: {"3432": make_bar("3432", 102.0, 103.0, 101.0, 102.0)},
+        }
+        ca_def = {(dates[3], "3432"): [{
+            "date": dates[3], "code": "3432", "market": "TWSE", "type": "capital_reduction",
+            "cash_div": 0.0, "stock_div": 0.0, "pre_close": 50.0, "ref_price": 100.0, "exchange_ratio": 0.5,
+        }]}
+        res_def = run_backtest.simulate_strategy(
+            dates, mkt_def, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            {dates[0]: [("3432", 100.0)]}, horizon=4, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, corp_actions=ca_def,
+        )
+        self.assertEqual(res_def["corp_action_adjusted"], 1)
+        self.assertEqual(res_def["corp_action_settled"], 0)
+        self.assertEqual(res_def["recent_trades"][0]["shares"], 1500)  # 買進 3000 股 × 0.5 = 1500 股
+        self.assertLess(abs(res_def["recent_trades"][0]["net_ret"]), 5.0)
+        self.assertGreaterEqual(res_def["final_cash"], 0)
+
+        # 2) 退還股款減資（換股 0.88、退還 1.2 元/股，停牌 1 天 dates[2]）
+        mkt_cash = {
+            dates[0]: {"2363": make_bar("2363", 50.0, 51.0, 49.0, 50.0)},
+            dates[1]: {"2363": make_bar("2363", 50.0, 51.0, 49.0, 50.0)},
+            dates[2]: {},
+            dates[3]: {"2363": make_bar("2363", 55.45, 56.0, 54.5, 55.5)},
+            dates[4]: {"2363": make_bar("2363", 55.5, 56.5, 55.0, 56.0)},
+            dates[5]: {"2363": make_bar("2363", 56.0, 57.0, 55.5, 56.5)},
+        }
+        ca_cash = {(dates[3], "2363"): [{
+            "date": dates[3], "code": "2363", "market": "TWSE", "type": "capital_reduction",
+            "cash_div": 1.2, "stock_div": 0.0, "pre_close": 50.0, "ref_price": 55.45, "exchange_ratio": 0.88,
+        }]}
+        res_cash = run_backtest.simulate_strategy(
+            dates, mkt_cash, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            {dates[0]: [("2363", 100.0)]}, horizon=4, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, corp_actions=ca_cash,
+        )
+        self.assertEqual(res_cash["corp_action_adjusted"], 1)
+        self.assertEqual(res_cash["recent_trades"][0]["shares"], 2640)  # 3000 × 0.88 = 2640 股
+        self.assertGreater(res_cash["recent_trades"][0]["net_ret"], 0.0)
+        self.assertEqual(res_cash["total_ret_pct"], res_cash["equity_curve"][-1]["ret_pct"])
+
+    def test_v44_r7105_merges_split_legs_into_one_position_without_t_stat_inflation(self) -> None:
+        """v4.4: r7105 多筆分批出場每倉僅算 1 筆部位層級交易，保留 legs，exit_breakdown 與 yearly_stats 一致且尾倉未平倉 MTM 正確。"""
+        import math
+        dates = make_dates(14)
+        mkt: dict[str, dict[str, dict]] = {}
+        for i, dt in enumerate(dates):
+            # 2301 在第 1 天漲停切入、第 2 天賣半並達 +10% 停利；2302 在第 5 天進場、第 6 天賣半後第 7 天停利
+            # 2303 在第 12 天進場、第 13 天賣半後尾倉期末未平倉
+            mkt[dt] = {
+                "2301": make_bar("2301", 50.0, 50.5, 49.5, 50.0),
+                "2302": make_bar("2302", 50.0, 50.5, 49.5, 50.0),
+                "2303": make_bar("2303", 50.0, 50.5, 49.5, 50.0),
+            }
+        mkt[dates[1]]["2301"] = make_bar("2301", 51.0, 55.0, 51.0, 55.0)
+        mkt[dates[2]]["2301"] = make_bar("2301", 57.0, 61.0, 56.5, 60.5)
+        mkt[dates[5]]["2302"] = make_bar("2302", 51.0, 55.0, 51.0, 55.0)
+        mkt[dates[6]]["2302"] = make_bar("2302", 56.5, 61.5, 56.0, 61.0)
+        mkt[dates[12]]["2303"] = make_bar("2303", 51.0, 55.0, 51.0, 55.0)
+        mkt[dates[13]]["2303"] = make_bar("2303", 56.0, 57.0, 55.5, 56.5)
+
+        sigs = {
+            dates[1]: [("2301", 100.0)],
+            dates[5]: [("2302", 100.0)],
+            dates[12]: [("2303", 100.0)],
+        }
+        res = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            sigs, horizon=5, stop_loss_pct=-7.0, take_profit_pct=10.0,
+            cfg=self.cfg, sizing_mode="whole_lot", exit_mode="r7105",
+        )
+        # 只有 2301、2302 完全平倉 -> trades 必須為 2（而非 4 或 5 腿）
+        self.assertEqual(res["trades"], 2)
+        self.assertEqual(res["open_positions_count"], 1)
+        self.assertEqual(sum(res["exit_breakdown"].values()), res["trades"])
+        self.assertEqual(sum(y["trades"] for y in res["yearly_stats"]), res["trades"])
+        for t in res["recent_trades"]:
+            self.assertIn("position_id", t)
+            self.assertEqual(len(t["legs"]), 2)
+        # 驗證 t_stat 確實以 N=2 計算而非 N=4
+        rets = [t["net_ret"] for t in res["recent_trades"]]
+        mean_r = sum(rets) / 2
+        se_r = math.sqrt(sum((x - mean_r) ** 2 for x in rets) / 1 / 2)
+        expected_t = round(mean_r / se_r, 2) if se_r > 1e-9 else 0.0
+        self.assertEqual(res["t_stat"], expected_t)
+        self.assertEqual(res["total_ret_pct"], res["equity_curve"][-1]["ret_pct"])
+        self.assertAlmostEqual(
+            res["realized_pnl_pct"] + res["unrealized_pnl_pct"],
+            res["total_ret_pct"],
+            places=1,
+        )
+
+    def test_v44_split_output_files_and_true_90day_compact_sandbox(self) -> None:
+        """v4.4: build_split_outputs 須正確分離索引／明細／組合，且 build_compact_sandbox_payload 不得截斷超過 6,000 筆的 90 天資料。"""
+        base_h = {
+            "sizing_mode": "whole_lot", "exit_mode": "fixed", "entry_timing": "t1_open",
+            "total_ret_pct": 12.5, "realized_pnl_pct": 10.0, "unrealized_pnl_pct": 2.5,
+            "est_friction_drag_pct": 1.2, "final_cash": 800000, "final_equity": 1125000,
+            "cagr_pct": 5.2, "mdd_pct": -6.3, "calmar_ratio": 0.83, "win_rate_pct": 54.0,
+            "avg_ret_pct": 1.1, "raw_avg_ret_pct": 1.88, "avg_win_pct": 4.2, "avg_loss_pct": -2.5,
+            "profit_factor": 1.45, "sharpe_est": 1.12, "t_stat": 2.3, "stat_sig": "正向顯著",
+            "beta_est": 0.8, "annual_alpha_pct": 4.0, "info_ratio": 0.6,
+            "exit_breakdown": {"stop_loss": 2, "take_profit": 3, "trailing_stop": 0, "ma5_break": 0, "split_t1": 0, "horizon_close": 5, "corp_action": 0},
+            "max_losing_streak": 3, "half_kelly_pct": 10.5, "half_kelly_reliable": False,
+            "trades": 10, "open_positions_count": 1, "open_positions": [{"code": "2330"}],
+            "missed_limit_up": 1, "limit_down_delayed": 0, "skipped_unaffordable": 0,
+            "impact_capped": 0, "corp_action_skipped": 0, "corp_action_settled": 0, "corp_action_adjusted": 2,
+            "skipped_bear": 0, "low_sample": True,
+            "regime_stats": {"多頭": {"trades": 10, "win_rate": 54.0, "avg_ret": 1.1}},
+            "walk_forward": {"split_date": "2024-06-01", "first_half": {"trades": 5}, "second_half": {"trades": 5}, "verdict": "前後段皆正報酬（相對穩健）"},
+            "yearly_stats": [{"year": "2024", "ret_pct": 12.5, "bench_ret_pct": 8.0, "mdd_pct": -6.3, "trades": 10, "win_rate_pct": 54.0}],
+            "monthly_returns": [{"ym": "2024-01", "ret_pct": 2.5}],
+            "equity_curve": [[0.0, 0.0], [12.5, -1.0]],
+            "recent_trades": [{"code": "2330", "net_ret": 3.5}],
+        }
+        full_doc = {
+            "engine_version": "4.4", "data_version": "2.0", "generated_at": "2026-12-23 00:00",
+            "is_demo": False, "ready": True, "days_count": 500, "date_range": ["2024-01-01", "2025-12-31"],
+            "data_health": {}, "corp_actions_meta": {"loaded": True, "events_count": 100},
+            "benchmark_total_ret": 8.0, "chart_dates": ["2024-01-01", "2025-12-31"], "benchmark_curve": [0.0, 8.0],
+            "config": self.cfg,
+            "portfolio": {
+                "horizon": "T+5", "dates": ["2024-01-01", "2024-01-02"], "benchmark_daily_rets": [0.1, 0.2],
+                "strategy_daily_rets_by_mode": {"whole_lot": {"s1": [0.2, 0.3]}, "whole_lot_10m": {"s1": [0.2, 0.3]}, "research_equal": {"s1": [0.2, 0.3]}},
+            },
+            "strategies": [{"id": "s1", "group": "主站動能", "name": "測試", "tag": "t", "desc": "d", "horizons": {"T+5": base_h}, "heatmap": {"x_labels": ["T+5"], "rows": []}}],
+        }
+        idx_doc, det_map, port_doc = run_backtest.build_split_outputs(full_doc)
+        self.assertNotIn("portfolio", idx_doc)
+        self.assertEqual(idx_doc["yearly_benchmark"], {"2024": 8.0})
+        idx_h = idx_doc["strategies"][0]["horizons"]["T+5"]
+        for gone in ("equity_curve", "monthly_returns", "recent_trades"):
+            self.assertNotIn(gone, idx_h)
+        self.assertEqual(idx_h["wf_verdict"], "前後段皆正報酬（相對穩健）")
+        self.assertEqual(idx_h["yearly_stats"], [["2024", 12.5, -6.3, 10, 54.0]])
+        det_h = det_map["s1"]["horizons"]["T+5"]
+        for kept in ("equity_curve", "monthly_returns", "recent_trades", "walk_forward", "exit_breakdown"):
+            self.assertIn(kept, det_h)
+        self.assertIn("strategy_monthly_rets_by_mode", port_doc)
+        self.assertEqual(port_doc["strategy_daily_rets_by_mode"]["whole_lot"]["s1"], [0.2, 0.3])
+
+        # 真 90 天超過 6,000 筆不可截斷
+        d90 = make_dates(90)
+        synth_rows = []
+        for d_i, dt in enumerate(d90):
+            for k in range(80):  # 90 × 80 = 7,200 筆
+                code = f"{2300 + k}"
+                synth_rows.append([dt, code, f"股{k}", 2.5, 2000 + k, 1.5, 300, 100, 400, 1, -10, 25.0, 0, 1.0, 2.0, 3.0, 4.0])
+        sb_doc = run_backtest.build_compact_sandbox_payload(synth_rows, generated_at="2026-12-23 00:00")
+        self.assertEqual(sb_doc["schema"], "compact_v44")
+        self.assertEqual(sb_doc["trading_days"], 90)
+        self.assertEqual(sb_doc["total_signals"], 7200)
+        self.assertEqual(len(sb_doc["rows"]), 7200)
+        self.assertEqual(sb_doc["date_range"], [d90[0], d90[-1]])
 
 
 if __name__ == "__main__":
