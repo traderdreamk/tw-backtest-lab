@@ -122,13 +122,13 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (v4.3)
-test("version 4.3 is synchronized across frontend and backend files", () => {
-  assert.match(indexHtml, /v4\.3/);
-  assert.match(appJs, /v4\.3/);
-  assert.match(demoJs, /engine_version:\s*"4\.3"/);
-  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"4\.3"/);
-  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"4\.3"/);
+// 4. 版本同步檢查 (v4.4)
+test("version 4.4 is synchronized across frontend and backend files", () => {
+  assert.match(indexHtml, /v4\.4/);
+  assert.match(appJs, /v4\.4/);
+  assert.match(demoJs, /engine_version:\s*"4\.4"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"4\.4"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"4\.4"/);
 });
 
 // 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
@@ -157,6 +157,12 @@ test("app.js exposes __TW_LAB_TEST_API__", () => {
     "formatPositionQty",
     "parseOptionalNum",
     "isLimitUpHindsightStrat",
+    "loadTrackAData",
+    "ensureStrategyDetail",
+    "ensurePortfolioData",
+    "formatTradeReasonHtml",
+    "decodeSandboxRows",
+    "normalizeYearlyRow",
   ]) {
     assert.equal(typeof api[fn], "function", `missing exported function ${fn}`);
   }
@@ -239,14 +245,64 @@ test("isLimitUpHindsightStrat matches only limit-up strategies", () => {
   assert.equal(api.isLimitUpHindsightStrat({ id: "inst_sync_breakout" }), false);
 });
 
-// 7. 離線 demo_bundle.js 完整性
-test("demo_bundle.js matches v4.3 14-strategy schema with T+20 and yearly_stats", () => {
+// 7. v4.4 拆分索引懶載入、快取、分批 legs 與緊湊沙盒解碼
+test("formatTradeReasonHtml renders multi-leg r7105 breakdown safely", () => {
+  const html = api.formatTradeReasonHtml({
+    reason: "分批50%+目標停利(+10%)",
+    legs: [
+      { exit_date: "2026-11-25", exit_px: 103, shares: 1000, reason: "次日開盤分批(50%)", net_ret: 2.22 },
+      { exit_date: "2026-11-27", exit_px: 110, shares: 1000, reason: "目標停利<script>", net_ret: 9.20 },
+    ],
+  });
+  assert.match(html, /分批1 1張: 2026-11-25 @103\.00/);
+  assert.match(html, /尾倉 1張: 2026-11-27 @110\.00/);
+  assert.match(html, /\+2\.22%/);
+  assert.match(html, /\+9\.20%/);
+  assert.equal(html.includes("<script>"), false, "HTML must be escaped");
+});
+
+test("decodeSandboxRows decodes compact_v44 and legacy 17-col formats identically", () => {
+  const compact = api.decodeSandboxRows({
+    dates: ["2026-08-12"],
+    stocks: [["2330", "台積電"]],
+    rows: [[0, 0, 2.8, 35000, 1.5, 1200, 300, -400, 22.5, 3, 1.1, 2.2, 3.3, 4.4]],
+  });
+  assert.equal(compact.length, 1);
+  assert.equal(compact[0].dt, "2026-08-12");
+  assert.equal(compact[0].code, "2330");
+  assert.equal(compact[0].name, "台積電");
+  assert.equal(compact[0].aboveMa20, true);
+  assert.equal(compact[0].locked, true);
+  assert.equal(compact[0].r5, 3.3);
+
+  const legacy = api.decodeSandboxRows({
+    rows: [["2026-08-12", "2330", "台積電", 2.8, 35000, 1.5, 1200, 300, 1500, 1, -400, 22.5, 1, 1.1, 2.2, 3.3, 4.4]],
+  });
+  assert.deepEqual(compact[0], legacy[0]);
+});
+
+test("normalizeYearlyRow expands compact v4.4 tuple with yearly_benchmark", () => {
+  const row = api.normalizeYearlyRow(["2022", -11.4, -16.2, 42, 44.5], { "2022": -17.8 });
+  assert.deepEqual({ ...row }, {
+    year: "2022",
+    ret_pct: -11.4,
+    bench_ret_pct: -17.8,
+    mdd_pct: -16.2,
+    trades: 42,
+    win_rate_pct: 44.5,
+  });
+});
+
+// 8. 離線 demo_bundle.js 完整性
+test("demo_bundle.js matches v4.4 14-strategy schema with T+20, yearly_stats, and r7105 legs", () => {
   const win = loadDemoBundle();
   const a = win.DEMO_TRACK_A;
-  assert.equal(a.engine_version, "4.3");
+  assert.equal(a.engine_version, "4.4");
   assert.equal(a.strategies.length, 14);
   assert.ok(a.strategies[0].horizons["T+20"], "Missing T+20 in DEMO_TRACK_A");
   assert.ok(Array.isArray(a.strategies[0].horizons["T+5"].yearly_stats) && a.strategies[0].horizons["T+5"].yearly_stats.length >= 5);
+  assert.ok(a.strategies[0].horizons_r7105["T+5"].recent_trades[0].legs.length === 2);
+  assert.equal(win.DEMO_SANDBOX.trading_days, 90);
   const byId = Object.fromEntries(a.strategies.map((s) => [s.id, s]));
   assert.equal(byId.main_first_limit.limit_up_hindsight, true);
   assert.equal(byId.main_all_limit.limit_up_hindsight, true);
@@ -254,5 +310,68 @@ test("demo_bundle.js matches v4.3 14-strategy schema with T+20 and yearly_stats"
   assert.ok(win.DEMO_TRACK_B.limit_up_broker_compare.length === 3);
 });
 
-console.log(`\nFrontend tests finished: ${passed} passed.`);
-if (process.exitCode && process.exitCode !== 0) process.exit(process.exitCode);
+async function runAsyncTests() {
+  async function asyncTest(name, fn) {
+    try {
+      await fn();
+      passed += 1;
+      console.log(`PASS ${name}`);
+    } catch (err) {
+      console.error(`FAIL ${name}`);
+      console.error(err);
+      process.exitCode = 1;
+    }
+  }
+
+  await asyncTest("loadTrackAData loads summary_index.json first and falls back to summary.json on 404", async () => {
+    const calls1 = [];
+    const resIdx = await api.loadTrackAData(async (url) => {
+      calls1.push(url);
+      if (url.includes("summary_index.json")) return { ready: true, strategies: [{ id: "s1" }] };
+      return null;
+    });
+    assert.equal(resIdx.source, "index");
+    assert.deepEqual(calls1, ["data/results/summary_index.json"]);
+
+    const calls2 = [];
+    const resFb = await api.loadTrackAData(async (url) => {
+      calls2.push(url);
+      if (url.includes("summary_index.json")) return null;
+      if (url.includes("summary.json")) return { ready: true, strategies: [{ id: "s1" }] };
+      return null;
+    });
+    assert.equal(resFb.source, "legacy");
+    assert.deepEqual(calls2, ["data/results/summary_index.json", "data/results/summary.json"]);
+  });
+
+  await asyncTest("ensureStrategyDetail caches per strategy in Map with zero duplicate fetches", async () => {
+    const st = api._getState();
+    st.trackASource = "index";
+    st.detailCache.clear();
+    const fetched = [];
+    const mockFetch = async (url) => {
+      fetched.push(url);
+      return {
+        id: "inst_sync_breakout",
+        horizons: { "T+5": { equity_curve: [[0, 0], [5, -1]], recent_trades: [{ code: "2330" }] } },
+      };
+    };
+    const d1 = await api.ensureStrategyDetail("inst_sync_breakout", mockFetch);
+    const d2 = await api.ensureStrategyDetail("inst_sync_breakout", mockFetch);
+    assert.deepEqual(fetched, ["data/results/details/inst_sync_breakout.json"]);
+    assert.strictEqual(d1, d2);
+
+    const merged = api.getStratHorizonRes(
+      { id: "inst_sync_breakout", horizons: { "T+5": { total_ret_pct: 5.0 } } },
+      "T+5",
+      { sizingMode: "whole_lot", exitMode: "fixed", useRegimeFilter: false },
+    );
+    assert.equal(merged.total_ret_pct, 5.0);
+    assert.equal(merged.recent_trades[0].code, "2330");
+  });
+
+  console.log(`\nFrontend tests finished: ${passed} passed.`);
+  if (process.exitCode && process.exitCode !== 0) process.exit(process.exitCode);
+}
+
+runAsyncTests();

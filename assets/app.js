@@ -1,12 +1,22 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.3 數據真相止血＋5年逐年成績單) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.4 除權息精準還原＋極速瘦身94%＋真90日沙盒) */
 (function () {
   "use strict";
 
   const state = {
     activeTab: "rank", // rank | deep | port | sandbox | trackB
     trackA: null,
+    trackASource: "demo", // index | legacy | demo
     trackB: null,
     sandbox: null,
+    sandboxLoaded: false,
+    sandboxPending: null,
+    sandboxLoading: false,
+    detailCache: new Map(),
+    detailPending: new Map(),
+    deepLoadingSid: null,
+    portfolioData: null,
+    portfolioPending: null,
+    portLoading: false,
     selectedStrategyId: null,
     selectedHorizon: "T+5",
     rankHorizon: "T+5",
@@ -57,6 +67,17 @@
   function isLimitUpHindsightStrat(strat) {
     return Boolean(strat && (strat.limit_up_hindsight || strat.id === "main_first_limit" || strat.id === "main_all_limit"));
   }
+  function setNoticeVisible(id, message) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (message) {
+      el.textContent = message;
+      el.classList.remove("hidden");
+    } else {
+      el.textContent = "";
+      el.classList.add("hidden");
+    }
+  }
 
   /* ---------------- 主題切換 ---------------- */
   function applyTheme(mode) {
@@ -79,7 +100,7 @@
     });
   }
 
-  /* ---------------- 載入資料 ---------------- */
+  /* ---------------- 載入資料（v4.4 輕量首頁索引＋按需懶載入＋快取） ---------------- */
   async function loadJson(url) {
     try {
       const r = await fetch(`${url}?t=${Date.now()}`, { cache: "no-store" });
@@ -87,26 +108,121 @@
     } catch (_e) { return null; }
   }
 
+  async function loadTrackAData(fetcher = loadJson) {
+    const idx = await fetcher("data/results/summary_index.json");
+    if (idx && idx.ready && idx.strategies?.length) {
+      return { data: idx, source: "index", rawUnready: null };
+    }
+    const legacy = await fetcher("data/results/summary.json");
+    if (legacy && legacy.ready && legacy.strategies?.length) {
+      return { data: legacy, source: "legacy", rawUnready: null };
+    }
+    return { data: window.DEMO_TRACK_A, source: "demo", rawUnready: idx || legacy || null };
+  }
+
+  async function ensureStrategyDetail(sid, fetcher = loadJson) {
+    if (!sid || state.trackASource !== "index") return null;
+    if (state.detailCache.has(sid)) return state.detailCache.get(sid);
+    if (state.detailPending.has(sid)) return state.detailPending.get(sid);
+
+    state.deepLoadingSid = sid;
+    setNoticeVisible("deepLoadingNotice", "⏳ 正在按需載入策略深度明細（權益曲線／月報酬／近期交易／熱力圖）...");
+    const req = (async () => {
+      const detail = await fetcher(`data/results/details/${sid}.json`);
+      if (detail && detail.id) {
+        state.detailCache.set(sid, detail);
+      }
+      return detail;
+    })().finally(() => {
+      state.detailPending.delete(sid);
+      if (state.deepLoadingSid === sid) {
+        state.deepLoadingSid = null;
+        setNoticeVisible("deepLoadingNotice", "");
+      }
+      if (state.selectedStrategyId === sid && state.activeTab === "deep") {
+        renderDeep();
+      }
+    });
+    state.detailPending.set(sid, req);
+    return req;
+  }
+
+  async function ensurePortfolioData(fetcher = loadJson) {
+    if (state.portfolioData?.dates?.length) return state.portfolioData;
+    if (state.trackA?.portfolio?.dates?.length) {
+      state.portfolioData = state.trackA.portfolio;
+      return state.portfolioData;
+    }
+    if (state.portfolioPending) return state.portfolioPending;
+
+    state.portLoading = true;
+    setNoticeVisible("portLoadingNotice", "⏳ 正在按需載入多策略日報酬序列（data/results/portfolio.json）...");
+    const req = (async () => {
+      let p = await fetcher("data/results/portfolio.json");
+      if (!p?.dates?.length && state.trackASource === "index") {
+        const legacy = await fetcher("data/results/summary.json");
+        if (legacy?.portfolio?.dates?.length) p = legacy.portfolio;
+      }
+      if (!p?.dates?.length) p = window.DEMO_TRACK_A?.portfolio || null;
+      if (p?.dates?.length) state.portfolioData = p;
+      return state.portfolioData;
+    })().finally(() => {
+      state.portfolioPending = null;
+      state.portLoading = false;
+      setNoticeVisible("portLoadingNotice", "");
+      if (state.activeTab === "port") renderPortfolio();
+    });
+    state.portfolioPending = req;
+    return req;
+  }
+
+  async function ensureSandboxData(fetcher = loadJson) {
+    if (state.sandboxLoaded && state.sandbox?.rows) return state.sandbox;
+    if (state.sandboxPending) return state.sandboxPending;
+
+    state.sandboxLoading = true;
+    setNoticeVisible("sandboxLoadingNotice", "⏳ 正在按需載入近 90 個交易日完整沙盒股池...");
+    const req = (async () => {
+      const realSb = await fetcher("data/results/sandbox_pool.json");
+      state.sandbox = (realSb && realSb.rows?.length) ? realSb : window.DEMO_SANDBOX;
+      state.sandboxLoaded = true;
+      return state.sandbox;
+    })().finally(() => {
+      state.sandboxPending = null;
+      state.sandboxLoading = false;
+      setNoticeVisible("sandboxLoadingNotice", "");
+      if (state.activeTab === "sandbox" || state.sandboxLoaded) runSandbox();
+    });
+    state.sandboxPending = req;
+    return req;
+  }
+
   async function initData() {
-    const [realA, realB, realSb] = await Promise.all([
-      loadJson("data/results/summary.json"),
+    const [loadedA, realB] = await Promise.all([
+      loadTrackAData(),
       loadJson("data/results/track_b.json"),
-      loadJson("data/results/sandbox_pool.json"),
     ]);
 
-    state.trackA = (realA && realA.ready && realA.strategies?.length) ? realA : window.DEMO_TRACK_A;
+    state.trackA = loadedA.data;
+    state.trackASource = loadedA.source;
     state.trackB = (realB && typeof realB.days_count === "number") ? realB : window.DEMO_TRACK_B;
-    state.sandbox = (realSb && realSb.rows?.length) ? realSb : window.DEMO_SANDBOX;
+    state.portfolioData = state.trackA?.portfolio?.dates?.length ? state.trackA.portfolio : null;
 
     if (state.trackA.strategies?.length) state.selectedStrategyId = state.trackA.strategies[0].id;
 
-    renderStatusBanner(realA);
+    renderStatusBanner(loadedA.rawUnready || (loadedA.source === "demo" ? null : loadedA.data));
     renderSizingPills();
     renderRank();
-    renderDeep();
-    renderPortfolio();
-    runSandbox();
     renderTrackB();
+    if (state.activeTab === "deep") {
+      renderDeep();
+      ensureStrategyDetail(state.selectedStrategyId);
+    } else if (state.activeTab === "port") {
+      ensurePortfolioData();
+      renderPortfolio();
+    } else if (state.activeTab === "sandbox") {
+      ensureSandboxData();
+    }
   }
 
   function renderStatusBanner(realA) {
@@ -135,12 +251,17 @@
       const extraCnt = a.data_health?.extra_days_count || 0;
       const rng = a.date_range?.length === 2 ? `${a.date_range[0]} ～ ${a.date_range[1]}` : "—";
       const bench = typeof a.benchmark_total_ret === "number" ? ` · 全市場等權重基準 ${fmtPct(a.benchmark_total_ret)}` : "";
+      const caMeta = a.corp_actions_meta;
+      const caBadge = caMeta?.loaded
+        ? ` · 官方除權息／減資 <strong>${Number(caMeta.events_count || 0).toLocaleString()}</strong> 筆`
+        : " · 除權息：±10.5% 安全網模式";
+      const srcBadge = state.trackASource === "index" ? " · 輕量按需載入" : "";
       textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span><strong>真實歷史回測</strong>：已累積 ${daysCount} / ${targetDays} 交易日（${rng}${bench}）</span>`;
-      metaEl.textContent = `更新時間：${a.generated_at}`;
+      metaEl.textContent = `更新時間：${a.generated_at}${srcBadge}`;
       healthEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between text-[11px] opacity-85">
           <span>5 年跨多空自動回補進度：<strong>${pct}%</strong> ${progressNote}</span>
-          <span>含融資/當沖進階欄位：<strong>${extraCnt}</strong> 天</span>
+          <span>含融資/當沖進階欄位：<strong>${extraCnt}</strong> 天${caBadge}</span>
         </div>
         <div class="relative w-full h-1.5 rounded-full bg-emerald-900/15 dark:bg-emerald-950 overflow-hidden">
           <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pct}%"></div>
@@ -170,17 +291,28 @@
       else { btn.className = idleCls; panel.classList.add("hidden"); }
     });
     if (tab === "rank") renderScatterChart();
-    if (tab === "deep") renderEquityChart();
-    if (tab === "port") renderPortfolio();
+    if (tab === "deep") {
+      renderDeep();
+      ensureStrategyDetail(state.selectedStrategyId);
+    }
+    if (tab === "port") {
+      ensurePortfolioData();
+      renderPortfolio();
+    }
+    if (tab === "sandbox") {
+      ensureSandboxData();
+      if (state.sandboxLoaded) runSandbox();
+    }
   }
 
-  function getStratHorizonRes(s, horizonKey, opts = state) {
+  function _pickBucketRes(obj, horizonKey, opts = state) {
+    if (!obj) return null;
     const f = Boolean(opts.useRegimeFilter);
     const exitMode = opts.exitMode || "fixed";
     const sizingMode = opts.sizingMode || "whole_lot";
     const pick = (kFiltered, kRaw) => {
-      if (f && s[kFiltered] && s[kFiltered][horizonKey]) return s[kFiltered][horizonKey];
-      if (s[kRaw] && s[kRaw][horizonKey]) return s[kRaw][horizonKey];
+      if (f && obj[kFiltered] && obj[kFiltered][horizonKey]) return obj[kFiltered][horizonKey];
+      if (obj[kRaw] && obj[kRaw][horizonKey]) return obj[kRaw][horizonKey];
       return null;
     };
     if (exitMode === "r7105") {
@@ -216,6 +348,15 @@
       if (hit) return hit;
     }
     return pick("horizons_filtered", "horizons");
+  }
+
+  function getStratHorizonRes(s, horizonKey, opts = state) {
+    const base = _pickBucketRes(s, horizonKey, opts);
+    if (!base) return null;
+    const detObj = opts.detailObj || (s?.id && state.detailCache?.get(s.id)) || null;
+    if (!detObj) return base;
+    const extra = _pickBucketRes(detObj, horizonKey, opts);
+    return extra ? Object.assign({}, base, extra) : base;
   }
 
   function getFixedBaselineHorizonRes(s, horizonKey, sizingMode = state.sizingMode) {
@@ -317,7 +458,7 @@
 
     const tbody = document.getElementById("rankTableBody");
     tbody.innerHTML = rows.map(({ s, r }) => {
-      const wf = r.walk_forward?.verdict || "—";
+      const wf = r.walk_forward?.verdict || r.wf_verdict || "—";
       const wfShort = wf.includes("皆正") ? "前後穩健" : (wf.includes("轉弱") ? "後半轉弱" : (wf.includes("轉強") ? "近期轉強" : (wf.includes("累積") ? "累積中" : "偏弱")));
       const wfCls = wfShort === "前後穩健" ? "bg-rose-500/15 text-rose-600 dark:text-rose-300" : (wfShort === "累積中" ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "bg-slate-500/15 text-slate-500 dark:text-slate-400");
       const cagr = typeof r.cagr_pct === "number" ? fmtPct(r.cagr_pct) : "—";
@@ -342,7 +483,6 @@
     tbody.querySelectorAll("tr[data-jump]").forEach((tr) => tr.addEventListener("click", () => {
       state.selectedStrategyId = tr.getAttribute("data-jump");
       state.selectedHorizon = state.rankHorizon;
-      renderDeep();
       setTab("deep");
     }));
 
@@ -454,14 +594,30 @@
     renderTradesTable(res.recent_trades || []);
   }
 
+  function normalizeYearlyRow(y, benchMap = state.trackA?.yearly_benchmark) {
+    if (Array.isArray(y)) {
+      const yr = String(y[0] ?? "");
+      return {
+        year: yr,
+        ret_pct: y[1],
+        bench_ret_pct: (benchMap && typeof benchMap[yr] === "number") ? benchMap[yr] : null,
+        mdd_pct: y[2],
+        trades: y[3],
+        win_rate_pct: y[4],
+      };
+    }
+    return y;
+  }
+
   function renderYearlyStats(yearlyList) {
     const tbody = document.getElementById("yearlyStatsBody");
     if (!tbody) return;
     if (!yearlyList || !yearlyList.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">待下一次 v4.3 回測重算後顯示 2022～2026 逐年多空成績單</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">待下一次 v4.4 回測重算後顯示 2022～2026 逐年多空成績單</td></tr>`;
       return;
     }
-    tbody.innerHTML = yearlyList.map((y) => {
+    tbody.innerHTML = yearlyList.map((raw) => {
+      const y = normalizeYearlyRow(raw);
       const excess = (typeof y.ret_pct === "number" && typeof y.bench_ret_pct === "number")
         ? +(y.ret_pct - y.bench_ret_pct).toFixed(2)
         : null;
@@ -492,6 +648,7 @@
     pillsEl.querySelectorAll("button[data-sid]").forEach((b) => b.addEventListener("click", () => {
       state.selectedStrategyId = b.getAttribute("data-sid");
       renderDeep();
+      ensureStrategyDetail(state.selectedStrategyId);
     }));
 
     const hEl = document.getElementById("horizonPills");
@@ -520,7 +677,7 @@
     if (rDeepNotice) {
       if (state.exitMode === "r7105") {
         rDeepNotice.classList.remove("hidden");
-        rDeepNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利）：</strong>T 日非一字鎖切入 → 次日開盤賣 50% → 剩餘部位 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。本模式鎖定基準本金上限（不滾雪球複利）；若檢視漲停類策略，請使用上方「盤中鎖板成功率」滑桿評估假突破 -2% 試錯耗損。`;
+        rDeepNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利＋同倉合併統計）：</strong>T 日非一字鎖切入 → 次日開盤賣 50% → 剩餘部位 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。<strong>每筆進場（含賣半＋尾倉）合併計算為 1 筆部位層級交易</strong>，消除筆數與 t 值膨脹；若檢視漲停類策略，請使用上方「盤中鎖板成功率」滑桿評估假突破 -2% 試錯耗損。`;
       } else {
         rDeepNotice.classList.add("hidden");
       }
@@ -535,7 +692,7 @@
       { label: "總淨值報酬 (MTM)", val: fmtPct(res.total_ret_pct), cls: twCls(res.total_ret_pct), sub: typeof res.realized_pnl_pct === "number" ? `已實現 ${fmtPct(res.realized_pnl_pct)}｜未實現 ${fmtPct(res.unrealized_pnl_pct)}` : `單筆均報酬 ${fmtPct(res.avg_ret_pct)}` },
       { label: "最大回撤 (MDD)", val: fmtPct(res.mdd_pct, false), cls: "tw-down", sub: `夏普估算 ${res.sharpe_est ?? "—"}` },
       { label: "交易勝率", val: fmtRate(res.win_rate_pct), cls: res.win_rate_pct >= 50 ? "tw-up" : "tw-down", sub: `獲利因子 ${res.profit_factor}` },
-      { label: "均賺 / 均賠", val: `${fmtPct(res.avg_win_pct)} / ${fmtPct(res.avg_loss_pct, false)}`, cls: "text-slate-900 dark:text-white text-base sm:text-lg", sub: "單筆平均損益對比" },
+      { label: "均賺 / 均賠", val: (typeof res.avg_win_pct === "number" && typeof res.avg_loss_pct === "number") ? `${fmtPct(res.avg_win_pct)} / ${fmtPct(res.avg_loss_pct, false)}` : "載入中…", cls: "text-slate-900 dark:text-white text-base sm:text-lg", sub: "單筆平均損益對比" },
       { label: "總成交筆數", val: `${res.trades} 筆`, cls: "text-slate-900 dark:text-white", sub: res.low_sample ? "樣本 < 30 筆" : "樣本達標" },
       { label: "一字漲停錯過", val: `${res.missed_limit_up} 筆`, cls: "text-amber-600 dark:text-amber-400", sub: "隔日鎖死買不到" },
     ];
@@ -547,14 +704,14 @@
       </div>
     `).join("");
 
-    // v3.7 機構級量化風控與寫實成交防護列
+    // v4.4 機構級量化風控與寫實成交防護列
     const kellyReliable = res.half_kelly_reliable ?? (res.trades >= 100);
     const riskCards = [
       { label: "年化報酬率 (CAGR)", val: typeof res.cagr_pct === "number" ? fmtPct(res.cagr_pct) : "—", cls: twCls(res.cagr_pct), sub: "以 MTM 總淨值 252 日折算" },
       { label: "卡爾瑪比率 (Calmar)", val: typeof res.calmar_ratio === "number" ? res.calmar_ratio.toFixed(2) : "—", cls: (res.calmar_ratio || 0) >= 1 ? "tw-up" : "text-slate-700 dark:text-slate-200", sub: "年化報酬 ÷ |最大回撤|" },
       { label: "歷史最大連虧", val: typeof res.max_losing_streak === "number" ? `${res.max_losing_streak} 連敗` : "—", cls: "tw-down", sub: "心理抗壓底線指標" },
       { label: "半凱利參考倉位", val: typeof res.half_kelly_pct === "number" ? `${res.half_kelly_pct.toFixed(1)}%` : "—", cls: "text-sky-600 dark:text-sky-400", sub: kellyReliable ? "樣本 ≥ 100 筆參考上限" : "樣本 < 100 筆，僅供觀察" },
-      { label: "歸因：扣費前均報 / 摩擦損耗", val: typeof res.raw_avg_ret_pct === "number" ? `${fmtPct(res.raw_avg_ret_pct)} / -${Number(res.est_friction_drag_pct || 0).toFixed(1)}%` : "—", cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `無錢${res.skipped_unaffordable ?? 0}｜限額${res.impact_capped ?? 0}｜跌停${res.limit_down_delayed ?? 0}｜除權息${res.corp_action_settled ?? 0}` },
+      { label: "歸因：扣費前均報 / 摩擦損耗", val: typeof res.raw_avg_ret_pct === "number" ? `${fmtPct(res.raw_avg_ret_pct)} / -${Number(res.est_friction_drag_pct || 0).toFixed(1)}%` : "載入中…", cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `無錢${res.skipped_unaffordable ?? 0}｜限額${res.impact_capped ?? 0}｜跌停${res.limit_down_delayed ?? 0}｜還原${res.corp_action_adjusted ?? 0}｜結算${res.corp_action_settled ?? 0}` },
       { label: "統計顯著性 (t 檢定)", val: typeof res.t_stat === "number" ? `t = ${res.t_stat.toFixed(2)}` : "—", cls: (res.t_stat || 0) >= 2.0 ? "tw-up" : ((res.t_stat || 0) <= -2.0 ? "tw-down" : "text-slate-700 dark:text-slate-200"), sub: `${res.stat_sig || "—"}（t≥2.0 具統計優勢）` },
       { label: "年化 Alpha / Beta / IR", val: typeof res.annual_alpha_pct === "number" ? `${fmtPct(res.annual_alpha_pct)} / β${Number(res.beta_est || 0).toFixed(2)}` : "—", cls: twCls(res.annual_alpha_pct), sub: `資訊比率 IR：${typeof res.info_ratio === "number" ? res.info_ratio.toFixed(2) : "—"}` },
       (() => {
@@ -566,7 +723,7 @@
         const ma5Cnt = eb.ma5_break || 0;
         const hzPct = Math.round((((eb.horizon_close || 0) + ma5Cnt) / tot) * 100);
         const extraSub = (eb.split_t1 || ma5Cnt) ? `｜分批${eb.split_t1 || 0}｜破5MA ${ma5Cnt}` : "";
-        return { label: "出場原因結構", val: `停損${slPct}% · 利${tpPct}% · 破/期${hzPct}%`, cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `損${eb.stop_loss || 0}｜利${eb.take_profit || 0}｜移${eb.trailing_stop || 0}${extraSub}｜期${eb.horizon_close || 0}` };
+        return { label: "出場原因結構", val: res.exit_breakdown ? `停損${slPct}% · 利${tpPct}% · 破/期${hzPct}%` : "載入中…", cls: "text-slate-700 dark:text-slate-200 text-sm", sub: res.exit_breakdown ? `損${eb.stop_loss || 0}｜利${eb.take_profit || 0}｜移${eb.trailing_stop || 0}${extraSub}｜期${eb.horizon_close || 0}` : "按需載入明細後顯示" };
       })(),
     ];
     document.getElementById("riskStripA").innerHTML = riskCards.map((k) => `
@@ -600,6 +757,8 @@
           </div>
         </div>
       `;
+    } else if (state.trackASource === "index" && !state.detailCache.has(strat.id)) {
+      document.getElementById("walkForwardBox").innerHTML = `<div class="rounded-xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/70 dark:border-slate-800 px-3 py-4 text-xs text-slate-400 text-center">⏳ 載入前後段樣本外驗證中...</div>`;
     }
 
     const rgOrder = [
@@ -624,7 +783,7 @@
         <div class="text-[10px] text-slate-400">${esc(m.ym)}</div>
         <div class="text-xs font-bold ${twCls(m.ret_pct)}">${fmtPct(m.ret_pct)}</div>
       </div>
-    `).join("") : `<span class="text-xs text-slate-400">尚無月度分佈資料</span>`;
+    `).join("") : `<span class="text-xs text-slate-400">${state.trackASource === "index" && !state.detailCache.has(strat.id) ? "⏳ 載入月度分佈資料中..." : "尚無月度分佈資料"}</span>`;
 
     const eqSub = document.getElementById("equitySubTitle");
     if (eqSub) {
@@ -634,9 +793,9 @@
           ? "基準資金 100 萬元 · 零股等額研究（1 元低消、最多 5 檔）"
           : "基準資金 100 萬元 · 嚴格整張最多 5 檔");
       const entryLabel = state.exitMode === "r7105"
-        ? "T 日發動日切入（固定本金單利・7-10-5 分批出場）"
+        ? "T 日發動日切入（固定本金單利・7-10-5 同倉合併統計）"
         : (state.exitMode === "trailing" ? "T+1 開盤進場（移動停利 -10%）" : "T+1 開盤進場（固定停損利）");
-      eqSub.textContent = `${capLabel} · ${entryLabel} · 除權息／減資前結算＆一字跌停延後出場`;
+      eqSub.textContent = `${capLabel} · ${entryLabel} · 官方除權息／減資精準還原（±10.5% 安全網）＆一字跌停延後出場`;
     }
     const entryCol = document.getElementById("entryDateColHead");
     if (entryCol) {
@@ -650,7 +809,7 @@
 
     renderYearlyStats(res.yearly_stats || []);
     renderOpenPositions(res.open_positions || []);
-    renderHeatmap(strat.heatmap);
+    renderHeatmap(strat.heatmap || state.detailCache.get(strat.id)?.heatmap);
     renderDeepCostAndTrades();
     renderEquityChart();
   }
@@ -682,7 +841,10 @@
 
   function renderHeatmap(hm) {
     const el = document.getElementById("heatmapContainer");
-    if (!hm?.rows) { el.innerHTML = `<div class="text-xs text-slate-400 py-4">暫無熱力圖</div>`; return; }
+    if (!hm?.rows) {
+      el.innerHTML = `<div class="text-xs text-slate-400 py-4">${state.trackASource === "index" && state.deepLoadingSid ? "⏳ 載入熱力圖中..." : "暫無熱力圖"}</div>`;
+      return;
+    }
     const headers = hm.x_labels.map((x) => `<th class="py-1.5 px-2 text-center font-mono text-xs text-slate-500">${esc(x)}</th>`).join("");
     const rowsHtml = hm.rows.map((r) => {
       const cells = r.cells.map((c) => {
@@ -699,22 +861,45 @@
     el.innerHTML = `<table class="w-full border-collapse min-w-[360px]"><thead><tr><th class="py-1.5 px-2 text-left text-xs text-slate-400">停損 ＼ 持有</th>${headers}</tr></thead><tbody>${rowsHtml}</tbody></table>`;
   }
 
+  function formatTradeReasonHtml(t) {
+    const main = `<span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${esc(t.reason)}</span>`;
+    if (!Array.isArray(t.legs) || t.legs.length <= 1) return main;
+    const legLines = t.legs.map((lg, idx) => {
+      const label = idx === 0 ? "分批1" : (idx === t.legs.length - 1 ? "尾倉" : `分批${idx + 1}`);
+      const qtyStr = typeof lg.shares === "number" ? ` ${formatPositionQty(lg.shares)}` : "";
+      const retStr = typeof lg.net_ret === "number"
+        ? ` <span class="${twCls(lg.net_ret)} font-semibold">(${fmtPct(lg.net_ret)})</span>`
+        : "";
+      return `<div>${label}${qtyStr}: ${esc(lg.exit_date)} @${Number(lg.exit_px).toFixed(2)} ${esc(lg.reason)}${retStr}</div>`;
+    }).join("");
+    return `${main}<div class="mt-1 space-y-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">${legLines}</div>`;
+  }
+
   function renderTradesTable(trades) {
     const tbody = document.getElementById("tradesTableBody");
     const q = state.tradeQuery.trim().toLowerCase();
-    const list = q ? trades.filter((t) => `${t.code} ${t.name} ${t.reason} ${t.regime}`.toLowerCase().includes(q)) : trades;
-    if (!list.length) { tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">查無符合條件之模擬交易紀錄</td></tr>`; return; }
+    const list = q ? trades.filter((t) => {
+      const legText = Array.isArray(t.legs) ? t.legs.map((lg) => `${lg.reason} ${lg.exit_date}`).join(" ") : "";
+      return `${t.code} ${t.name} ${t.reason} ${t.regime} ${legText}`.toLowerCase().includes(q);
+    }) : trades;
+    if (!list.length) {
+      const msg = (state.trackASource === "index" && state.deepLoadingSid)
+        ? "⏳ 載入近期交易明細中..."
+        : "查無符合條件之模擬交易紀錄";
+      tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">${msg}</td></tr>`;
+      return;
+    }
     tbody.innerHTML = list.map((t) => {
       const adj = calcAdjustedTradeRet(t);
       return `
-        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition align-top">
           <td class="py-2 px-2 font-medium whitespace-nowrap"><span class="font-mono text-slate-500 mr-1">${esc(t.code)}</span>${esc(t.name)}</td>
           <td class="py-2 px-2 font-mono text-slate-500">${esc(t.signal_date)}</td>
           <td class="py-2 px-2 font-mono">${esc(t.entry_date)}</td>
           <td class="py-2 px-2 font-mono text-right">${Number(t.entry_px).toFixed(2)}</td>
           <td class="py-2 px-2 font-mono">${esc(t.exit_date)}</td>
           <td class="py-2 px-2 font-mono text-right">${Number(t.exit_px).toFixed(2)}</td>
-          <td class="py-2 px-2 text-xs"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">${esc(t.reason)}</span></td>
+          <td class="py-2 px-2 text-xs">${formatTradeReasonHtml(t)}</td>
           <td class="py-2 px-2 text-xs">${esc(t.regime)}</td>
           <td class="py-2 px-2 font-mono font-bold text-right ${twCls(adj)}">${fmtPct(adj)}</td>
         </tr>
@@ -728,7 +913,7 @@
     const strat = getCurrentStrategy();
     const curve = getStratHorizonRes(strat, state.selectedHorizon)?.equity_curve || [];
     const isCompact = curve.length > 0 && Array.isArray(curve[0]);
-    const sharedDates = state.trackA?.chart_dates || state.trackA?.portfolio?.dates || [];
+    const sharedDates = state.trackA?.chart_dates || state.portfolioData?.dates || state.trackA?.portfolio?.dates || [];
     const sharedBench = state.trackA?.benchmark_curve || [];
     const labels = isCompact ? sharedDates.slice(0, curve.length) : curve.map((p) => p.date);
     const retData = isCompact ? curve.map((p) => p[0]) : curve.map((p) => p.ret_pct);
@@ -765,10 +950,15 @@
     const strat = getCurrentStrategy();
     const trades = getStratHorizonRes(strat, state.selectedHorizon)?.recent_trades || [];
     if (!trades.length) return;
-    const header = ["代號", "名稱", "訊號日", "進場日", "進場價", "出場日", "出場價", "出場原因", "環境", "調整後淨報酬(%)"];
-    const lines = [header.join(",")].concat(trades.map((t) => [
-      t.code, `"${t.name}"`, t.signal_date, t.entry_date, t.entry_px, t.exit_date, t.exit_px, `"${t.reason}"`, t.regime, calcAdjustedTradeRet(t)
-    ].join(",")));
+    const header = ["代號", "名稱", "訊號日", "進場日", "進場價", "出場日", "出場價", "出場原因", "分批明細", "環境", "調整後淨報酬(%)"];
+    const lines = [header.join(",")].concat(trades.map((t) => {
+      const legsStr = Array.isArray(t.legs) && t.legs.length > 1
+        ? t.legs.map((lg) => `${lg.exit_date}@${lg.exit_px}(${lg.reason}:${lg.net_ret}%)`).join(" | ")
+        : "";
+      return [
+        t.code, `"${t.name}"`, t.signal_date, t.entry_date, t.entry_px, t.exit_date, t.exit_px, `"${t.reason}"`, `"${legsStr}"`, t.regime, calcAdjustedTradeRet(t)
+      ].join(",");
+    }));
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -797,7 +987,7 @@
 
   function renderPortfolio() {
     const a = state.trackA;
-    const p = a?.portfolio;
+    const p = state.portfolioData || a?.portfolio;
     if (!a?.strategies?.length || !p?.dates?.length) return;
 
     const cbWrap = document.getElementById("portCheckboxes");
@@ -909,9 +1099,66 @@
   }
 
   /* ---------------- 分頁 4：自訂濾網即時沙盒 ---------------- */
+  function decodeSandboxRows(sb) {
+    if (!sb || !Array.isArray(sb.rows)) return [];
+    if (Array.isArray(sb.dates) && Array.isArray(sb.stocks)) {
+      const dates = sb.dates;
+      const stocks = sb.stocks;
+      return sb.rows.map((r) => {
+        const st = stocks[r[1]] || ["", ""];
+        const flg = Number(r[9]) || 0;
+        return {
+          dt: dates[r[0]] || "",
+          code: String(st[0] ?? ""),
+          name: String(st[1] ?? ""),
+          pct: Number(r[2]),
+          vol: Number(r[3]),
+          vr5: Number(r[4]),
+          f: Number(r[5]),
+          t: Number(r[6]),
+          mb: Number(r[7]),
+          dtRatio: Number(r[8]),
+          aboveMa20: (flg & 1) === 1,
+          locked: (flg & 2) === 2,
+          r1: r[10],
+          r3: r[11],
+          r5: r[12],
+          r10: r[13],
+        };
+      });
+    }
+    return sb.rows.map((r) => ({
+      dt: String(r[0] ?? ""),
+      code: String(r[1] ?? ""),
+      name: String(r[2] ?? ""),
+      pct: Number(r[3]),
+      vol: Number(r[4]),
+      vr5: Number(r[5]),
+      f: Number(r[6]),
+      t: Number(r[7]),
+      aboveMa20: Number(r[9]) === 1,
+      mb: Number(r[10]),
+      dtRatio: Number(r[11]),
+      locked: Number(r[12]) === 1,
+      r1: r[13],
+      r3: r[14],
+      r5: r[15],
+      r10: r[16],
+    }));
+  }
+
   function runSandbox() {
     const sb = state.sandbox;
     if (!sb?.rows) return;
+    const rows = decodeSandboxRows(sb);
+    const metaEl = document.getElementById("sandboxPoolMeta");
+    if (metaEl) {
+      const rng = (sb.date_range && sb.date_range.length === 2) ? `${sb.date_range[0]} ～ ${sb.date_range[1]}` : "—";
+      const tDays = typeof sb.trading_days === "number" ? sb.trading_days : new Set(rows.map((x) => x.dt)).size;
+      const totSig = typeof sb.total_signals === "number" ? sb.total_signals : rows.length;
+      metaEl.textContent = `真實涵蓋區間：${rng}（共 ${tDays} 個交易日｜總訊號池 ${totSig.toLocaleString()} 筆）`;
+    }
+
     const minF = parseOptionalNum(document.getElementById("sbForeign").value, -999999);
     const minT = parseOptionalNum(document.getElementById("sbTrust").value, -999999);
     const minVol = parseOptionalNum(document.getElementById("sbVol").value, 0);
@@ -923,24 +1170,24 @@
     const horizonKey = document.getElementById("sbHorizon").value;
     const aboveMa20 = document.getElementById("sbAboveMa20").checked;
     const noEtf = document.getElementById("sbNoEtf").checked;
-    const hIdx = { r1: 13, r3: 14, r5: 15, r10: 16 }[horizonKey] ?? 15;
+    const hKey = ({ r1: "r1", r3: "r3", r5: "r5", r10: "r10" })[horizonKey] || "r5";
 
     const roundCostStock = 0.1425 * (state.feeDiscount / 10) * 2 + state.slippagePct * 2 + 0.3;
     const roundCostEtf = 0.1425 * (state.feeDiscount / 10) * 2 + state.slippagePct * 2 + 0.1;
 
     const matched = [];
     let missedLocked = 0;
-    for (const r of sb.rows) {
-      if (noEtf && String(r[1]).startsWith("00")) continue;
-      if (r[6] < minF || r[7] < minT || r[4] < minVol || r[5] < minVr5) continue;
-      if (r[3] < pctMin || r[3] > pctMax) continue;
-      if (r[10] > mbMax || r[11] > dtMax) continue;
-      if (aboveMa20 && r[9] !== 1) continue;
-      if (r[12] === 1) { missedLocked += 1; continue; }
-      const rawRet = r[hIdx];
+    for (const r of rows) {
+      if (noEtf && r.code.startsWith("00")) continue;
+      if (r.f < minF || r.t < minT || r.vol < minVol || r.vr5 < minVr5) continue;
+      if (r.pct < pctMin || r.pct > pctMax) continue;
+      if (r.mb > mbMax || r.dtRatio > dtMax) continue;
+      if (aboveMa20 && !r.aboveMa20) continue;
+      if (r.locked) { missedLocked += 1; continue; }
+      const rawRet = r[hKey];
       if (rawRet === null || rawRet === undefined) continue;
-      const cost = String(r[1]).startsWith("00") ? roundCostEtf : roundCostStock;
-      matched.push({ dt: r[0], code: r[1], name: r[2], pct: r[3], vol: r[4], f: r[6], t: r[7], mb: r[10], netRet: +(rawRet - cost).toFixed(2) });
+      const cost = r.code.startsWith("00") ? roundCostEtf : roundCostStock;
+      matched.push({ dt: r.dt, code: r.code, name: r.name, pct: r.pct, vol: r.vol, f: r.f, t: r.t, mb: r.mb, netRet: +(Number(rawRet) - cost).toFixed(2) });
     }
 
     const n = matched.length;
@@ -1300,5 +1547,12 @@
     formatPositionQty,
     parseOptionalNum,
     isLimitUpHindsightStrat,
+    loadTrackAData,
+    ensureStrategyDetail,
+    ensurePortfolioData,
+    formatTradeReasonHtml,
+    decodeSandboxRows,
+    normalizeYearlyRow,
+    _getState: () => state,
   };
 })();

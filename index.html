@@ -97,7 +97,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-bold">14 組策略橫向比較排行（6 組主站動能 ＋ 8 組籌碼波段）</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">嚴格整張現金帳本（100萬分5檔、買不起1張跳過）、除權息前結算、一字跌停延後出場、MTM 淨值全口徑一致；點任一列可深檢</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">嚴格整張現金帳本（100萬分5檔、買不起1張跳過）、官方除權息／減資精準還原（±10.5% 安全網）、一字跌停延後出場、MTM 淨值全口徑一致；點任一列按需載入深檢</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <div id="globalSizingPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1" title="切換 100 萬整張 / 1,000 萬整張（含 3% 成交額上限） / 零股等額研究（1 元低消）三口徑，皆採動態淨值等權重"></div>
@@ -163,6 +163,8 @@
         <div id="strategyDescBox" class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 px-3.5 py-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2"></div>
       </div>
 
+      <div id="deepLoadingNotice" class="hidden rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 px-4 py-2.5 text-xs text-sky-700 dark:text-sky-300"></div>
+
       <!-- 即時交易成本壓力測試 -->
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -212,7 +214,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-sm sm:text-base font-bold">總帳戶淨值報酬（MTM）vs 全市場等權重基準＆回撤曲線</h2>
-            <p id="equitySubTitle" class="text-xs text-slate-500 dark:text-slate-400">基準資金 100 萬元 · 嚴格整張最多 5 檔 · T+1 開盤進場 · 除權息／減資前結算＆一字跌停延後出場</p>
+            <p id="equitySubTitle" class="text-xs text-slate-500 dark:text-slate-400">基準資金 100 萬元 · 嚴格整張最多 5 檔 · T+1 開盤進場 · 官方除權息／減資精準還原（±10.5% 安全網）＆一字跌停延後出場</p>
           </div>
           <div class="flex flex-wrap items-center gap-4 text-xs">
             <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span>策略淨報酬 (%)</span>
@@ -223,7 +225,7 @@
         <div class="relative h-72 w-full"><canvas id="equityChart"></canvas></div>
       </div>
 
-      <!-- v4.3 2022～2026 逐年多空成績單 -->
+      <!-- v4.4 2022～2026 逐年多空成績單 -->
       <div id="yearlyStatsCard" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -329,6 +331,8 @@
         <div id="portCheckboxes" class="flex flex-wrap gap-2"></div>
       </div>
 
+      <div id="portLoadingNotice" class="hidden rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 px-4 py-2.5 text-xs text-sky-700 dark:text-sky-300"></div>
+
       <div id="portKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
 
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm">
@@ -361,8 +365,9 @@
           <div>
             <h2 class="text-base font-bold">免寫程式！自訂籌碼濾網即時沙盒</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-              直接在瀏覽器設定外資、投信、量能、融資增減與當沖比條件，0.1 秒算完近 90 日高流動性股池之 T+1 Open 寫實回測
+              直接在瀏覽器設定外資、投信、量能、融資增減與當沖比條件，0.1 秒算完近 90 個交易日完整股池之 T+1 Open 寫實回測
             </p>
+            <div id="sandboxPoolMeta" class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1"></div>
           </div>
           <button id="runSandboxBtn" type="button"
                   class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold shadow-sm transition">
@@ -418,6 +423,8 @@
           </div>
         </div>
       </div>
+
+      <div id="sandboxLoadingNotice" class="hidden rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 px-4 py-2.5 text-xs text-sky-700 dark:text-sky-300"></div>
 
       <div id="sandboxKpis" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
 
@@ -530,7 +537,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v4.3 數據真相止血＋5年逐年成績單引擎已全面排除 <code>00*</code> ETF 污染並採用<strong>零前視全市場等權重基準</strong>（改以前一日成交量 ≥ 300 張且排除 ETF 計算），提供「100 萬整張」、「1,000 萬整張（含單筆 ≤ 3% 前一日成交額衝擊上限）」與「零股等額研究（1 元低消、無高價股偏差）」三模式全站同步對照，並落實<strong>動態淨值等權重現金帳本</strong>、同日名額與交割資金凍結、除權息與減資換股跳空前一日收盤價結算、一字跌停延後出場、以及全口徑一致之 MTM 帳戶淨值與 2022～2026 逐年多空對照；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v4.4 除權息精準還原＋極速瘦身94%＋真90日沙盒引擎已整合<strong>官方 5 年上市櫃除權息與減資恢復買賣事件</strong>（現金股利／減資退還入帳現金、配股／換股調整股數與成本基準），並保留 <code>±10.5%</code> 雙向跳空作為未收錄公司行動安全網；<code>7-10-5</code> 模式採<strong>同倉分批合併統計</strong>避免筆數與 t 值膨脹，全站維持排除 <code>00*</code> ETF 污染、零前視基準、「100 萬整張／1,000 萬整張（含單筆 ≤ 3% 前一日成交額衝擊上限）／零股等額研究（1 元低消）」三模式動態淨值帳本、一字跌停延後出場與全口徑一致之 MTM 淨值與 2022～2026 逐年對照；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
     </footer>
   </main>
 

@@ -1,4 +1,4 @@
-/* v4.3 離線示範資料包（當真實資料尚未產出時自動啟用預覽；14 策略含 T+20 與逐年成績單） */
+/* v4.4 離線示範資料包（當真實資料尚未產出時自動啟用預覽；14 策略含 T+20、逐年成績單與分批明細） */
 (function () {
   function makeCurve(points, baseRet, ddFloor) {
     const out = [];
@@ -74,6 +74,7 @@
       impact_capped: sizingMode === "whole_lot_10m" ? 4 : 0,
       corp_action_skipped: 2,
       corp_action_settled: 1,
+      corp_action_adjusted: 3,
       skipped_bear: filtered ? 18 : 0,
       low_sample: trades < 30,
       regime_stats: {
@@ -99,7 +100,28 @@
         { ym: "2026-10", ret_pct: 4.1 }, { ym: "2026-11", ret_pct: 3.2 }, { ym: "2026-12", ret_pct: 1.6 },
       ],
       equity_curve: makeCurve(48, total, mdd),
-      recent_trades: [
+      recent_trades: exitMode === "r7105" ? [
+        {
+          position_id: "2026-11-24_2330", code: "2330", name: "台積電（示範）",
+          signal_date: "2026-11-24", entry_date: "2026-11-24", entry_px: 1000,
+          exit_date: "2026-11-27", exit_px: 1065, shares: 2000, raw_ret: 6.5, net_ret: 5.71,
+          is_etf: false, reason: "分批50%+目標停利(+10%)", regime: "多頭",
+          legs: [
+            { exit_date: "2026-11-25", exit_px: 1030, shares: 1000, reason: "次日開盤分批(50%)", net_ret: 2.22 },
+            { exit_date: "2026-11-27", exit_px: 1100, shares: 1000, reason: "目標停利(+10%)", net_ret: 9.20 },
+          ],
+        },
+        {
+          position_id: "2026-11-10_3231", code: "3231", name: "緯創（示範）",
+          signal_date: "2026-11-10", entry_date: "2026-11-10", entry_px: 118,
+          exit_date: "2026-11-12", exit_px: 121.5, shares: 2000, raw_ret: 2.97, net_ret: 2.18,
+          is_etf: false, reason: "分批50%+破5MA/前低", regime: "多頭",
+          legs: [
+            { exit_date: "2026-11-11", exit_px: 123, shares: 1000, reason: "次日開盤分批(50%)", net_ret: 3.45 },
+            { exit_date: "2026-11-12", exit_px: 120, shares: 1000, reason: "破5MA/前低", net_ret: 0.91 },
+          ],
+        },
+      ] : [
         { code: "2330", name: "台積電（示範）", signal_date: "2026-11-24", entry_date: "2026-11-25", entry_px: 1025, exit_date: "2026-12-02", exit_px: 1065, raw_ret: 3.9, net_ret: 3.12, is_etf: false, reason: `T+${h}收盤`, regime: "多頭" },
         { code: "3231", name: "緯創（示範）", signal_date: "2026-11-10", entry_date: "2026-11-11", entry_px: 118, exit_date: "2026-11-18", exit_px: 127.5, raw_ret: 8.05, net_ret: 7.26, is_etf: false, reason: `T+${h}收盤`, regime: "多頭" },
       ],
@@ -166,11 +188,12 @@
   });
 
   window.DEMO_TRACK_A = {
-    engine_version: "4.3",
+    engine_version: "4.4",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 1213,
     date_range: ["2021-12-21", "2026-12-22"],
     data_health: { days_count: 1213, target_days: 1220, two_year_target: 490, one_year_target: 245, progress_pct: 99.4, extra_days_count: 1213, date_range: ["2021-12-21", "2026-12-22"] },
+    corp_actions_meta: { loaded: true, events_count: 8200, date_range: ["2022-01-03", "2026-12-22"] },
     benchmark_total_ret: 51.4, config: cfg,
     portfolio: {
       horizon: "T+5",
@@ -183,8 +206,9 @@
   };
 
   window.DEMO_SANDBOX = {
-    engine_version: "4.3",
-    generated_at: "離線示範", date_range: ["2026-11-01", "2026-12-22"],
+    engine_version: "4.4",
+    generated_at: "離線示範", date_range: ["2026-08-11", "2026-12-21"],
+    trading_days: 90, total_signals: 2,
     cols: ["dt", "code", "name", "pct", "vol", "vr5", "f", "t", "inst", "above_ma20", "mb_chg", "dt_ratio", "locked", "r1", "r3", "r5", "r10"],
     rows: [
       ["2026-11-25", "2330", "台積電（示範）", 2.8, 35000, 1.5, 12000, 850, 13100, 1, -400, 22.5, 0, 1.2, 2.8, 4.1, 5.5],
@@ -193,7 +217,7 @@
   };
 
   window.DEMO_TRACK_B = {
-    engine_version: "4.3",
+    engine_version: "4.4",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 52,
     archive_days_count: 12, broker_backfill_days: 40, broker_count: 27,

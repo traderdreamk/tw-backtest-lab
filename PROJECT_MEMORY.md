@@ -83,4 +83,10 @@
   - **P0-3 清除 ETF 污染與輕微前視**：全 14 組策略統一排除 `00*` ETF；8 組籌碼波段策略排序分數改採「法人買超金額（張數 × 收盤價）」；`T+1` 開盤進場的 3% 成交額上限改用前一日成交額。
   - **P1-2 運算加速 ＋ 2022～2026 逐年多空成績單 ＋ 前端與軌道 B 修補**：`main()` 頂層一次性 `precompute_ma5_table()` 消除 `r7105` 420 次重複計算；新增 `yearly_stats`（排除不足 20 日的零星年份如 2021-12）並於深檢頁顯示 RWD 逐年對照表；修復混搭室單策略平均 MDD 固定對照 `fixed` 無濾網 `T+5`、未平倉零股顯示 `XXX股`、散佈圖套用 `rankGroupFilter`、熱力圖固定基準提示、鎖板成功率滑桿僅限 `limit_up_hindsight` 策略顯示且滑桿拖曳改呼 `renderDeepCostAndTrades()` 不重建 Chart.js、8 張風控卡 `lg:grid-cols-4`、沙盒空輸入防呆、同步更新 `assets/demo_bundle.js`；修復 `sync_archive.py` `SWING_KEY_BRANCHES` 相容有無連字號與鎖漲停 `c0 >= h0 * 0.995`／`< 0.105` 防呆。
   - 自動化測試擴充至 **Python 44 項 ＋ 前端 16 項全數通過**。
+- **v4.4（2026-12-23）**：**官方 5 年除權息減資精準還原＋首頁瘦身 94%＋r7105 同倉合併統計＋真 90 天沙盒**
+  - **官方 5 年除權息與減資精準還原（`scripts/fetch_corp_actions.py`）**：逐年抓取 TWSE `TWT49U`、TPEx `exDailyQ`、TWSE `TWTAUU` 與 TPEx `revivt` 4 支免費官方 API，統一民國／西元日期輸出 `data/corp_actions.json`（支援 `--incremental` 增量合併與網路失敗保護）。回測引擎遇除權息日自動入帳現金股利、調整配股股數與還原成本基準（`adj_entry_px` / `peak_px`），消除除息跳空誤觸 `-7%` 假停損；遇減資恢復買賣日（含停牌期間 `prev_bar` 為 `None`）依官方 `exchange_ratio` 與退還現金精準銜接；保留 `±10.5%` 雙向跳空作為未收錄公司行動最後安全網。
+  - **首頁瘦身 94% 與按需懶載入**：將原 14.06 MB 單一 `summary.json` 拆分為 `summary_index.json`（首頁輕量索引）、`details/<strategy_id>.json`（14 支深度體檢按需載入＋記憶體 `Map` 快取）、`portfolio.json`（混搭室專用），停止產出舊 `summary.json` 並於前端保留 404 fallback 與離線 `demo_bundle.js` 相容。
+  - **`r7105` 同倉分批合併統計**：每次進場賦予唯一 `position_id`，次日開盤賣半與剩餘尾倉合併計算為 **1 筆部位層級交易**（附精簡 `legs` 摘要），徹底修正交易筆數、勝率、`t_stat` 與 `yearly_stats` 膨脹；深度體檢交易明細完整渲染兩腿出場明細。
+  - **真 90 天緊湊沙盒池**：移除 `[-6000:]` 固定筆數截斷，以字典編碼完整保留近 90 個交易日全策略訊號與高流動性候選股，頂層揭露 `date_range`、`trading_days` 與 `total_signals` 並同步顯示於前端。
+  - 自動化測試擴充至 **Python 50 項 ＋ 前端 21 項全數通過**。
 
