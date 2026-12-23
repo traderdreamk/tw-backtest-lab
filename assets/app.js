@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.0 法人自營交易室級量化研究站) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.0.1 法人自營交易室級量化研究站) */
 (function () {
   "use strict";
 
@@ -42,6 +42,20 @@
     portChart: null,
   };
 
+  const POST_CLOSE_STRAT_IDS = new Set([
+    "road_healthy_turnover",
+    "inst_sync_breakout",
+    "trust_streak_start",
+    "volume_surge_momentum",
+    "foreign_pullback_buy",
+    "chip_squeeze_turn",
+    "triple_inst_resonance",
+    "quiet_new_high",
+    "margin_drop_inst_buy",
+    "rs_leader_breakout",
+    "rs_pullback_inst",
+  ]);
+
   /* ---------------- 安全工具函式 ---------------- */
   function safeGet(k, fb) { try { const v = localStorage.getItem(k); return v !== null ? v : fb; } catch (_e) { return fb; } }
   function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (_e) {} }
@@ -70,6 +84,11 @@
   }
   function isLimitUpHindsightStrat(strat) {
     return Boolean(strat && (strat.limit_up_hindsight || strat.id === "main_first_limit" || strat.id === "main_all_limit"));
+  }
+  function usesPostCloseDataStrat(strat) {
+    if (!strat) return false;
+    if (typeof strat.uses_post_close_data === "boolean") return strat.uses_post_close_data;
+    return POST_CLOSE_STRAT_IDS.has(strat.id);
   }
   function setNoticeVisible(id, message) {
     const el = document.getElementById(id);
@@ -260,7 +279,7 @@
         ? ` · 官方除權息／減資 <strong>${Number(caMeta.events_count || 0).toLocaleString()}</strong> 筆`
         : " · 除權息：±10.5% 安全網模式";
       const srcBadge = state.trackASource === "index" ? " · 輕量按需載入" : "";
-      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span><strong>真實歷史回測</strong>：已累積 ${daysCount} / ${targetDays} 交易日（${rng}${bench}）</span>`;
+      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span><strong>真實歷史回測</strong>：已累積 ${daysCount} / ${targetDays} 交易日（${esc(rng)}${bench}）</span>`;
       metaEl.textContent = `更新時間：${a.generated_at}${srcBadge}`;
       healthEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between text-[11px] opacity-85">
@@ -549,9 +568,15 @@
             ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-600 dark:text-sky-300">RS</span>`
             : "");
         const slipWarn = r.slip_2x_pos === false ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" title="滑價翻倍至 0.40% 單邊後淨報酬轉負">2×轉負</span>` : "";
+        const lockWarn = (state.exitMode === "r7105" && isLimitUpHindsightStrat(s))
+          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300" title="此策略條件要求收盤鎖死漲停，日K回測不含盤中鎖不住之假突破試錯虧損，請至深檢頁搭配盤中鎖板成功率滑桿檢視">含鎖板偏差</span>`
+          : "";
+        const postCloseWarn = (state.exitMode === "r7105" && (r.post_close_lookahead || usesPostCloseDataStrat(s)))
+          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300" title="此策略含盤後 15:00 後才公布之三大法人／當沖／融資條件，於 7-10-5 當日 13:30 收盤進場屬含前視理論上限，實戰請以 T+1 開盤（固定停損利／移動停利）口徑為主">含盤後籌碼前視</span>`
+          : "";
         return `
           <tr data-jump="${esc(s.id)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-            <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">${groupBadge}${esc(s.name)}${(state.exitMode === "r7105" && (s.limit_up_hindsight || s.id === "main_first_limit" || s.id === "main_all_limit")) ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300" title="此策略條件要求收盤鎖死漲停，日K回測不含盤中鎖不住之假突破試錯虧損，請至深檢頁搭配盤中鎖板成功率滑桿檢視">含鎖板偏差</span>` : ""}${slipWarn}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
+            <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">${groupBadge}${esc(s.name)}${lockWarn}${postCloseWarn}${slipWarn}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
             <td class="py-3 px-2 font-mono font-bold text-right ${twCls(r.total_ret_pct)}">${fmtPct(r.total_ret_pct)}</td>
             <td class="py-3 px-2 font-mono font-semibold text-right ${twCls(r.cagr_pct)}">${cagr}</td>
             <td class="py-3 px-2 font-mono text-right"><span class="tw-down">${fmtPct(r.mdd_pct, false)}</span> <span class="text-slate-400 text-[11px]">/ ${uw}</span></td>
@@ -575,7 +600,7 @@
     if (rNotice) {
       if (state.exitMode === "r7105") {
         rNotice.classList.remove("hidden");
-        rNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利校準版）：</strong>以發動當天（T 日）切入（排除一字鎖），次日開盤賣 50%、剩餘採 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。<strong>防失真校準：</strong>本模式採<strong>固定基準本金（單利不滾雪球，賺錢落袋、賠錢縮倉）</strong>避免複利滾出虛假大單；標註「含鎖板偏差」之漲停策略請點入深檢頁，拖動「盤中鎖板成功率」滑桿試算假突破 -2% 耗損後的真實期望值。`;
+        rNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利校準版）：</strong>以發動當天（T 日 13:30 收盤）切入（排除一字鎖），次日開盤賣 50%、剩餘採 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。<strong>誠實偏差揭露：</strong>本模式採固定基準本金（單利不滾雪球）；標註「<strong>含鎖板偏差</strong>」之漲停策略請至深檢頁拖動鎖板成功率滑桿；標註「<strong>含盤後籌碼前視</strong>」之 11 組策略條件包含盤後 15:00+ 才公布之法人／當沖／融資資料，於 T 日收盤進場屬<strong>理論上限（含隔夜跳空前視）</strong>，零前視實戰評估請切換回「固定停損利(T+1)」或「移動停利(-10%)」。`;
       } else {
         rNotice.classList.add("hidden");
       }
@@ -703,7 +728,7 @@
     const tbody = document.getElementById("yearlyStatsBody");
     if (!tbody) return;
     if (!yearlyList || !yearlyList.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">待下一次 v5.0 回測重算後顯示 2022～2026 逐年多空成績單</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">待下一次 v5.0.1 回測重算後顯示 2022～2026 逐年多空成績單</td></tr>`;
       return;
     }
     tbody.innerHTML = yearlyList.map((raw) => {
@@ -758,17 +783,25 @@
     const res = getStratHorizonRes(strat, state.selectedHorizon);
     if (!res) return;
 
+    const isPostCloseR7105 = state.exitMode === "r7105" && (res.post_close_lookahead || usesPostCloseDataStrat(strat));
+    const isLockR7105 = state.exitMode === "r7105" && isLimitUpHindsightStrat(strat);
     const modeTag = state.useRegimeFilter ? ` · 空頭／急殺段已避開 ${res.skipped_bear || 0} 次訊號` : "";
+    const biasBadge = isPostCloseR7105
+      ? `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300">含盤後籌碼前視</span>`
+      : (isLockR7105 ? `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300">含鎖板偏差</span>` : "");
     document.getElementById("strategyDescBox").innerHTML = `
       <div><span class="font-semibold text-slate-800 dark:text-slate-100">策略條件：</span>${esc(strat.desc)}${esc(modeTag)}</div>
-      <div class="flex items-center gap-2">${statGradeBadgeHtml(res.stat_grade, res.fdr_q)}<span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200/80 dark:bg-slate-800">${esc(strat.tag)}</span></div>
+      <div class="flex items-center gap-2 flex-wrap">${statGradeBadgeHtml(res.stat_grade, res.fdr_q)}${biasBadge}<span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200/80 dark:bg-slate-800">${esc(strat.tag)}</span></div>
     `;
 
     const rDeepNotice = document.getElementById("r7105NoticeDeep");
     if (rDeepNotice) {
       if (state.exitMode === "r7105") {
         rDeepNotice.classList.remove("hidden");
-        rDeepNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利＋同倉合併統計）：</strong>T 日非一字鎖切入 → 次日開盤賣 50% → 剩餘部位 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。<strong>每筆進場（含賣半＋尾倉）合併計算為 1 筆部位層級交易</strong>，消除筆數與 t 值膨脹；若檢視漲停類策略，請使用上方「盤中鎖板成功率」滑桿評估假突破 -2% 試錯耗損。`;
+        const extraBiasNote = isPostCloseR7105
+          ? `<strong>⚠️ 盤後籌碼前視揭露：</strong>本策略包含須待盤後 15:00～21:00 才公布之三大法人／當沖／融資條件，在 7-10-5 模式於 T 日 13:30 收盤進場屬<strong>含隔夜跳空前視之理論上限</strong>，不可當作即時實盤績效，零前視評估請切回「固定停損利(T+1)」或「移動停利(-10%)」。`
+          : `若檢視漲停類策略，請使用上方「盤中鎖板成功率」滑桿評估假突破 -2% 試錯耗損。`;
+        rDeepNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利＋同倉合併統計）：</strong>T 日非一字鎖切入 → 次日開盤賣 50% → 剩餘部位 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。每筆進場（含賣半＋尾倉）合併計算為 1 筆部位層級交易，消除筆數與 t 值膨脹。${extraBiasNote}`;
       } else {
         rDeepNotice.classList.add("hidden");
       }
@@ -797,12 +830,12 @@
       </div>
     `).join("");
 
-    // v5.0 自營級量化風控與寫實成交防護列
+    // v5.0.1 自營級量化風控與寫實成交防護列
     const riskCards = [
       { label: "年化 CAGR / Calmar", val: `${typeof res.cagr_pct === "number" ? fmtPct(res.cagr_pct) : "—"} / ${typeof calmarV === "number" ? calmarV.toFixed(2) : "—"}`, cls: twCls(res.cagr_pct), sub: "以 MTM 總淨值 252 日折算" },
       { label: "Sharpe (Rf=1.5%) / Sortino", val: `${typeof sharpeV === "number" ? sharpeV.toFixed(2) : "—"} / ${typeof res.sortino === "number" ? res.sortino.toFixed(2) : "—"}`, cls: (sharpeV || 0) >= 1 ? "tw-up" : "text-slate-700 dark:text-slate-200", sub: "風險調整後超額報酬品質" },
       { label: "最大連敗 / 平均曝險", val: `${res.max_consecutive_losses ?? res.max_losing_streak ?? "—"} 連敗 / ${typeof res.exposure_pct === "number" ? `${res.exposure_pct.toFixed(1)}%` : "—"}`, cls: "text-slate-700 dark:text-slate-200", sub: `年化換手次數：${typeof res.annual_turnover === "number" ? `${res.annual_turnover.toFixed(1)}×` : "—"}` },
-      { label: "統計顯著性 (t / FDR q)", val: typeof res.t_stat === "number" ? `t=${res.t_stat.toFixed(2)} / q=${typeof res.fdr_q === "number" ? res.fdr_q.toFixed(3) : "—"}` : "—", cls: (res.stat_grade === "robust" || res.stat_grade === "pass") ? "tw-up" : ((res.t_stat || 0) <= -2.0 ? "tw-down" : "text-slate-700 dark:text-slate-200"), sub: `BH-FDR 分級：${res.stat_grade || "noise"}` },
+      { label: "統計顯著性 (t / FDR q)", val: typeof res.t_stat === "number" ? `t=${res.t_stat.toFixed(2)} / q=${typeof res.fdr_q === "number" ? res.fdr_q.toFixed(3) : "—"}` : "—", cls: (res.stat_grade === "robust" || res.stat_grade === "pass") ? "tw-up" : ((res.t_stat || 0) <= -2.0 ? "tw-down" : "text-slate-700 dark:text-slate-200"), sub: `BH-FDR 分級：${esc(res.stat_grade || "noise")}` },
       { label: "歸因：扣費前均報 / 摩擦損耗", val: typeof res.raw_avg_ret_pct === "number" ? `${fmtPct(res.raw_avg_ret_pct)} / -${Number(res.est_friction_drag_pct || 0).toFixed(1)}%` : "載入中…", cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `無錢${res.skipped_unaffordable ?? 0}｜限額${res.impact_capped ?? 0}｜跌停${res.limit_down_delayed ?? 0}｜還原${res.corp_action_adjusted ?? 0}｜結算${res.corp_action_settled ?? 0}` },
       { label: "年化 Alpha / Beta / IR", val: typeof res.annual_alpha_pct === "number" ? `${fmtPct(res.annual_alpha_pct)} / β${Number(res.beta_est || 0).toFixed(2)}` : "—", cls: twCls(res.annual_alpha_pct), sub: `資訊比率 IR：${typeof res.info_ratio === "number" ? res.info_ratio.toFixed(2) : "—"}` },
       { label: "半凱利參考倉位", val: typeof res.half_kelly_pct === "number" ? `${res.half_kelly_pct.toFixed(1)}%` : "—", cls: "text-sky-600 dark:text-sky-400", sub: (res.half_kelly_reliable ?? (res.trades >= 100)) ? "樣本 ≥ 100 筆參考上限" : "樣本 < 100 筆，僅供觀察" },
@@ -1140,14 +1173,18 @@
     const strat = getCurrentStrategy();
     const trades = getStratHorizonRes(strat, state.selectedHorizon)?.recent_trades || [];
     if (!trades.length) return;
+    const csvCell = (v) => {
+      const s = String(v ?? "");
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, "\"\"")}"` : s;
+    };
     const header = ["代號", "名稱", "訊號日", "進場日", "進場價", "出場日", "出場價", "出場原因", "分批明細", "環境", "調整後淨報酬(%)"];
     const lines = [header.join(",")].concat(trades.map((t) => {
       const legsStr = Array.isArray(t.legs) && t.legs.length > 1
         ? t.legs.map((lg) => `${lg.exit_date}@${lg.exit_px}(${lg.reason}:${lg.net_ret}%)`).join(" | ")
         : "";
       return [
-        t.code, `"${t.name}"`, t.signal_date, t.entry_date, t.entry_px, t.exit_date, t.exit_px, `"${t.reason}"`, `"${legsStr}"`, t.regime, calcAdjustedTradeRet(t)
-      ].join(",");
+        t.code, t.name, t.signal_date, t.entry_date, t.entry_px, t.exit_date, t.exit_px, t.reason, legsStr, t.regime, calcAdjustedTradeRet(t)
+      ].map(csvCell).join(",");
     }));
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -1160,16 +1197,22 @@
     URL.revokeObjectURL(url);
   }
 
-  /* ---------------- 分頁 3：多策略混搭室（v5.0 16×16 相關性＋Risk Parity） ---------------- */
+  /* ---------------- 分頁 3：多策略混搭室（v5.0.1 16×16 相關性＋Risk Parity） ---------------- */
   function pearsonCorr(a, b) {
     const n = Math.min(a.length, b.length);
     if (n < 5) return 0;
     let ma = 0, mb = 0;
-    for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; }
+    for (let i = 0; i < n; i++) {
+      const va = Number(a[i]), vb = Number(b[i]);
+      ma += Number.isFinite(va) ? va : 0;
+      mb += Number.isFinite(vb) ? vb : 0;
+    }
     ma /= n; mb /= n;
     let num = 0, da = 0, db = 0;
     for (let i = 0; i < n; i++) {
-      const xa = a[i] - ma, xb = b[i] - mb;
+      const va = Number(a[i]), vb = Number(b[i]);
+      const xa = (Number.isFinite(va) ? va : 0) - ma;
+      const xb = (Number.isFinite(vb) ? vb : 0) - mb;
       num += xa * xb; da += xa * xa; db += xb * xb;
     }
     return (da > 1e-9 && db > 1e-9) ? +(num / Math.sqrt(da * db)).toFixed(2) : 0;
@@ -1177,10 +1220,11 @@
 
   function calcAnnualVolPct(arr) {
     if (!Array.isArray(arr) || arr.length < 2) return 0;
-    const n = arr.length;
-    const mean = arr.reduce((s, x) => s + Number(x || 0), 0) / n;
-    const v = arr.reduce((s, x) => s + (Number(x || 0) - mean) ** 2, 0) / (n - 1);
-    return v > 0 ? +(Math.sqrt(v) * Math.sqrt(252)).toFixed(2) : 0;
+    const vals = arr.map((x) => { const n = Number(x); return Number.isFinite(n) ? n : 0; });
+    const n = vals.length;
+    const mean = vals.reduce((s, x) => s + x, 0) / n;
+    const v = vals.reduce((s, x) => s + (x - mean) ** 2, 0) / (n - 1);
+    return (Number.isFinite(v) && v > 0) ? +(Math.sqrt(v) * Math.sqrt(252)).toFixed(2) : 0;
   }
 
   function computePortfolioWeights(selectedIds, modeRetsMap, allocMode = "equal", annualVolMap = {}) {
@@ -1191,9 +1235,9 @@
       const invVols = {};
       let sumInv = 0;
       for (const id of ids) {
-        let vol = Number(annualVolMap?.[id] || 0);
-        if (!(vol > 0) && modeRetsMap?.[id]) vol = calcAnnualVolPct(modeRetsMap[id]);
-        if (vol > 1e-6) {
+        let vol = Number(annualVolMap?.[id]);
+        if (!(Number.isFinite(vol) && vol > 1e-6) && modeRetsMap?.[id]) vol = calcAnnualVolPct(modeRetsMap[id]);
+        if (Number.isFinite(vol) && vol > 1e-6) {
           const iv = 1 / vol;
           invVols[id] = iv;
           sumInv += iv;
@@ -1201,7 +1245,7 @@
           invVols[id] = 0;
         }
       }
-      if (sumInv > 0) {
+      if (Number.isFinite(sumInv) && sumInv > 0) {
         for (const id of ids) out[id] = invVols[id] / sumInv;
         return out;
       }
@@ -1215,14 +1259,19 @@
     const maxCorr = typeof opts.maxCorr === "number" ? opts.maxCorr : 0.35;
     const minCount = typeof opts.minCount === "number" ? opts.minCount : 3;
     const maxCount = typeof opts.maxCount === "number" ? opts.maxCount : 5;
+    const hasMatrix = Boolean(corrMatrix && typeof corrMatrix === "object");
     const ranked = (strategies || [])
-      .map((s) => ({ id: s.id, sharpe: Number(sharpeMap?.[s.id] ?? -999) }))
+      .map((s) => {
+        const rawSh = Number(sharpeMap?.[s.id]);
+        return { id: s.id, sharpe: Number.isFinite(rawSh) ? rawSh : -999 };
+      })
       .sort((a, b) => b.sharpe - a.sharpe);
     const picked = [];
     for (const cand of ranked) {
       if (picked.length >= maxCount) break;
       const ok = picked.every((pid) => {
-        const c = corrMatrix?.[pid]?.[cand.id] ?? corrMatrix?.[cand.id]?.[pid] ?? 0;
+        const rawC = corrMatrix?.[pid]?.[cand.id] ?? corrMatrix?.[cand.id]?.[pid];
+        const c = (typeof rawC === "number" && Number.isFinite(rawC)) ? rawC : (hasMatrix ? 1.0 : 0);
         return c < maxCorr;
       });
       if (ok) picked.push(cand.id);
@@ -1251,11 +1300,17 @@
     for (let i = 0; i < nDays; i++) {
       let dayR = 0;
       for (const id of selectedIds) {
-        dayR += (Number(weights?.[id] || 0)) * (Number((modeRetsMap?.[id] || [])[i] || 0));
+        const wVal = Number(weights?.[id]);
+        const rVal = Number((modeRetsMap?.[id] || [])[i]);
+        if (Number.isFinite(wVal) && Number.isFinite(rVal)) {
+          dayR += wVal * rVal;
+        }
       }
+      const bVal = Number(benchDaily?.[i]);
+      const bDayR = Number.isFinite(bVal) ? bVal : 0;
       blendedDaily.push(dayR);
       eq *= (1 + dayR / 100);
-      bEq *= (1 + (Number(benchDaily?.[i] || 0)) / 100);
+      bEq *= (1 + bDayR / 100);
       if (eq >= peak - 1e-9) {
         if (eq > peak) peak = eq;
         curUw = 0;
@@ -1291,7 +1346,8 @@
     const sharpeMap = {};
     for (const s of a.strategies) {
       const base = getFixedBaselineHorizonRes(s, "T+5", state.sizingMode);
-      sharpeMap[s.id] = base?.sharpe ?? base?.sharpe_est ?? 0;
+      const sv = base?.sharpe ?? base?.sharpe_est;
+      sharpeMap[s.id] = (typeof sv === "number" && Number.isFinite(sv)) ? sv : -999;
     }
 
     const allocEl = document.getElementById("portAllocPills");
@@ -1356,12 +1412,16 @@
     const wBar = document.getElementById("portWeightsBar");
     if (wBar) {
       const modeLbl = state.portAllocMode === "risk_parity" ? "風險平價權重" : (state.portAllocMode === "low_corr" ? "低相關精選包（等權）" : "等權重配置");
+      const allNegSharpe = state.portAllocMode === "low_corr" && selectedIds.length > 0 && selectedIds.every((id) => Number(sharpeMap[id]) <= 0);
+      const negWarn = allNegSharpe
+        ? `<span class="px-2 py-0.5 rounded font-sans text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">⚠️ 基準固定停損利 T+5 皆為負夏普，以下為低相關相對抗跌組合</span>`
+        : "";
       wBar.innerHTML = `<span class="text-slate-500 font-sans font-semibold mr-1">${modeLbl}：</span>` + selectedIds.map((id) => {
         const st = a.strategies.find((x) => x.id === id);
         const vol = annualVolMap[id] ?? calcAnnualVolPct(modeRetsMap[id] || []);
         const wPct = ((weights[id] || 0) * 100).toFixed(1);
         return `<span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">${esc(st?.name || id)} <strong class="text-rose-500">${wPct}%</strong> <span class="text-slate-400">Vol ${Number(vol).toFixed(1)}%</span></span>`;
-      }).join("");
+      }).join("") + negWarn;
     }
 
     const portSub = document.getElementById("portChartSubTitle");
@@ -1438,9 +1498,9 @@
         const tip = `${s1.name} × ${s2.name}：${Number(c).toFixed(2)}${s1.id !== s2.id && c < 0.3 ? "（低相關互補）" : ""}`;
         return `<td class="p-0.5"><div class="rounded py-1 px-0.5 text-center font-mono text-[10px] ${bg}" title="${esc(tip)}">${Number(c).toFixed(2)}</div></td>`;
       }).join("");
-      return `<tr><td class="p-1 text-[11px] font-medium whitespace-nowrap text-slate-600 dark:text-slate-300">${esc(s1.name)}</td>${cells}</tr>`;
+      return `<tr><td class="sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200/70 dark:border-slate-800 p-1 pr-2 text-[11px] font-medium whitespace-nowrap text-slate-600 dark:text-slate-300">${esc(s1.name)}</td>${cells}</tr>`;
     }).join("");
-    document.getElementById("corrMatrixWrap").innerHTML = `<table class="w-full border-collapse min-w-[760px]"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    document.getElementById("corrMatrixWrap").innerHTML = `<table class="w-full border-collapse min-w-[820px]"><thead><tr><th class="sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200/70 dark:border-slate-800 p-1 text-[10px] text-left text-slate-400 whitespace-nowrap">策略</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
   /* ---------------- 分頁 4：自訂濾網即時沙盒 ---------------- */
@@ -1696,7 +1756,7 @@
             </span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            目前追蹤 <strong>${brCount}</strong> 家 VIP 分點，已累計 <strong>${b.days_count}</strong> 個交易日（${rng}）${breakdown}
+            目前追蹤 <strong>${brCount}</strong> 家 VIP 分點，已累計 <strong>${b.days_count}</strong> 個交易日（${esc(rng)}）${breakdown}
           </p>
         </div>
         <div class="text-right font-mono">
@@ -2019,6 +2079,7 @@
     formatPositionQty,
     parseOptionalNum,
     isLimitUpHindsightStrat,
+    usesPostCloseDataStrat,
     loadTrackAData,
     ensureStrategyDetail,
     ensurePortfolioData,
