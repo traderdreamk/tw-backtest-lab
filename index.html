@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v4.3｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v5.0｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -44,7 +44,7 @@
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v4.3 數據真相止血＋5年逐年成績單</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v5.0 法人自營量化研究站</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
             TW Chip &amp; Broker Backtest Lab · 100% 免費量化研究站
@@ -96,8 +96,8 @@
     <section id="panelRank" class="space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-bold">14 組策略橫向比較排行（6 組主站動能 ＋ 8 組籌碼波段）</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">嚴格整張現金帳本（100萬分5檔、買不起1張跳過）、官方除權息／減資精準還原（±10.5% 安全網）、一字跌停延後出場、MTM 淨值全口徑一致；點任一列按需載入深檢</p>
+          <h2 class="text-base font-bold">16 組策略橫向比較排行（6 組主站動能 ＋ 8 組籌碼波段 ＋ 2 組 RS 強勢）</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">嚴格整張現金帳本（100萬分5檔、買不起1張跳過）、原生 RS Rating (1–99)、官方除權息減資精準還原、FDR 多重檢定校正與 MTM 淨值全口徑一致；點任一列按需載入深檢</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <div id="globalSizingPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1" title="切換 100 萬整張 / 1,000 萬整張（含 3% 成交額上限） / 零股等額研究（1 元低消）三口徑，皆採動態淨值等權重"></div>
@@ -110,21 +110,27 @@
         </div>
       </div>
 
-      <div id="rankGroupPills" class="flex flex-wrap items-center gap-2"></div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="rankGroupPills" class="flex flex-wrap items-center gap-2"></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="rankStatFilterPills" class="flex flex-wrap items-center gap-1.5"></div>
+          <div id="rankSortPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1"></div>
+        </div>
+      </div>
       <div id="r7105NoticeRank" class="hidden rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm text-amber-800 dark:text-amber-200"></div>
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm overflow-x-auto scroll-thin">
-        <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[960px]">
+        <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[1060px]">
           <thead>
             <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
               <th class="py-2.5 px-2">策略名稱 / 類型</th>
               <th class="py-2.5 px-2 text-right">累計淨報酬</th>
               <th class="py-2.5 px-2 text-right">年化 CAGR</th>
-              <th class="py-2.5 px-2 text-right">最大回撤 MDD</th>
-              <th class="py-2.5 px-2 text-right">Calmar / 夏普</th>
+              <th class="py-2.5 px-2 text-right">MDD / 最長水下</th>
+              <th class="py-2.5 px-2 text-right">Sharpe / Calmar</th>
               <th class="py-2.5 px-2 text-right">勝率 / 獲利因子</th>
-              <th class="py-2.5 px-2 text-right">最大連虧 / 半凱利</th>
-              <th class="py-2.5 px-2 text-right">成交 / 錯過漲停</th>
-              <th class="py-2.5 px-2 text-center">前後段穩健度</th>
+              <th class="py-2.5 px-2 text-right">OOS 年化 / 胃納上限</th>
+              <th class="py-2.5 px-2 text-right">成交 / 漏漲停</th>
+              <th class="py-2.5 px-2 text-center">FDR 統計分級</th>
             </tr>
           </thead>
           <tbody id="rankTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
@@ -147,7 +153,7 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 space-y-4 shadow-sm">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">選擇研究策略（🔥 主站動能 6 組 ＋ 📈 籌碼波段 8 組）</div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">選擇研究策略（🔥 主站動能 6 組 ＋ 📈 籌碼波段 8 組 ＋ ⚡ RS 強勢 2 組）</div>
             <div id="strategyPills" class="mt-2 flex flex-wrap gap-2"></div>
           </div>
           <div class="flex flex-wrap items-center gap-3 shrink-0">
@@ -206,8 +212,34 @@
       <!-- 主 KPI 卡片 -->
       <div id="kpiGridA" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
 
-      <!-- v3.5 機構級量化風控列 -->
+      <!-- v5.0 自營級量化風控列 -->
       <div id="riskStripA" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+
+      <!-- v5.0 OOS 樣本外檢定 ＋ 執行胃納量 ＋ 滑價壓力測試表 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div id="oosCheckBox" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5"></div>
+        <div id="capacityCardBox" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5"></div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5">
+          <div>
+            <h3 class="text-sm font-bold">滑價壓力測試（1.0× / 1.5× / 2.0×）</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">檢驗滑價翻倍至 0.40% 單邊時策略是否仍具正報酬韌性</p>
+          </div>
+          <div class="overflow-x-auto scroll-thin">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                  <th class="py-1.5 px-1">情境</th>
+                  <th class="py-1.5 px-1 text-right">單邊滑價</th>
+                  <th class="py-1.5 px-1 text-right">總淨報酬</th>
+                  <th class="py-1.5 px-1 text-right">CAGR</th>
+                  <th class="py-1.5 px-1 text-right">均報酬</th>
+                </tr>
+              </thead>
+              <tbody id="slippageStressBody" class="divide-y divide-slate-100 dark:divide-slate-800/70 font-mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
 
       <!-- 權益曲線 -->
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm">
@@ -225,7 +257,7 @@
         <div class="relative h-72 w-full"><canvas id="equityChart"></canvas></div>
       </div>
 
-      <!-- v4.4 2022～2026 逐年多空成績單 -->
+      <!-- v5.0 2022～2026 逐年多空成績單 -->
       <div id="yearlyStatsCard" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -250,7 +282,7 @@
         </div>
       </div>
 
-      <!-- 前後半段樣本外驗證 (Walk-Forward) ＋ 多空頭分段 ＋ 2D 熱力圖 -->
+      <!-- 前後半段樣本外驗證 (Walk-Forward) ＋ 多空狀態機歸因表 ＋ 2D 熱力圖 -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-4">
           <div>
@@ -260,7 +292,10 @@
           <div id="walkForwardBox" class="space-y-3"></div>
 
           <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-            <div class="text-xs font-semibold text-slate-500">多空頭分段績效</div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-semibold text-slate-500">多空狀態機歸因（bull / sideways / bear 淨損益貢獻）</div>
+              <span id="regimeAdviceBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">—</span>
+            </div>
             <div id="regimeCards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
           </div>
 
@@ -323,23 +358,29 @@
     <!-- ==================== 分頁 3：多策略混搭室 ==================== -->
     <section id="panelPort" class="hidden space-y-5">
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
-        <div>
-          <h2 class="text-base font-bold">多策略等權重混搭實驗室（基準：固定停損利 T+5・無空手濾網）</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">勾選 2 組以上互補策略（例如「追強」搭「低接」），即時計算合併後的權益曲線與最大回撤（MDD）分散效果；單策略平均 MDD 一律採固定停損利 T+5 無空手濾網基準對照</p>
-          <div id="portSizingPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1 mt-1"></div>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold">多策略混搭與風險平價配置室（16×16 相關性＋自營投組模擬）</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">基準為「固定停損利 T+5・無空手濾網」；可一鍵套用等權重、風險平價（年化波動率倒數配權）或低相關精選包（&lt; 0.35 最高夏普 3～5 組）</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="portSizingPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1"></div>
+            <div id="portAllocPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1"></div>
+          </div>
         </div>
         <div id="portCheckboxes" class="flex flex-wrap gap-2"></div>
+        <div id="portWeightsBar" class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 px-3 py-2 text-xs font-mono flex flex-wrap items-center gap-2"></div>
       </div>
 
       <div id="portLoadingNotice" class="hidden rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 px-4 py-2.5 text-xs text-sky-700 dark:text-sky-300"></div>
 
-      <div id="portKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      <div id="portKpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
 
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h3 class="text-sm sm:text-base font-bold">混搭投資組合 vs 全市場等權重基準累計報酬曲線</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">等權重每日再平衡模擬</p>
+            <p id="portChartSubTitle" class="text-xs text-slate-500 dark:text-slate-400">每日再平衡模擬（依選定配置權重）</p>
           </div>
           <div class="flex items-center gap-4 text-xs">
             <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span>混搭組合 (%)</span>
@@ -351,8 +392,8 @@
 
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
         <div>
-          <h3 class="text-sm sm:text-base font-bold">策略日報酬相關性矩陣（Correlation Matrix）</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">相關係數越接近 0（淡色）代表兩組策略越互補、越適合搭配降低波動；越接近 1（深紅）代表同質性高</p>
+          <h3 class="text-sm sm:text-base font-bold">16×16 策略日報酬相關性熱力圖（Correlation Matrix）</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">藍色標示<strong>低相關 &lt; 0.30</strong>（適合互補降低波動與回撤）；深紅 ≥ 0.65 代表同質性過高，建議避免同時重倉</p>
         </div>
         <div id="corrMatrixWrap" class="overflow-x-auto scroll-thin"></div>
       </div>
@@ -452,19 +493,26 @@
     <section id="panelTrackB" class="hidden space-y-5">
       <div id="trackBProgressCard" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 shadow-sm space-y-3"></div>
 
+      <!-- v5.0 大盤衍生品籌碼環境摘要 ＋ 借券日累積進度 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div id="derivativesEnvBox" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3"></div>
+        <div id="sblTrackerBox" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3"></div>
+      </div>
+
       <!-- v4.1 鎖漲停隔日：波段主力 vs 純隔日沖對照 -->
       <div id="limitUpBrokerCompareBox" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3"></div>
 
-      <!-- 動態 VIP 分點 DNA 總表（支援角色快篩） -->
+      <!-- 動態 VIP 分點 DNA 總表（支援角色快篩＋超額 Alpha 排序） -->
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-sm sm:text-base font-bold">
               <span id="brokerCountBadge">27</span> 大 VIP 分點 DNA 自動評級（點擊列可展開最新焦點買超）
             </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">統計範圍：各分點<strong>每日公開買賣超前 15 名</strong>；DNA 評級須同時滿足「獨立交易天數 ≥ 30 天」且「樣本 ≥ 30 筆」才解鎖</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">統計範圍：各分點<strong>每日公開買賣超前 15 名</strong>；DNA 評級須同時滿足「獨立交易天數 ≥ 30 天」且「樣本 ≥ 30 筆」才解鎖；超額 Alpha 已扣除同期大盤基準報酬</p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
+            <div id="brokerSortPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1"></div>
             <label class="inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">
               <input id="brokerExcludeEtf" type="checkbox" checked class="accent-rose-500 w-4 h-4" />
               <span>排除 ETF（只看個股）</span>
@@ -478,18 +526,20 @@
         <div id="brokerRolePills" class="flex flex-wrap items-center gap-2"></div>
 
         <div class="overflow-x-auto scroll-thin">
-          <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[820px]">
+          <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[960px]">
             <thead>
               <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
                 <th class="py-2 px-2">分點名稱（代碼）</th>
                 <th class="py-2 px-2">角色</th>
                 <th class="py-2 px-2 text-center">DNA 自動評級</th>
-                <th class="py-2 px-2 text-right">樣本 / 交易天數</th>
-                <th class="py-2 px-2 text-right" title="依據每日公開買賣超前 15 名榜單計算">隔日賣超榜出現率</th>
-                <th class="py-2 px-2 text-right">T+1 開高走低率</th>
-                <th class="py-2 px-2 text-right">T+1 均報酬</th>
-                <th class="py-2 px-2 text-right">T+3 均報酬</th>
-                <th class="py-2 px-2 text-right">T+5 均報酬</th>
+                <th class="py-2 px-2 text-right">樣本 / 天數</th>
+                <th class="py-2 px-2 text-right" title="依據每日公開買賣超前 15 名榜單計算">隔日賣超率</th>
+                <th class="py-2 px-2 text-right">開高走低率</th>
+                <th class="py-2 px-2 text-right">T+1 均報</th>
+                <th class="py-2 px-2 text-right">T+3 均報</th>
+                <th class="py-2 px-2 text-right">T+5 均報</th>
+                <th class="py-2 px-2 text-right">T+5 超額 Alpha</th>
+                <th class="py-2 px-2 text-right">打敗大盤率</th>
               </tr>
             </thead>
             <tbody id="brokerTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
@@ -537,7 +587,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v4.4 除權息精準還原＋極速瘦身94%＋真90日沙盒引擎已整合<strong>官方 5 年上市櫃除權息與減資恢復買賣事件</strong>（現金股利／減資退還入帳現金、配股／換股調整股數與成本基準），並保留 <code>±10.5%</code> 雙向跳空作為未收錄公司行動安全網；<code>7-10-5</code> 模式採<strong>同倉分批合併統計</strong>避免筆數與 t 值膨脹，全站維持排除 <code>00*</code> ETF 污染、零前視基準、「100 萬整張／1,000 萬整張（含單筆 ≤ 3% 前一日成交額衝擊上限）／零股等額研究（1 元低消）」三模式動態淨值帳本、一字跌停延後出場與全口徑一致之 MTM 淨值與 2022～2026 逐年對照；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v5.0 法人自營交易室級量化研究站升級至 <strong>16 組策略（含原生 5 年零前視 RS Rating 1–99 與 2 組 RS 強勢策略）</strong>，全面導入年化夏普值（無風險利率 1.5%）、Sortino、Calmar、最長水下天數、多空狀態機歸因、固定日曆 OOS 檢定（IS ≤ 2024 / OOS ≥ 2025）、<strong>Benjamini-Hochberg FDR 多重檢定校正</strong>、5 日均成交額 2% 胃納量估算與 1.0×／1.5×／2.0× 滑價壓力測試，並提供 16×16 策略相關性熱力圖與 Risk Parity 風險平價投組配置；軌道 B 同步升級分點 T+5 超額 Alpha、大盤微台／期貨衍生品趨勢與借券日累積追蹤；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，且日 K 無法完全還原盤中逐筆成交順序，樣本數低於 30 筆（半凱利低於 100 筆）或 FDR 未達顯著之統計結果僅供觀察參考。
     </footer>
   </main>
 

@@ -1,4 +1,4 @@
-/* v4.4 離線示範資料包（當真實資料尚未產出時自動啟用預覽；14 策略含 T+20、逐年成績單與分批明細） */
+/* v5.0 離線示範資料包（當真實資料尚未產出時自動啟用預覽；16 策略含 RS 評級、FDR、OOS、Risk Parity 與軌道 B Alpha） */
 (function () {
   function makeCurve(points, baseRet, ddFloor) {
     const out = [];
@@ -22,6 +22,7 @@
     corp_action_gap_pct: -10.5, horizons: [1, 3, 5, 10, 20],
     trailing_dd_pct: 10.0, trailing_init_sl_pct: -8.0,
     r7105_tp_pct: 10.0, r7105_trail_dd_pct: 5.0, r7105_hard_sl_pct: -7.0,
+    risk_free_rate_pct: 1.5, is_end_date: "2024-12-31", oos_start_date: "2025-01-01", capacity_participation_pct: 0.02,
   };
 
   const horizonsList = [1, 3, 5, 10, 20];
@@ -34,6 +35,17 @@
     const cagr = +(total * 0.25).toFixed(2);
     const calmar = mdd < -0.1 ? +(cagr / Math.abs(mdd)).toFixed(2) : 0;
     const avgRet = +(total / trades * 4.5).toFixed(2);
+    const sharpe = +(1.05 + idx * 0.12 + (filtered ? 0.22 : 0)).toFixed(2);
+    const sortino = +(sharpe * 1.38).toFixed(2);
+    const oosCagr = +(cagr * 0.82).toFixed(2);
+    const fdrQ = idx >= 2 ? 0.018 : 0.085;
+    const statGrade = fdrQ < 0.05 ? (oosCagr > 0 ? "robust" : "pass") : (idx === 1 ? "borderline" : "noise");
+    const maxPosWan = 280.0;
+    const bullObj = { label: "多頭", trades: Math.round(trades * 0.52), win_rate: +(base.wr + 6.5).toFixed(1), avg_ret: +(1.9 + idx * 0.35).toFixed(2), total_pnl_amt: Math.round(total * 8500), pnl_contrib_pct: +(total * 0.85).toFixed(2) };
+    const sideObj = { label: "盤整", trades: Math.round(trades * 0.30), win_rate: +(base.wr - 2.0).toFixed(1), avg_ret: +(0.4 + idx * 0.12).toFixed(2), total_pnl_amt: Math.round(total * 2800), pnl_contrib_pct: +(total * 0.28).toFixed(2) };
+    const bearObj = { label: "空頭", trades: filtered ? 0 : Math.round(trades * 0.18), win_rate: filtered ? null : +(base.wr - 11.0).toFixed(1), avg_ret: filtered ? null : +(-1.3 - idx * 0.2).toFixed(2), total_pnl_amt: filtered ? 0 : -Math.round(total * 1300), pnl_contrib_pct: filtered ? 0 : -(+(total * 0.13).toFixed(2)) };
+    const ret15 = +(total - trades * 0.08).toFixed(2);
+    const ret20 = +(total - trades * 0.16).toFixed(2);
     return {
       sizing_mode: sizingMode,
       exit_mode: exitMode,
@@ -47,20 +59,31 @@
       cagr_pct: cagr,
       mdd_pct: mdd,
       calmar_ratio: calmar,
+      calmar: calmar,
       win_rate_pct: +(base.wr + (idx - 2) * 1.4 + (filtered ? 2.1 : 0)).toFixed(1),
       avg_ret_pct: avgRet,
+      expectancy_pct: avgRet,
       raw_avg_ret_pct: +(avgRet + 0.78).toFixed(2),
       avg_win_pct: 4.8,
       avg_loss_pct: -3.1,
       profit_factor: +(base.pf + (idx - 2) * 0.06 + (filtered ? 0.14 : 0)).toFixed(2),
-      sharpe_est: +(1.05 + idx * 0.12 + (filtered ? 0.22 : 0)).toFixed(2),
+      sharpe_est: sharpe,
+      sharpe: sharpe,
+      sortino: sortino,
+      max_underwater_days: Math.max(12, Math.round(Math.abs(mdd) * 6.5)),
+      exposure_pct: +(42.5 + idx * 4.2).toFixed(1),
+      annual_turnover: +(28.0 - idx * 3.8).toFixed(1),
       t_stat: +(1.4 + idx * 0.25).toFixed(2),
+      p_value: fdrQ,
+      fdr_q: fdrQ,
+      stat_grade: statGrade,
       stat_sig: idx >= 3 ? "正向顯著" : "未達顯著",
       beta_est: 0.78,
       annual_alpha_pct: +(cagr - 3.5).toFixed(2),
       info_ratio: 0.65,
       exit_breakdown: { stop_loss: Math.round(trades * 0.28), take_profit: Math.round(trades * 0.2), trailing_stop: exitMode === "trailing" ? Math.round(trades * 0.3) : 0, ma5_break: exitMode === "r7105" ? Math.round(trades * 0.22) : 0, split_t1: exitMode === "r7105" ? Math.round(trades * 0.35) : 0, horizon_close: Math.round(trades * 0.3), corp_action: 1 },
       max_losing_streak: Math.max(2, 5 - (filtered ? 1 : 0)),
+      max_consecutive_losses: Math.max(2, 5 - (filtered ? 1 : 0)),
       half_kelly_pct: +(Math.max(4, Math.min(22, (base.wr - 42) * 0.9))).toFixed(1),
       half_kelly_reliable: trades >= 100,
       trades,
@@ -78,9 +101,31 @@
       skipped_bear: filtered ? 18 : 0,
       low_sample: trades < 30,
       regime_stats: {
-        "多頭": { trades: Math.round(trades * 0.52), win_rate: +(base.wr + 6.5).toFixed(1), avg_ret: +(1.9 + idx * 0.35).toFixed(2) },
-        "盤整": { trades: Math.round(trades * 0.30), win_rate: +(base.wr - 2.0).toFixed(1), avg_ret: +(0.4 + idx * 0.12).toFixed(2) },
-        "空頭": { trades: filtered ? 0 : Math.round(trades * 0.18), win_rate: filtered ? null : +(base.wr - 11.0).toFixed(1), avg_ret: filtered ? null : +(-1.3 - idx * 0.2).toFixed(2) },
+        "多頭": bullObj, "盤整": sideObj, "空頭": bearObj,
+        bull: bullObj, sideways: sideObj, bear: bearObj,
+      },
+      regime_advice: filtered ? "多盤適用／空頭停機" : "多頭主攻／空頭避險",
+      oos_cagr: oosCagr,
+      oos_check: {
+        is_end_date: "2024-12-31", oos_start_date: "2025-01-01",
+        is_days: 735, oos_days: 478,
+        is_trades: Math.round(trades * 0.6), is_win_rate: +(base.wr + 1.0).toFixed(1), is_cagr: +(cagr * 1.1).toFixed(2),
+        oos_trades: Math.round(trades * 0.4), oos_win_rate: +(base.wr - 0.5).toFixed(1), oos_avg_ret: +(avgRet * 0.85).toFixed(2), oos_cagr: oosCagr,
+        oos_decay_ratio: 0.75,
+      },
+      suggested_max_pos_wan: maxPosWan,
+      capacity_est: {
+        median_5d_turnover_wan: 14000.0, participation_pct: 2.0,
+        suggested_max_pos_wan: maxPosWan, suggested_total_cap_wan: maxPosWan * 5, samples: trades,
+      },
+      slip_2x_pos: ret20 > 0,
+      slippage_stress: {
+        positive_at_2x: ret20 > 0, ret_2x_pct: ret20,
+        scenarios: [
+          { mult: 1.0, label: "1.0x", slippage_pct: 0.2, total_ret_pct: total, cagr_pct: cagr, avg_ret_pct: avgRet },
+          { mult: 1.5, label: "1.5x", slippage_pct: 0.3, total_ret_pct: ret15, cagr_pct: +(ret15 * 0.25).toFixed(2), avg_ret_pct: +(avgRet - 0.2).toFixed(2) },
+          { mult: 2.0, label: "2.0x", slippage_pct: 0.4, total_ret_pct: ret20, cagr_pct: +(ret20 * 0.25).toFixed(2), avg_ret_pct: +(avgRet - 0.4).toFixed(2) },
+        ],
       },
       walk_forward: {
         split_date: "2024-06-20",
@@ -180,33 +225,50 @@
     ["triple_inst_resonance", "籌碼波段", "三法人同步起漲", "強勢共振", "外資、投信、自營同日淨買超合計 > 800 張", { ret: 16.5, mdd: -8.9, wr: 55.0, pf: 1.50, trades: 44 }, false],
     ["quiet_new_high", "籌碼波段", "溫和量創高惜售", "低滑價波段", "創 20 日新高、量比溫和 0.9～1.8 倍、法人買超", { ret: 17.2, mdd: -6.4, wr: 58.3, pf: 1.68, trades: 41 }, false],
     ["margin_drop_inst_buy", "籌碼波段", "融資減法人接手", "籌碼換手", "單日融資減 > 100 張且三大法人買超 > 300 張", { ret: 13.8, mdd: -7.2, wr: 56.5, pf: 1.55, trades: 35 }, false],
+    ["rs_leader_breakout", "RS強勢", "RS 90+ 領漲創高", "RS領漲", "RS 評級 ≥ 90、收紅創 20 日新高、量 ≥ 1.5×5MA、三大法人買超", { ret: 22.8, mdd: -10.8, wr: 56.4, pf: 1.71, trades: 56 }, false],
+    ["rs_pullback_inst", "RS強勢", "RS 85+ 強勢回檔承接", "RS回檔承接", "RS 評級 ≥ 85、拉回守穩 20MA 且乖離 ≤ 8%、外資＋投信買超", { ret: 19.6, mdd: -7.9, wr: 58.1, pf: 1.66, trades: 49 }, false],
   ];
 
   const stratDaily = {};
+  const demoVol = {};
+  const demoCorr = {};
+  const sids = stratDefs.map((d) => d[0]);
   stratDefs.forEach((d, idx) => {
-    stratDaily[d[0]] = demoDates.map((_, t) => +(Math.sin(t * 0.6 + idx) * 0.85 + 0.12).toFixed(3));
+    stratDaily[d[0]] = demoDates.map((_, t) => +(Math.sin(t * 0.6 + idx * 1.1) * 0.85 + 0.12).toFixed(3));
+    demoVol[d[0]] = +(9.5 + (idx % 6) * 1.8).toFixed(2);
+  });
+  sids.forEach((id1, i) => {
+    demoCorr[id1] = {};
+    sids.forEach((id2, j) => {
+      demoCorr[id1][id2] = i === j ? 1.0 : +((Math.cos((i - j) * 1.1) * 0.45 + 0.15)).toFixed(2);
+    });
   });
 
   window.DEMO_TRACK_A = {
-    engine_version: "4.4",
+    engine_version: "5.0",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 1213,
     date_range: ["2021-12-21", "2026-12-22"],
     data_health: { days_count: 1213, target_days: 1220, two_year_target: 490, one_year_target: 245, progress_pct: 99.4, extra_days_count: 1213, date_range: ["2021-12-21", "2026-12-22"] },
-    corp_actions_meta: { loaded: true, events_count: 8200, date_range: ["2022-01-03", "2026-12-22"] },
+    corp_actions_meta: { loaded: true, events_count: 12040, date_range: ["2022-01-03", "2026-12-22"] },
     benchmark_total_ret: 51.4, config: cfg,
     portfolio: {
       horizon: "T+5",
+      strategy_ids: sids,
       dates: demoDates,
       benchmark_daily_rets: demoDates.map((_, t) => +(Math.cos(t * 0.4) * 0.5 + 0.05).toFixed(3)),
       strategy_daily_rets: stratDaily,
       strategy_daily_rets_by_mode: { whole_lot: stratDaily, whole_lot_10m: stratDaily, research_equal: stratDaily },
+      correlation_matrix: demoCorr,
+      annual_vol: demoVol,
+      correlation_matrix_by_mode: { whole_lot: demoCorr, whole_lot_10m: demoCorr, research_equal: demoCorr },
+      annual_vol_by_mode: { whole_lot: demoVol, whole_lot_10m: demoVol, research_equal: demoVol },
     },
     strategies: stratDefs.map((d) => makeStrat(...d)),
   };
 
   window.DEMO_SANDBOX = {
-    engine_version: "4.4",
+    engine_version: "5.0",
     generated_at: "離線示範", date_range: ["2026-08-11", "2026-12-21"],
     trading_days: 90, total_signals: 2,
     cols: ["dt", "code", "name", "pct", "vol", "vr5", "f", "t", "inst", "above_ma20", "mb_chg", "dt_ratio", "locked", "r1", "r3", "r5", "r10"],
@@ -217,21 +279,21 @@
   };
 
   window.DEMO_TRACK_B = {
-    engine_version: "4.4",
+    engine_version: "5.0",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 52,
     archive_days_count: 12, broker_backfill_days: 40, broker_count: 27,
     roles: ["外資券商", "波段型分點", "隔日沖"],
     date_range: ["2026-10-07", "2026-12-22"], unlock_target_days: 30, sample_warning: false,
     brokers: [
-      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 51, buy_events: 45, t1_samples: 36, reverse_dump_pct: 48.0, open_high_close_low_pct: 51.0, t1_avg_ret: 0.25, t3_avg_ret: 0.9, t5_avg_ret: 1.4, t3_win_rate: 54.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
-      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", grade_label: "波段護盤主力", grade_code: "swing_star", active_days: 52, buy_events: 40, t1_samples: 34, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
-      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", active_days: 52, buy_events: 55, t1_samples: 45, reverse_dump_pct: 78.0, open_high_close_low_pct: 68.0, t1_avg_ret: -1.1, t3_avg_ret: -0.5, t5_avg_ret: 0.2, t3_win_rate: 40.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
+      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 51, buy_events: 45, t1_samples: 36, t5_samples: 32, reverse_dump_pct: 48.0, open_high_close_low_pct: 51.0, t1_avg_ret: 0.25, t3_avg_ret: 0.9, t5_avg_ret: 1.4, t5_alpha_pct: 0.65, alpha_pct: 0.65, beat_market_rate: 56.2, t3_win_rate: 54.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
+      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", grade_label: "波段護盤主力", grade_code: "swing_star", active_days: 52, buy_events: 40, t1_samples: 34, t5_samples: 30, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t5_alpha_pct: 2.35, alpha_pct: 2.35, beat_market_rate: 66.7, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
+      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", active_days: 52, buy_events: 55, t1_samples: 45, t5_samples: 40, reverse_dump_pct: 78.0, open_high_close_low_pct: 68.0, t1_avg_ret: -1.1, t3_avg_ret: -0.5, t5_avg_ret: 0.2, t5_alpha_pct: -0.55, alpha_pct: -0.55, beat_market_rate: 42.5, t3_win_rate: 40.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
     ],
     brokers_no_etf: [
-      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 51, buy_events: 40, t1_samples: 32, reverse_dump_pct: 46.0, open_high_close_low_pct: 50.0, t1_avg_ret: 0.30, t3_avg_ret: 1.0, t5_avg_ret: 1.6, t3_win_rate: 55.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
-      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", grade_label: "波段護盤主力", grade_code: "swing_star", active_days: 52, buy_events: 36, t1_samples: 32, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
-      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", active_days: 52, buy_events: 50, t1_samples: 42, reverse_dump_pct: 80.0, open_high_close_low_pct: 70.0, t1_avg_ret: -1.25, t3_avg_ret: -0.6, t5_avg_ret: 0.1, t3_win_rate: 38.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
+      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 51, buy_events: 40, t1_samples: 32, t5_samples: 28, reverse_dump_pct: 46.0, open_high_close_low_pct: 50.0, t1_avg_ret: 0.30, t3_avg_ret: 1.0, t5_avg_ret: 1.6, t5_alpha_pct: 0.85, alpha_pct: 0.85, beat_market_rate: 57.1, t3_win_rate: 55.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
+      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", grade_label: "波段護盤主力", grade_code: "swing_star", active_days: 52, buy_events: 36, t1_samples: 32, t5_samples: 28, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t5_alpha_pct: 2.35, alpha_pct: 2.35, beat_market_rate: 67.9, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
+      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", active_days: 52, buy_events: 50, t1_samples: 42, t5_samples: 38, reverse_dump_pct: 80.0, open_high_close_low_pct: 70.0, t1_avg_ret: -1.25, t3_avg_ret: -0.6, t5_avg_ret: 0.1, t5_alpha_pct: -0.65, alpha_pct: -0.65, beat_market_rate: 39.5, t3_win_rate: 38.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
     ],
     cobuy_top: [{ pair: "美林 ＋ 凱基-信義", count: 6, t1_avg_ret: 0.9, t3_avg_ret: 2.1, t3_win_rate: 66.7, low_sample: true }],
     cobuy_no_etf: [{ pair: "美林 ＋ 凱基-信義", count: 5, t1_avg_ret: 1.1, t3_avg_ret: 2.4, t3_win_rate: 66.7, low_sample: true }],
@@ -240,6 +302,19 @@
       { key: "mixed_battle", label: "波段主力＋隔日沖同場", desc: "示範資料", samples: 160, avg_t1_gap_pct: 1.65, ohcl_pct: 35.0, t1_close_vs_c0_pct: 0.01, t3_vs_c0_pct: -1.26, low_sample: false },
       { key: "pure_daytrade_only", label: "純隔日沖鎖板", desc: "示範資料", samples: 559, avg_t1_gap_pct: 2.26, ohcl_pct: 37.2, t1_close_vs_c0_pct: 0.52, t3_vs_c0_pct: -0.24, low_sample: false },
     ],
+    derivatives_env: {
+      days_count: 1, archive_days_count: 12,
+      latest: { date: "2026-12-22", taiex: 38667.49, taiexPct: -2.16, otc: 304.01, otcPct: -0.26, txForeignOiNet: -107488, mtxRetailRatio: 21.47, tmfRetailRatio: 16.42, top10SpecNearNet: 9250 },
+      trend_20d: [{ date: "2026-12-22", taiex: 38667.49, taiexPct: -2.16, otc: 304.01, otcPct: -0.26, txForeignOiNet: -107488, mtxRetailRatio: 21.47, tmfRetailRatio: 16.42, top10SpecNearNet: 9250 }],
+      field_coverage: { taiex: 1, otc: 1, txForeignOiNet: 1, mtxRetailRatio: 1, tmfRetailRatio: 1, top10SpecNearNet: 1 },
+      stock_meta_coverage: { days_with_stock_meta: 1, latest_stock_meta_count: 2312 },
+    },
+    sbl_tracker: {
+      days_count: 1, date_range: ["2026-12-22", "2026-12-22"], latest_date: "2026-12-22",
+      latest_stocks_count: 2053, total_samples: 2053, unlock_target_days: 20, ready: false,
+      top_sbl_increase: [{ code: "2330", name: "台積電（示範）", sbl_balance: 12000, sbl_chg: 350, sbl_sell: 180, sbl_return: 40 }],
+      top_sbl_cover: [{ code: "2454", name: "聯發科（示範）", sbl_balance: 3200, sbl_chg: -210, sbl_sell: 30, sbl_return: 240 }],
+    },
     events: {
       notice: { label: "注意股", count: 35, t1_samples: 12, t1_avg_ret: -0.45, t3_avg_ret: 0.5, t5_avg_ret: 1.1, low_sample: true },
       disposal: { label: "處置股", count: 11, t1_samples: 5, t1_avg_ret: -1.1, t3_avg_ret: -0.7, t5_avg_ret: 0.2, low_sample: true },

@@ -13,6 +13,7 @@ const demoJs = fs.readFileSync(path.join(ROOT, "assets/demo_bundle.js"), "utf8")
 const robotsTxt = fs.readFileSync(path.join(ROOT, "robots.txt"), "utf8");
 const runBacktestPy = fs.readFileSync(path.join(ROOT, "scripts/run_backtest.py"), "utf8");
 const syncArchivePy = fs.readFileSync(path.join(ROOT, "scripts/sync_archive.py"), "utf8");
+const fetchCorpActionsPy = fs.readFileSync(path.join(ROOT, "scripts/fetch_corp_actions.py"), "utf8");
 
 let passed = 0;
 function test(name, fn) {
@@ -122,13 +123,14 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (v4.4)
-test("version 4.4 is synchronized across frontend and backend files", () => {
-  assert.match(indexHtml, /v4\.4/);
-  assert.match(appJs, /v4\.4/);
-  assert.match(demoJs, /engine_version:\s*"4\.4"/);
-  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"4\.4"/);
-  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"4\.4"/);
+// 4. 版本同步檢查 (v5.0)
+test("version 5.0 is synchronized across frontend and backend files", () => {
+  assert.match(indexHtml, /v5\.0/);
+  assert.match(appJs, /v5\.0/);
+  assert.match(demoJs, /engine_version:\s*"5\.0"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.0"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.0"/);
+  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.0"/);
 });
 
 // 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
@@ -293,21 +295,85 @@ test("normalizeYearlyRow expands compact v4.4 tuple with yearly_benchmark", () =
   });
 });
 
-// 8. 離線 demo_bundle.js 完整性
-test("demo_bundle.js matches v4.4 14-strategy schema with T+20, yearly_stats, and r7105 legs", () => {
+// 8. 離線 demo_bundle.js 完整性 (v5.0)
+test("demo_bundle.js matches v5.0 16-strategy schema with RS strategies, FDR, correlation_matrix, and Track B alpha", () => {
   const win = loadDemoBundle();
   const a = win.DEMO_TRACK_A;
-  assert.equal(a.engine_version, "4.4");
-  assert.equal(a.strategies.length, 14);
+  assert.equal(a.engine_version, "5.0");
+  assert.equal(a.strategies.length, 16);
   assert.ok(a.strategies[0].horizons["T+20"], "Missing T+20 in DEMO_TRACK_A");
   assert.ok(Array.isArray(a.strategies[0].horizons["T+5"].yearly_stats) && a.strategies[0].horizons["T+5"].yearly_stats.length >= 5);
   assert.ok(a.strategies[0].horizons_r7105["T+5"].recent_trades[0].legs.length === 2);
+  assert.equal(win.DEMO_SANDBOX.engine_version, "5.0");
   assert.equal(win.DEMO_SANDBOX.trading_days, 90);
   const byId = Object.fromEntries(a.strategies.map((s) => [s.id, s]));
+  assert.ok(byId.rs_leader_breakout, "Missing rs_leader_breakout in DEMO_TRACK_A");
+  assert.ok(byId.rs_pullback_inst, "Missing rs_pullback_inst in DEMO_TRACK_A");
   assert.equal(byId.main_first_limit.limit_up_hindsight, true);
   assert.equal(byId.main_all_limit.limit_up_hindsight, true);
   assert.equal(byId.road_vol_ma5.limit_up_hindsight, false);
+  assert.ok(a.portfolio && a.portfolio.correlation_matrix && a.portfolio.annual_vol);
+  assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 16);
+  assert.equal(win.DEMO_TRACK_B.engine_version, "5.0");
   assert.ok(win.DEMO_TRACK_B.limit_up_broker_compare.length === 3);
+  assert.ok(win.DEMO_TRACK_B.derivatives_env && win.DEMO_TRACK_B.sbl_tracker);
+});
+
+// 9. v5.0 自營風控徽章、Risk Parity 配置器、低相關精選與分點 Alpha 排序
+test("statGradeBadgeHtml renders all 4 FDR grades and escapes unsafe strings", () => {
+  assert.match(api.statGradeBadgeHtml("robust", 0.012), /穩健/);
+  assert.match(api.statGradeBadgeHtml("pass", 0.03), /通過/);
+  assert.match(api.statGradeBadgeHtml("borderline", 0.08), /邊緣/);
+  assert.match(api.statGradeBadgeHtml("noise", 0.5), /雜訊/);
+  const xss = api.statGradeBadgeHtml("<script>alert(1)</script>", 0.5);
+  assert.equal(xss.includes("<script>"), false);
+});
+
+test("computePortfolioWeights supports equal and inverse-volatility risk parity summing to 100%", () => {
+  const sids = ["low_vol", "high_vol", "mid_vol"];
+  const eq = api.computePortfolioWeights(sids, {}, "equal", { low_vol: 10, high_vol: 40, mid_vol: 20 });
+  assert.ok(Math.abs(sids.reduce((a, k) => a + eq[k], 0) - 1.0) < 1e-9);
+  assert.ok(Math.abs(eq.low_vol - 1 / 3) < 1e-9);
+
+  const rp = api.computePortfolioWeights(sids, {}, "risk_parity", { low_vol: 10, high_vol: 40, mid_vol: 20 });
+  assert.ok(Math.abs(sids.reduce((a, k) => a + rp[k], 0) - 1.0) < 1e-9);
+  assert.ok(rp.low_vol > rp.mid_vol && rp.mid_vol > rp.high_vol);
+});
+
+test("selectLowCorrPack picks 3-5 strategies with pairwise correlation < 0.35 prioritizing Sharpe", () => {
+  const strats = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }, { id: "e" }];
+  const sharpeMap = { a: 2.0, b: 1.9, c: 1.5, d: 1.2, e: 0.9 };
+  const corr = {
+    a: { a: 1, b: 0.85, c: 0.1, d: 0.2, e: 0.15 },
+    b: { a: 0.85, b: 1, c: 0.1, d: 0.2, e: 0.15 },
+    c: { a: 0.1, b: 0.1, c: 1, d: 0.25, e: 0.05 },
+    d: { a: 0.2, b: 0.2, c: 0.25, d: 1, e: 0.12 },
+    e: { a: 0.15, b: 0.15, c: 0.05, d: 0.12, e: 1 },
+  };
+  const picked = Array.from(api.selectLowCorrPack(strats, corr, sharpeMap, { maxCorr: 0.35, minCount: 3, maxCount: 5 }));
+  assert.deepEqual(picked, ["a", "c", "d", "e"]);
+  assert.ok(picked.length >= 3 && picked.length <= 5);
+});
+
+test("calcPortfolioStats computes Sharpe, Calmar, MDD, and maxUnderwaterDays accurately", () => {
+  const drets = [1.0, -0.5, 0.8, -0.4, 1.2, 0.5, -0.2, 0.9, 0.6, -0.3];
+  const st = api.calcPortfolioStats(["s1"], { s1: 1.0 }, { s1: drets }, drets.map(() => 0.1), 1.5);
+  assert.ok(Number.isFinite(st.sharpe));
+  assert.ok(Number.isFinite(st.calmar));
+  assert.ok(st.maxDd < 0);
+  assert.ok(st.maxUnderwaterDays >= 1);
+  assert.ok(st.totalRet > 0);
+});
+
+test("sortBrokers sorts by t5_alpha, t5_ret, and buy_events with nulls last", () => {
+  const rows = [
+    { name: "B", t5_alpha_pct: null, t5_avg_ret: 1.5, buy_events: 10 },
+    { name: "A", t5_alpha_pct: 2.8, t5_avg_ret: 0.5, buy_events: 5 },
+    { name: "C", t5_alpha_pct: -0.4, t5_avg_ret: 3.1, buy_events: 20 },
+  ];
+  assert.deepEqual(api.sortBrokers(rows, "t5_alpha").map((r) => r.name), ["A", "C", "B"]);
+  assert.deepEqual(api.sortBrokers(rows, "t5_ret").map((r) => r.name), ["C", "B", "A"]);
+  assert.deepEqual(api.sortBrokers(rows, "buy_events").map((r) => r.name), ["C", "B", "A"]);
 });
 
 async function runAsyncTests() {

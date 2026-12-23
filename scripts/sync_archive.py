@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-軌道 B（v4.4）：
-  1. 唯讀同步主站壓縮冷備份與每週集保（TDCC）
-  2. 智慧偵測主站改版重跑（若 index.json 的 broker_branches 數量變動，或為最新 2 個交易日，強制重新同步，
-     確保主站新增外資分點與新角色分類即時生效，不卡舊快取）
-  3. 以最新一日主站名單作為權威角色對照表（外資券商／波段型分點／隔日沖），自動統一歷史舊檔的角色標籤
-  4. 自動合併「本機歷史回補分點（broker_history.json.gz）」＋「主站每日冷備份（daily_cache.json.gz）」
-  5. 統計嚴謹性強化（P1-6）：分點 DNA 評級必須同時滿足「獨立交易天數 active_days >= 30」且「樣本筆數 t1_samples >= 30」，
-     避免 2 天 × 15 檔 = 30 筆就過早下定論；同時揭露統計範圍為「每日公開前 15 名」並加入版本元資料
-  6. v4.3 修正：SWING_KEY_BRANCHES 相容有無連字號（凱基-信義／凱基信義等），鎖漲停判定補上 c0 >= h0 * 0.995 與 < 0.105 防呆
-  7. 輸出跨站共用輕量 API：data/results/broker_dna_api.json
+軌道 B（v5.0 法人自營交易室升級版）：
+  1. 唯讀同步主站壓縮冷備份與每週集保（TDCC），保留主站 v7.6 進階個股欄位
+     （sector、revYoy、big400Pct、big1000Pct、vipCnt、vipNet）與大盤衍生品環境
+     （taiex、otc、txForeignOiNet、mtxRetailRatio、tmfRetailRatio、top10SpecNearNet），舊檔缺欄優雅降級為 None。
+  2. 分點績效新增 T+5 超額 Alpha（扣除同期大盤基準報酬）與打敗大盤勝率（beat_market_rate）。
+  3. 每日單次唯讀 GET 讀取主站 stocks.json 擷取借券欄位（sblBalance、sblChg、sblSell、sblReturn）
+     累積日快照至 sbl_history.json.gz（失敗優雅略過，不中斷主流程）。
+  4. 維持智慧改版偵測、權威分點角色表、active_days >= 30 且 samples >= 30 評級門檻，
+     並輸出輕量 API 至 data/api/broker_dna_api.json（同步兼容 data/results/broker_dna_api.json）。
 """
 
 from __future__ import annotations
 
+import argparse
 import gzip
 import json
 from collections import defaultdict
@@ -23,7 +23,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "4.4"
+ENGINE_VERSION = "5.0"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -33,15 +33,24 @@ SYNC_DIR = ROOT_DIR / "data" / "archive_sync"
 CACHE_FILE = SYNC_DIR / "daily_cache.json.gz"
 BROKER_HIST_FILE = SYNC_DIR / "broker_history.json.gz"
 TDCC_CACHE_FILE = SYNC_DIR / "tdcc_cache.json.gz"
+SBL_HIST_FILE = SYNC_DIR / "sbl_history.json.gz"
 RESULTS_DIR = ROOT_DIR / "data" / "results"
+API_DIR = ROOT_DIR / "data" / "api"
 OUT_FILE = RESULTS_DIR / "track_b.json"
 BROKER_API_FILE = RESULTS_DIR / "broker_dna_api.json"
 
 PRIMARY_BASE = "https://traderdreamk.github.io/tw-stock-screener"
 FALLBACK_BASE = "https://raw.githubusercontent.com/traderdreamk/tw-stock-screener/main"
+SBL_STOCKS_URL = "https://raw.githubusercontent.com/traderdreamk/tw-stock-screener/main/data/stocks.json"
+
+MACRO_ENV_FIELDS: tuple[str, ...] = (
+    "taiex", "taiexPct", "otc", "otcPct",
+    "txForeignOiNet", "mtxRetailRatio", "tmfRetailRatio", "top10SpecNearNet",
+)
+STOCK_META_COLS: list[str] = ["sector", "revYoy", "big400Pct", "big1000Pct", "vipCnt", "vipNet"]
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/4.4 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/5.0 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -109,11 +118,12 @@ def save_gz_json(path: Path, obj: dict[str, Any]) -> None:
         json.dump(obj, fp, ensure_ascii=False, separators=(",", ":"))
 
 
-def load_track_a_prices() -> dict[str, dict[str, list[Any]]]:
+def load_track_a_prices(history_dir: Path | None = None) -> dict[str, dict[str, list[Any]]]:
+    hdir = history_dir if history_dir is not None else HISTORY_DIR
     prices_by_date: dict[str, dict[str, list[Any]]] = {}
-    if not HISTORY_DIR.exists():
+    if not hdir.exists():
         return prices_by_date
-    for path in sorted(HISTORY_DIR.glob("*.json.gz")):
+    for path in sorted(hdir.glob("*.json.gz")):
         try:
             with gzip.open(path, "rt", encoding="utf-8") as fp:
                 obj = json.load(fp)
@@ -141,6 +151,50 @@ def classify_mops_event(title: str, tag: str) -> str | None:
     return None
 
 
+def _opt_val(row: list[Any], cols: list[str], col_name: str, cast_fn: Any = None) -> Any:
+    if col_name not in cols:
+        return None
+    idx = cols.index(col_name)
+    if idx >= len(row):
+        return None
+    val = row[idx]
+    if val is None or val == "":
+        return None
+    if cast_fn is None:
+        return val
+    try:
+        return cast_fn(val)
+    except (TypeError, ValueError):
+        return None
+
+
+def _opt_float(v: Any) -> float | None:
+    if v is None or v == "":
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def extract_macro_env(raw_day: dict[str, Any]) -> dict[str, Any]:
+    """安全擷取主站冷備份之大盤衍生品環境欄位；舊檔缺欄一律降級為 None。"""
+    macro = raw_day.get("macro")
+    env: dict[str, Any] = {k: None for k in MACRO_ENV_FIELDS}
+    if not isinstance(macro, dict):
+        return env
+    day_d = macro.get("day") if isinstance(macro.get("day"), dict) else {}
+    latest_d = macro.get("latest") if isinstance(macro.get("latest"), dict) else {}
+    for k in MACRO_ENV_FIELDS:
+        if k in day_d and day_d[k] is not None:
+            env[k] = _opt_float(day_d[k])
+        elif k in latest_d and latest_d[k] is not None:
+            env[k] = _opt_float(latest_d[k])
+        elif k in macro and macro[k] is not None:
+            env[k] = _opt_float(macro[k])
+    return env
+
+
 def extract_compact_day(raw_day: dict[str, Any]) -> dict[str, Any]:
     cols = raw_day.get("stock_cols") or []
     stocks = raw_day.get("stocks") or []
@@ -151,7 +205,9 @@ def extract_compact_day(raw_day: dict[str, Any]) -> dict[str, Any]:
     i_code, i_name = col_idx("code", 0), col_idx("name", 1)
     i_o, i_h, i_l, i_c = col_idx("o", 4), col_idx("h", 5), col_idx("l", 6), col_idx("c", 7)
 
+    has_meta_cols = any(c in cols for c in STOCK_META_COLS)
     prices: dict[str, list[Any]] = {}
+    stock_meta: dict[str, list[Any]] = {}
     names: dict[str, str] = {}
     for row in stocks:
         if len(row) <= i_c:
@@ -159,6 +215,15 @@ def extract_compact_day(raw_day: dict[str, Any]) -> dict[str, Any]:
         code = str(row[i_code]).strip()
         names[code] = str(row[i_name]).strip()
         prices[code] = [row[i_name], row[i_o], row[i_h], row[i_l], row[i_c]]
+        if has_meta_cols:
+            stock_meta[code] = [
+                _opt_val(row, cols, "sector", lambda x: str(x).strip() or None),
+                _opt_val(row, cols, "revYoy", float),
+                _opt_val(row, cols, "big400Pct", float),
+                _opt_val(row, cols, "big1000Pct", float),
+                _opt_val(row, cols, "vipCnt", lambda x: int(float(x))),
+                _opt_val(row, cols, "vipNet", lambda x: int(float(x))),
+            ]
 
     brokers_raw = raw_day.get("brokers") or {}
     branches_compact = []
@@ -204,6 +269,9 @@ def extract_compact_day(raw_day: dict[str, Any]) -> dict[str, Any]:
         "disposal_codes": sorted((raw_day.get("disposal") or {}).keys()),
         "mops_events": dict(mops_events),
         "etf_anomalies": etf_list[:12],
+        "macro_env": extract_macro_env(raw_day),
+        "stock_meta_cols": STOCK_META_COLS,
+        "stock_meta": stock_meta,
         "branches": branches_compact,
         "prices": prices,
     }
@@ -262,6 +330,66 @@ def build_authoritative_roles(dates: list[str], days_map: dict[str, Any]) -> dic
     return auth
 
 
+def build_market_bench_series(
+    all_dates: list[str], merged_prices: dict[str, dict[str, list[Any]]]
+) -> tuple[dict[str, float], dict[str, float]]:
+    """
+    計算排除 00* ETF 之等權重大盤基準：
+      - close_idx[dt]: 連乘收盤價指數（base 100.0）
+      - intraday_oc[dt]: 當日開盤→收盤等權平均報酬 (%)
+    """
+    close_idx: dict[str, float] = {}
+    intraday_oc: dict[str, float] = {}
+    cur = 100.0
+    prev_p: dict[str, list[Any]] | None = None
+    for dt in all_dates:
+        cur_p = merged_prices.get(dt) or {}
+        oc_rets: list[float] = []
+        cc_rets: list[float] = []
+        for code, pv in cur_p.items():
+            if code.startswith("00") or len(pv) < 5:
+                continue
+            o_val, c_val = pv[1], pv[4]
+            if o_val and c_val and o_val > 0 and c_val > 0:
+                r_oc = (c_val - o_val) / o_val
+                if abs(r_oc) <= 0.105:
+                    oc_rets.append(r_oc * 100.0)
+            if prev_p is not None and code in prev_p and len(prev_p[code]) >= 5:
+                pc = prev_p[code][4]
+                if pc and c_val and pc > 0 and c_val > 0:
+                    r_cc = (c_val - pc) / pc
+                    if abs(r_cc) <= 0.105:
+                        cc_rets.append(r_cc)
+        if prev_p is not None and cc_rets:
+            cur *= 1.0 + (sum(cc_rets) / len(cc_rets))
+        close_idx[dt] = cur
+        if oc_rets:
+            intraday_oc[dt] = sum(oc_rets) / len(oc_rets)
+        prev_p = cur_p
+    return close_idx, intraday_oc
+
+
+def _bench_window_ret(
+    dt_open: str | None,
+    dt_end: str | None,
+    close_idx: dict[str, float],
+    intraday_oc: dict[str, float],
+) -> float | None:
+    """估算 [dt_open 開盤 → dt_end 收盤] 之同期等權大盤基準報酬 (%)。"""
+    if not dt_open or not dt_end:
+        return None
+    oc_r = intraday_oc.get(dt_open)
+    if oc_r is None:
+        return None
+    if dt_open == dt_end:
+        return oc_r
+    c_start = close_idx.get(dt_open)
+    c_end = close_idx.get(dt_end)
+    if not c_start or not c_end or c_start <= 0:
+        return None
+    return ((1.0 + oc_r / 100.0) * (c_end / c_start) - 1.0) * 100.0
+
+
 def compute_broker_dna(
     dates: list[str],
     days_map: dict[str, Any],
@@ -271,6 +399,7 @@ def compute_broker_dna(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     auth_roles = build_authoritative_roles(dates, days_map)
+    close_idx, intraday_oc = build_market_bench_series(all_dates, merged_prices)
     broker_stats: dict[str, dict[str, Any]] = {}
     cobuy_stats: dict[tuple[str, str], dict[str, Any]] = defaultdict(
         lambda: {"count": 0, "t1_rets": [], "t3_rets": []}
@@ -288,6 +417,8 @@ def compute_broker_dna(
         p_t1 = merged_prices.get(dt_t1) if dt_t1 else None
         p_t3 = merged_prices.get(dt_t3) if dt_t3 else None
         p_t5 = merged_prices.get(dt_t5) if dt_t5 else None
+        b_t3 = _bench_window_ret(dt_t1, dt_t3, close_idx, intraday_oc)
+        b_t5 = _bench_window_ret(dt_t1, dt_t5, close_idx, intraday_oc)
 
         t1_sell_by_branch: dict[str, set[str]] = defaultdict(set)
         if dt_t1 and dt_t1 in days_map:
@@ -318,6 +449,8 @@ def compute_broker_dna(
                     "t1_rets": [],
                     "t3_rets": [],
                     "t5_rets": [],
+                    "t3_alphas": [],
+                    "t5_alphas": [],
                     "latest_buys": [],
                 }
             st = broker_stats[bname]
@@ -359,9 +492,15 @@ def compute_broker_dna(
                             st["open_high_close_low_cnt"] += 1
                         st["t1_rets"].append((c1 - o1) / o1 * 100.0)
                         if p_t3 and code in p_t3 and p_t3[code][4]:
-                            st["t3_rets"].append((p_t3[code][4] - o1) / o1 * 100.0)
+                            r3 = (p_t3[code][4] - o1) / o1 * 100.0
+                            st["t3_rets"].append(r3)
+                            if b_t3 is not None:
+                                st["t3_alphas"].append(r3 - b_t3)
                         if p_t5 and code in p_t5 and p_t5[code][4]:
-                            st["t5_rets"].append((p_t5[code][4] - o1) / o1 * 100.0)
+                            r5 = (p_t5[code][4] - o1) / o1 * 100.0
+                            st["t5_rets"].append(r5)
+                            if b_t5 is not None:
+                                st["t5_alphas"].append(r5 - b_t5)
 
         for code, buyers in stock_buyers.items():
             uniq = sorted(set(buyers))
@@ -393,6 +532,9 @@ def compute_broker_dna(
         dump_pct = round(st["reverse_dump_cnt"] / d_n * 100.0, 1) if d_n else None
         ohcl_pct = round(st["open_high_close_low_cnt"] / p_n * 100.0, 1) if p_n else None
         t3_r = avg(st["t3_rets"])
+        t5_alpha = avg(st["t5_alphas"])
+        t3_alpha = avg(st["t3_alphas"])
+        beat_mkt = wr(st["t5_alphas"])
         grade_lbl, grade_code = grade_broker_dna(p_n, active_days, dump_pct, ohcl_pct, t3_r)
 
         brokers_out.append({
@@ -405,11 +547,16 @@ def compute_broker_dna(
             "active_days": active_days,
             "buy_events": st["buy_events"],
             "t1_samples": p_n,
+            "t5_samples": len(st["t5_rets"]),
             "reverse_dump_pct": dump_pct,
             "open_high_close_low_pct": ohcl_pct,
             "t1_avg_ret": avg(st["t1_rets"]),
             "t3_avg_ret": t3_r,
             "t5_avg_ret": avg(st["t5_rets"]),
+            "t3_alpha_pct": t3_alpha,
+            "t5_alpha_pct": t5_alpha,
+            "alpha_pct": t5_alpha,
+            "beat_market_rate": beat_mkt,
             "t3_win_rate": wr(st["t3_rets"]),
             "low_sample": (p_n < 30 or active_days < 30),
             "latest_buys": st["latest_buys"],
@@ -587,11 +734,195 @@ def build_tdcc_summary(tdcc_cache: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def fetch_sbl_snapshot(
+    session: requests.Session, url: str = SBL_STOCKS_URL
+) -> tuple[str | None, dict[str, list[Any]] | None]:
+    """每日單次唯讀 GET 讀取主站 stocks.json 擷取借券欄位；任何失敗優雅略過，絕不中斷主流程。"""
+    try:
+        resp = session.get(url, headers=HEADERS, timeout=25)
+        if resp.status_code != 200 or not resp.content:
+            return None, None
+        payload = resp.json()
+        if not isinstance(payload, dict):
+            return None, None
+        trade_date = str(payload.get("trade_date") or "").strip()
+        items = payload.get("stocks")
+        if not trade_date or not isinstance(items, list):
+            return None, None
+        snap: dict[str, list[Any]] = {}
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            code = str(it.get("code") or "").strip()
+            if not code:
+                continue
+            bal = _opt_float(it.get("sblBalance"))
+            chg = _opt_float(it.get("sblChg"))
+            sell = _opt_float(it.get("sblSell"))
+            ret = _opt_float(it.get("sblReturn"))
+            if bal is None and chg is None and sell is None and ret is None:
+                continue
+            snap[code] = [
+                str(it.get("name") or code).strip(),
+                int(round(bal)) if bal is not None else None,
+                int(round(chg)) if chg is not None else None,
+                int(round(sell)) if sell is not None else None,
+                int(round(ret)) if ret is not None else None,
+            ]
+        return (trade_date, snap) if snap else (None, None)
+    except Exception as exc:
+        print(f"[警告] 借券快照擷取略過（不影響主流程）：{exc}")
+        return None, None
+
+
+def build_derivatives_env_summary(archive_days_map: dict[str, Any]) -> dict[str, Any]:
+    """彙整主站冷備份大盤衍生品環境（近 20 日趨勢與欄位覆蓋率）；舊檔缺欄安全填 None。"""
+    dates = sorted(archive_days_map.keys())
+    trend_20d: list[dict[str, Any]] = []
+    field_coverage: dict[str, int] = {k: 0 for k in MACRO_ENV_FIELDS}
+    meta_coverage: dict[str, int] = {"days_with_stock_meta": 0, "latest_stock_meta_count": 0}
+
+    for dt in dates:
+        d_obj = archive_days_map[dt] or {}
+        m_env = d_obj.get("macro_env") if isinstance(d_obj.get("macro_env"), dict) else {}
+        for k in MACRO_ENV_FIELDS:
+            if m_env.get(k) is not None:
+                field_coverage[k] += 1
+        sm = d_obj.get("stock_meta")
+        if isinstance(sm, dict) and sm:
+            meta_coverage["days_with_stock_meta"] += 1
+            meta_coverage["latest_stock_meta_count"] = len(sm)
+
+    for dt in dates[-20:]:
+        d_obj = archive_days_map[dt] or {}
+        m_env = d_obj.get("macro_env") if isinstance(d_obj.get("macro_env"), dict) else {}
+        row = {"date": dt}
+        for k in MACRO_ENV_FIELDS:
+            row[k] = m_env.get(k)
+        trend_20d.append(row)
+
+    latest = trend_20d[-1] if trend_20d else None
+    days_with_any = sum(
+        1 for dt in dates
+        if isinstance((archive_days_map[dt] or {}).get("macro_env"), dict)
+        and any(v is not None for v in archive_days_map[dt]["macro_env"].values())
+    )
+    return {
+        "days_count": days_with_any,
+        "archive_days_count": len(dates),
+        "latest": latest,
+        "trend_20d": trend_20d,
+        "field_coverage": field_coverage,
+        "stock_meta_coverage": meta_coverage,
+    }
+
+
+def build_sbl_summary(sbl_hist: dict[str, Any] | None) -> dict[str, Any]:
+    """彙整每日借券累積快照進度與當日增減排行（誠實揭露累積天數與樣本數）。"""
+    days_map = (sbl_hist or {}).get("days") if isinstance(sbl_hist, dict) else {}
+    if not isinstance(days_map, dict):
+        days_map = {}
+    dates = sorted(days_map.keys())
+    target = 20
+    if not dates:
+        return {
+            "days_count": 0,
+            "date_range": [],
+            "latest_date": None,
+            "latest_stocks_count": 0,
+            "total_samples": 0,
+            "unlock_target_days": target,
+            "ready": False,
+            "top_sbl_increase": [],
+            "top_sbl_cover": [],
+        }
+
+    total_samples = sum(len(days_map[d]) for d in dates if isinstance(days_map[d], dict))
+    latest_dt = dates[-1]
+    latest_snap = days_map[latest_dt] if isinstance(days_map[latest_dt], dict) else {}
+    inc_list: list[dict[str, Any]] = []
+    cov_list: list[dict[str, Any]] = []
+    for code, vals in latest_snap.items():
+        if not isinstance(vals, list) or len(vals) < 5:
+            continue
+        name, bal, chg, sell, ret = vals[0], vals[1], vals[2], vals[3], vals[4]
+        if chg is None:
+            continue
+        entry = {
+            "code": code,
+            "name": name,
+            "sbl_balance": bal,
+            "sbl_chg": chg,
+            "sbl_sell": sell,
+            "sbl_return": ret,
+        }
+        if chg > 0:
+            inc_list.append(entry)
+        elif chg < 0:
+            cov_list.append(entry)
+    inc_list.sort(key=lambda x: x["sbl_chg"], reverse=True)
+    cov_list.sort(key=lambda x: x["sbl_chg"])
+    return {
+        "days_count": len(dates),
+        "date_range": [dates[0], dates[-1]],
+        "latest_date": latest_dt,
+        "latest_stocks_count": len(latest_snap),
+        "total_samples": total_samples,
+        "unlock_target_days": target,
+        "ready": len(dates) >= target,
+        "top_sbl_increase": inc_list[:10],
+        "top_sbl_cover": cov_list[:10],
+    }
+
+
+def _derive_broker_style_tag(role: str, grade_code: str, grade_label: str) -> str:
+    if grade_code == "accumulating":
+        return f"{role}（觀察中）"
+    return f"{role}｜{grade_label}"
+
+
+def build_broker_dna_api(report: dict[str, Any]) -> dict[str, Any]:
+    """v5.0 產出輕量唯讀 API（data/api/broker_dna_api.json，< 50 KB）供姊妹主站直接讀取。"""
+    return {
+        "schema_version": ENGINE_VERSION,
+        "engine_version": ENGINE_VERSION,
+        "data_version": DATA_VERSION,
+        "broker_scope_note": "每日公開買賣超前 15 名",
+        "generated_at": report["generated_at"],
+        "days_count": report["days_count"],
+        "broker_count": report["broker_count"],
+        "sample_warning": report["sample_warning"],
+        "brokers": {
+            b["name"]: {
+                "hq": b["hq"],
+                "b": b["b"],
+                "role": b["role"],
+                "style_tag": _derive_broker_style_tag(b["role"], b["grade_code"], b["grade_label"]),
+                "grade": b["grade_label"],
+                "grade_code": b["grade_code"],
+                "active_days": b["active_days"],
+                "samples": b["t1_samples"],
+                "t5_samples": b.get("t5_samples", 0),
+                "reverse_dump_pct": b["reverse_dump_pct"],
+                "t1_avg_ret": b["t1_avg_ret"],
+                "t3_avg_ret": b["t3_avg_ret"],
+                "t5_avg_ret": b.get("t5_avg_ret"),
+                "t5_alpha_pct": b.get("t5_alpha_pct"),
+                "alpha_pct": b.get("alpha_pct"),
+                "beat_market_rate": b.get("beat_market_rate"),
+            }
+            for b in report["brokers_no_etf"]
+        },
+    }
+
+
 def build_track_b_report(
     cache: dict[str, Any],
     tdcc_cache: dict[str, Any],
     sync_ok: bool,
     broker_hist: dict[str, Any] | None = None,
+    history_dir: Path | None = None,
+    sbl_hist: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     archive_days_map: dict[str, Any] = cache.get("days") or {}
     archive_dates = sorted(archive_days_map.keys())
@@ -613,7 +944,7 @@ def build_track_b_report(
     n_broker_days = len(broker_dates)
     n_archive_days = len(archive_dates)
 
-    merged_prices = load_track_a_prices()
+    merged_prices = load_track_a_prices(history_dir=history_dir)
     for dt, d_obj in archive_days_map.items():
         if dt not in merged_prices:
             merged_prices[dt] = d_obj.get("prices") or {}
@@ -720,6 +1051,8 @@ def build_track_b_report(
         "cobuy_top": cobuy_all,
         "cobuy_no_etf": cobuy_no_etf,
         "limit_up_broker_compare": limit_up_broker_compare,
+        "derivatives_env": build_derivatives_env_summary(archive_days_map),
+        "sbl_tracker": build_sbl_summary(sbl_hist),
         "events": events_out,
         "etf_anomalies": latest_etf,
         "tdcc": build_tdcc_summary(tdcc_cache),
@@ -727,86 +1060,111 @@ def build_track_b_report(
 
 
 def main() -> None:
-    session = requests.Session()
-    cache = load_gz_json(CACHE_FILE, {"schema_version": "3.7", "days": {}})
-    broker_hist = load_gz_json(BROKER_HIST_FILE, {"schema_version": "3.7", "days": {}})
-    tdcc_cache = load_gz_json(TDCC_CACHE_FILE, {"schema_version": "1.0", "weeks": {}})
+    parser = argparse.ArgumentParser(description=f"軌道 B 同步與分點 DNA 分析 (v{ENGINE_VERSION})")
+    parser.add_argument("--history-dir", type=Path, default=HISTORY_DIR, help="軌道 A 歷史行情目錄")
+    parser.add_argument("--sync-dir", type=Path, default=SYNC_DIR, help="軌道 B 快取目錄")
+    parser.add_argument("--output-dir", type=Path, default=RESULTS_DIR, help="報表輸出目錄")
+    parser.add_argument("--api-dir", type=Path, default=None, help="唯讀 API JSON 輸出目錄")
+    parser.add_argument("--no-fetch", action="store_true", help="略過遠端抓取（離線測試用）")
+    args = parser.parse_args()
+
+    sync_dir: Path = args.sync_dir
+    out_dir: Path = args.output_dir
+    if args.api_dir is not None:
+        api_dir: Path = args.api_dir
+    elif out_dir.resolve() == RESULTS_DIR.resolve():
+        api_dir = API_DIR
+    else:
+        api_dir = out_dir.parent / "api"
+
+    cache_file = sync_dir / "daily_cache.json.gz"
+    broker_hist_file = sync_dir / "broker_history.json.gz"
+    tdcc_cache_file = sync_dir / "tdcc_cache.json.gz"
+    sbl_hist_file = sync_dir / "sbl_history.json.gz"
+    out_file = out_dir / "track_b.json"
+    broker_api_compat_file = out_dir / "broker_dna_api.json"
+    broker_api_file = api_dir / "broker_dna_api.json"
+
+    cache = load_gz_json(cache_file, {"schema_version": "5.0", "days": {}})
+    broker_hist = load_gz_json(broker_hist_file, {"schema_version": "3.7", "days": {}})
+    tdcc_cache = load_gz_json(tdcc_cache_file, {"schema_version": "1.0", "weeks": {}})
+    sbl_hist = load_gz_json(sbl_hist_file, {"schema_version": "5.0", "days": {}})
     days_map: dict[str, Any] = cache.setdefault("days", {})
     weeks_map: dict[str, Any] = tdcc_cache.setdefault("weeks", {})
+    sbl_days: dict[str, Any] = sbl_hist.setdefault("days", {})
 
-    index_data = fetch_with_fallback(session, "data/archive/index.json", is_gzip=False)
-    sync_ok = index_data is not None
+    sync_ok = False
     updated = 0
     tdcc_updated = 0
+    sbl_updated = 0
 
-    if index_data:
-        entries = extract_archive_entries(index_data)
-        recent_dates = {dt for dt, _, _ in entries[-2:]}
-        print(f"主站冷備份索引共發現 {len(entries)} 個交易日。")
-        for trade_date, rel_path, expected_br in entries:
-            cached = days_map.get(trade_date)
-            cached_br = len(cached.get("branches") or []) if cached else 0
-            need_upgrade = (
-                cached is None
-                or "mops_events" not in cached
-                or (expected_br > 0 and cached_br != expected_br)
-                or trade_date in recent_dates
-            )
-            if not need_upgrade:
-                continue
-            print(f"→ 同步／更新主站冷備份：{trade_date}（本機 {cached_br} 家 → 主站 {expected_br or '?'} 家）")
-            raw_day = fetch_with_fallback(session, rel_path, is_gzip=True)
-            if raw_day:
-                days_map[trade_date] = extract_compact_day(raw_day)
-                updated += 1
-        if updated > 0:
-            cache["schema_version"] = "3.7"
-            save_gz_json(CACHE_FILE, cache)
+    if not args.no_fetch:
+        session = requests.Session()
+        index_data = fetch_with_fallback(session, "data/archive/index.json", is_gzip=False)
+        sync_ok = index_data is not None
 
-        for w in index_data.get("tdcc_weeks") or []:
-            w_str = w.get("week") if isinstance(w, dict) else str(w)
-            if not w_str or w_str in weeks_map:
-                continue
-            tdcc_path = f"data/archive/tdcc/{w_str}.json.gz"
-            raw_tdcc = fetch_with_fallback(session, tdcc_path, is_gzip=True)
-            if raw_tdcc:
-                weeks_map[w_str] = raw_tdcc
-                tdcc_updated += 1
-        if tdcc_updated > 0:
-            save_gz_json(TDCC_CACHE_FILE, tdcc_cache)
+        if index_data:
+            entries = extract_archive_entries(index_data)
+            recent_dates = {dt for dt, _, _ in entries[-2:]}
+            print(f"主站冷備份索引共發現 {len(entries)} 個交易日。")
+            for trade_date, rel_path, expected_br in entries:
+                cached = days_map.get(trade_date)
+                cached_br = len(cached.get("branches") or []) if cached else 0
+                need_upgrade = (
+                    cached is None
+                    or "mops_events" not in cached
+                    or "macro_env" not in cached
+                    or "stock_meta" not in cached
+                    or (expected_br > 0 and cached_br != expected_br)
+                    or trade_date in recent_dates
+                )
+                if not need_upgrade:
+                    continue
+                print(f"→ 同步／更新主站冷備份：{trade_date}（本機 {cached_br} 家 → 主站 {expected_br or '?'} 家）")
+                raw_day = fetch_with_fallback(session, rel_path, is_gzip=True)
+                if raw_day:
+                    days_map[trade_date] = extract_compact_day(raw_day)
+                    updated += 1
+            if updated > 0:
+                cache["schema_version"] = "5.0"
+                save_gz_json(cache_file, cache)
 
-    report = build_track_b_report(cache, tdcc_cache, sync_ok, broker_hist=broker_hist)
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    OUT_FILE.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            for w in index_data.get("tdcc_weeks") or []:
+                w_str = w.get("week") if isinstance(w, dict) else str(w)
+                if not w_str or w_str in weeks_map:
+                    continue
+                tdcc_path = f"data/archive/tdcc/{w_str}.json.gz"
+                raw_tdcc = fetch_with_fallback(session, tdcc_path, is_gzip=True)
+                if raw_tdcc:
+                    weeks_map[w_str] = raw_tdcc
+                    tdcc_updated += 1
+            if tdcc_updated > 0:
+                save_gz_json(tdcc_cache_file, tdcc_cache)
 
-    api_payload = {
-        "engine_version": ENGINE_VERSION,
-        "data_version": DATA_VERSION,
-        "broker_scope_note": "每日公開買賣超前 15 名",
-        "generated_at": report["generated_at"],
-        "days_count": report["days_count"],
-        "broker_count": report["broker_count"],
-        "sample_warning": report["sample_warning"],
-        "brokers": {
-            b["name"]: {
-                "hq": b["hq"],
-                "b": b["b"],
-                "role": b["role"],
-                "grade": b["grade_label"],
-                "grade_code": b["grade_code"],
-                "active_days": b["active_days"],
-                "reverse_dump_pct": b["reverse_dump_pct"],
-                "t1_avg_ret": b["t1_avg_ret"],
-                "t3_avg_ret": b["t3_avg_ret"],
-                "samples": b["t1_samples"],
-            }
-            for b in report["brokers_no_etf"]
-        },
-    }
-    BROKER_API_FILE.write_text(json.dumps(api_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        # v5.0 每日單次唯讀 GET 擷取借券快照（失敗優雅略過，不中斷主流程）
+        sbl_dt, sbl_snap = fetch_sbl_snapshot(session)
+        if sbl_dt and sbl_snap:
+            sbl_days[sbl_dt] = sbl_snap
+            sbl_hist["schema_version"] = "5.0"
+            save_gz_json(sbl_hist_file, sbl_hist)
+            sbl_updated = 1
+
+    report = build_track_b_report(
+        cache, tdcc_cache, sync_ok,
+        broker_hist=broker_hist, history_dir=args.history_dir, sbl_hist=sbl_hist,
+    )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    api_dir.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    api_payload = build_broker_dna_api(report)
+    api_text = json.dumps(api_payload, ensure_ascii=False, indent=2)
+    broker_api_compat_file.write_text(api_text, encoding="utf-8")
+    broker_api_file.write_text(api_text, encoding="utf-8")
     print(
-        f"軌道 B (v{ENGINE_VERSION}) 完成：冷備份+{updated}、集保+{tdcc_updated}｜"
-        f"分點累計 {report['days_count']} 天（含歷史追溯 {report['broker_backfill_days']} 天），共 {report['broker_count']} 家分點（分類：{report['roles']}）。"
+        f"軌道 B (v{ENGINE_VERSION}) 完成：冷備份+{updated}、集保+{tdcc_updated}、借券+{sbl_updated}｜"
+        f"分點累計 {report['days_count']} 天（含歷史追溯 {report['broker_backfill_days']} 天），"
+        f"共 {report['broker_count']} 家分點（分類：{report['roles']}）｜API：{broker_api_file}"
     )
 
 
