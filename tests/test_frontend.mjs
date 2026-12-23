@@ -123,14 +123,14 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (v5.0.1)
-test("version 5.0.1 is synchronized across frontend and backend files", () => {
-  assert.match(indexHtml, /v5\.0\.1/);
-  assert.match(appJs, /v5\.0\.1/);
-  assert.match(demoJs, /engine_version:\s*"5\.0\.1"/);
-  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.0\.1"/);
-  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.0\.1"/);
-  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.0\.1"/);
+// 4. 版本同步檢查 (v5.1)
+test("version 5.1 is synchronized across frontend and backend files", () => {
+  assert.match(indexHtml, /v5\.1/);
+  assert.match(appJs, /v5\.1/);
+  assert.match(demoJs, /engine_version:\s*"5\.1"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.1"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.1"/);
+  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.1"/);
 });
 
 // 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
@@ -296,21 +296,35 @@ test("normalizeYearlyRow expands compact v4.4 tuple with yearly_benchmark", () =
   });
 });
 
-// 8. 離線 demo_bundle.js 完整性 (v5.0.1)
-test("demo_bundle.js matches v5.0.1 16-strategy schema with RS strategies, post-close flags, FDR, correlation_matrix, and Track B alpha", () => {
+// 8. 離線 demo_bundle.js 完整性 (v5.1)
+test("demo_bundle.js matches v5.1 18-strategy schema with multi-factor strategies, risk_sensitivity, compact_v51 sandbox, correlation_matrix, and Track B sector/financials", () => {
   const win = loadDemoBundle();
   const a = win.DEMO_TRACK_A;
-  assert.equal(a.engine_version, "5.0.1");
+  assert.equal(a.engine_version, "5.1");
   assert.equal(a.current_regime, "bear");
-  assert.equal(a.strategies.length, 16);
+  assert.equal(a.strategies.length, 18);
   assert.ok(a.strategies[0].horizons["T+20"], "Missing T+20 in DEMO_TRACK_A");
   assert.ok(Array.isArray(a.strategies[0].horizons["T+5"].yearly_stats) && a.strategies[0].horizons["T+5"].yearly_stats.length >= 5);
   assert.ok(a.strategies[0].horizons_r7105["T+5"].recent_trades[0].legs.length === 2);
-  assert.equal(win.DEMO_SANDBOX.engine_version, "5.0.1");
+  assert.equal(a.strategies[0].risk_sensitivity.length, 6);
+  assert.equal(win.DEMO_SANDBOX.engine_version, "5.1");
+  assert.equal(win.DEMO_SANDBOX.schema, "compact_v51");
+  assert.equal(win.DEMO_SANDBOX.strategy_ids.length, 18);
+  assert.equal(win.DEMO_SANDBOX.date_regimes.length, win.DEMO_SANDBOX.dates.length);
   assert.equal(win.DEMO_SANDBOX.trading_days, 90);
   const byId = Object.fromEntries(a.strategies.map((s) => [s.id, s]));
   assert.ok(byId.rs_leader_breakout, "Missing rs_leader_breakout in DEMO_TRACK_A");
   assert.ok(byId.rs_pullback_inst, "Missing rs_pullback_inst in DEMO_TRACK_A");
+  assert.ok(byId.rs_trust_combo, "Missing rs_trust_combo in DEMO_TRACK_A");
+  assert.ok(byId.rs_chip_clean, "Missing rs_chip_clean in DEMO_TRACK_A");
+  assert.equal(byId.rs_trust_combo.group, "多因子波段");
+  assert.equal(byId.rs_chip_clean.group, "多因子波段");
+  assert.equal(byId.rs_trust_combo.limit_up_hindsight, false);
+  assert.equal(byId.rs_chip_clean.limit_up_hindsight, false);
+  assert.equal(byId.rs_trust_combo.uses_post_close_data, true);
+  assert.equal(byId.rs_chip_clean.uses_post_close_data, true);
+  assert.equal(byId.rs_trust_combo.horizons_r7105["T+5"].post_close_lookahead, true);
+  assert.equal(byId.rs_chip_clean.horizons["T+5"].post_close_lookahead, false);
   assert.equal(byId.main_first_limit.limit_up_hindsight, true);
   assert.equal(byId.main_all_limit.limit_up_hindsight, true);
   assert.equal(byId.road_vol_ma5.limit_up_hindsight, false);
@@ -319,11 +333,13 @@ test("demo_bundle.js matches v5.0.1 16-strategy schema with RS strategies, post-
   assert.equal(byId.rs_leader_breakout.horizons_r7105["T+5"].post_close_lookahead, true);
   assert.equal(byId.rs_leader_breakout.horizons["T+5"].post_close_lookahead, false);
   assert.ok(a.portfolio && a.portfolio.correlation_matrix && a.portfolio.annual_vol);
-  assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 16);
-  assert.equal(win.DEMO_TRACK_B.engine_version, "5.0.1");
+  assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 18);
+  assert.equal(win.DEMO_TRACK_B.engine_version, "5.1");
   assert.ok(typeof win.DEMO_TRACK_B.brokers_no_etf[0].t5_win_rate === "number");
   assert.ok(win.DEMO_TRACK_B.limit_up_broker_compare.length === 3);
   assert.ok(win.DEMO_TRACK_B.derivatives_env && win.DEMO_TRACK_B.sbl_tracker);
+  assert.ok(win.DEMO_TRACK_B.sector_attribution && win.DEMO_TRACK_B.sector_attribution.sectors.length >= 2);
+  assert.ok(win.DEMO_TRACK_B.financial_snapshot && win.DEMO_TRACK_B.financial_snapshot.fields.length === 6);
 });
 
 // 9. v5.0 / v5.0.1 自營風控徽章、Risk Parity 配置器、低相關精選、盤後前視揭露與分點 Alpha 排序
@@ -436,6 +452,115 @@ test("calcPortfolioStats resists NaN and missing daily return entries without Na
   assert.ok(Number.isFinite(st.cagr));
   assert.ok(Number.isFinite(st.sharpe));
   assert.ok(Number.isFinite(st.maxDd));
+});
+
+// 11. v5.1 基金級月報酬日曆熱力圖、ATR 風控敏感度表、沙盒多條件 AND 疊加與軌道 B 產業歸因
+test("buildMonthlyCalendarMatrix and renderMonthlyCalendarHtml render sticky year x 12 months + geometric YTD", () => {
+  const sample = [
+    { ym: "2025-01", ret_pct: 10.0 },
+    { ym: "2025-02", ret_pct: -5.0 },
+    { ym: "2026-06", ret_pct: 4.2 },
+  ];
+  const mat = api.buildMonthlyCalendarMatrix(sample);
+  assert.equal(mat.years.length, 2);
+  assert.equal(mat.years[0].year, "2025");
+  // (1.10 * 0.95 - 1) * 100 = 4.5%
+  assert.equal(mat.years[0].ytd, 4.5);
+  assert.equal(mat.years[0].months[2], null);
+  assert.equal(mat.years[1].year, "2026");
+  assert.equal(mat.years[1].months[5], 4.2);
+
+  const html = api.renderMonthlyCalendarHtml(sample);
+  assert.match(html, /sticky left-0/);
+  assert.match(html, /全年/);
+  assert.match(html, /12月/);
+  assert.match(html, /\+4\.50%/);
+  assert.match(html, /—/);
+  assert.match(html, /rose-/);
+  assert.match(html, /emerald-/);
+});
+
+test("analyzeRiskSensitivity and renderRiskSensitivityHtml tag best MDD and highest Sharpe ignoring zero-trade presets", () => {
+  const rs = [
+    { key: "fixed_sl5", label: "固定停損 -5%", cagr: 4.0, mdd: -9.5, sharpe: 0.65, win_rate: 45.0, stop_rate: 42.0, trades: 50 },
+    { key: "fixed_sl7", label: "固定停損 -7%", cagr: 6.2, mdd: -11.0, sharpe: 0.85, win_rate: 49.0, stop_rate: 31.0, trades: 48 },
+    { key: "fixed_sl10", label: "固定停損 -10%", cagr: 0.0, mdd: 0.0, sharpe: 9.9, win_rate: 0.0, stop_rate: 0.0, trades: 0 },
+    { key: "trailing_10", label: "移動停利 -10%", cagr: 7.5, mdd: -10.2, sharpe: 0.98, win_rate: 48.0, stop_rate: 46.0, trades: 45 },
+    { key: "atr_fixed_2x", label: "ATR 2.0× 動態停損", cagr: 8.1, mdd: -7.8, sharpe: 1.18, win_rate: 52.0, stop_rate: 28.5, trades: 47 },
+    { key: "atr_trailing_2_5x", label: "ATR 2.5× 動態移動停損", cagr: 9.0, mdd: -8.4, sharpe: 1.32, win_rate: 53.5, stop_rate: 38.0, trades: 46 },
+  ];
+  const best = api.analyzeRiskSensitivity(rs);
+  assert.equal(best.bestMddKey, "atr_fixed_2x");
+  assert.equal(best.bestSharpeKey, "atr_trailing_2_5x");
+
+  const html = api.renderRiskSensitivityHtml(rs);
+  assert.match(html, /ATR 2\.0× 動態停損/);
+  assert.match(html, /最抗回撤/);
+  assert.match(html, /最高夏普/);
+});
+
+test("filterSandboxRows applies AND intersection across multiple strategies, nonBearOnly, minRs, and chip thresholds", () => {
+  const sids = ["rs_trust_combo", "rs_chip_clean", "other"];
+  const decoded = api.decodeSandboxRows({
+    dates: ["2026-11-25", "2026-11-26", "2026-11-27"],
+    date_regimes: ["多頭", "空頭", "盤整"],
+    stocks: [["2330", "台積電"], ["2317", "鴻海"], ["2454", "聯發科"]],
+    rows: [
+      [0, 0, 3.0, 5000, 1.5, 500, 200, -50, 20.0, 1, 1.0, 2.0, 3.0, 4.0, 3, 92], // both strategies + bull + RS92
+      [1, 1, 3.0, 5000, 1.5, 500, 200, -50, 20.0, 1, 1.0, 2.0, 2.5, 3.0, 3, 90], // both strategies + bear (excluded by nonBearOnly)
+      [2, 2, 3.0, 5000, 1.5, 500, 200, -50, 20.0, 1, 1.0, 2.0, 1.5, 2.0, 1, 88], // only strategy 0 (excluded by AND)
+    ],
+  });
+  const res = api.filterSandboxRows(
+    decoded,
+    {
+      minF: 300, minT: 100, minVol: 2000, minVr5: 1.2, pctMin: 0, pctMax: 9,
+      mbMax: 99999, dtMax: 40, minRs: 85, aboveMa20: true, noEtf: true, nonBearOnly: true,
+      selectedStrategyIds: ["rs_trust_combo", "rs_chip_clean"], horizonKey: "r5",
+    },
+    {
+      strategyIds: sids,
+      strategyNameMap: { rs_trust_combo: "投信共振", rs_chip_clean: "乾淨籌碼" },
+      hasRegimeData: true,
+    },
+  );
+  assert.equal(res.matched.length, 1);
+  assert.equal(res.matched[0].code, "2330");
+  assert.match(res.summaryText, /命中 1 \/ 3 筆/);
+  assert.match(res.summaryText, /投信共振 ∩ 乾淨籌碼/);
+  assert.match(res.summaryText, /非空頭環境/);
+  assert.match(res.summaryText, /RS≥85/);
+});
+
+test("renderSectorAttributionHtml displays sector stats, XSS escaping, and small-sample warning (< 10)", () => {
+  const html = api.renderSectorAttributionHtml({
+    days_evaluated: 12,
+    verifiable_t5_days: 7,
+    sector_coverage_days: 12,
+    date_range: ["2026-12-07", "2026-12-22"],
+    total_events: 45,
+    total_t5_samples: 18,
+    sectors: [
+      { sector: "半導體業", events: 30, t5_samples: 14, t5_avg_ret: 2.4, t5_win_rate: 64.3, t5_alpha_pct: 1.5, low_sample: false },
+      { sector: "生技<script>", events: 6, t5_samples: 4, t5_avg_ret: -0.8, t5_win_rate: 25.0, t5_alpha_pct: -1.1, low_sample: true },
+    ],
+  });
+  assert.match(html, /半導體業/);
+  assert.match(html, /\+1\.50%/);
+  assert.match(html, /小樣本 &lt;10/);
+  assert.equal(html.includes("<script>"), false, "Sector name must be HTML escaped");
+});
+
+test("index.html and app.js support v5.1 18-strategy multi-factor group, sandbox AND UI, and 18x18 matrix", () => {
+  assert.match(indexHtml, /18 組策略/);
+  assert.match(indexHtml, /18×18/);
+  assert.match(indexHtml, /id="riskSensitivityBox"/);
+  assert.match(indexHtml, /id="sectorAttributionBox"/);
+  assert.match(indexHtml, /id="sbNonBearOnly"/);
+  assert.match(indexHtml, /id="sandboxFilterSummary"/);
+  assert.match(appJs, /多因子波段/);
+  assert.match(appJs, /rs_trust_combo/);
+  assert.match(appJs, /rs_chip_clean/);
 });
 
 async function runAsyncTests() {

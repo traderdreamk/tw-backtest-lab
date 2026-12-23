@@ -1,4 +1,4 @@
-/* v5.0.1 離線示範資料包（當真實資料尚未產出時自動啟用預覽；16 策略含 RS 評級、FDR、OOS、Risk Parity、盤後籌碼前視標記與軌道 B Alpha） */
+/* v5.1 離線示範資料包（當真實資料尚未產出時自動啟用預覽；18 策略含多因子波段、ATR 動態停損敏感度、基金級月曆熱力圖、compact_v51 沙盒與軌道 B 產業歸因／v7.8 季財報） */
 (function () {
   function makeCurve(points, baseRet, ddFloor) {
     const out = [];
@@ -142,6 +142,12 @@
         { year: "2026", ret_pct: +(total * 0.22).toFixed(2), bench_ret_pct: 8.9, mdd_pct: -5.9, trades: Math.max(5, Math.round(trades * 0.19)), win_rate_pct: 54.0 },
       ],
       monthly_returns: [
+        { ym: "2025-01", ret_pct: 1.8 }, { ym: "2025-02", ret_pct: filtered ? -0.4 : -2.1 },
+        { ym: "2025-04", ret_pct: 3.4 }, { ym: "2025-06", ret_pct: 2.2 },
+        { ym: "2025-08", ret_pct: filtered ? 0.5 : -1.5 }, { ym: "2025-10", ret_pct: 4.5 },
+        { ym: "2025-11", ret_pct: 1.9 }, { ym: "2025-12", ret_pct: 2.6 },
+        { ym: "2026-01", ret_pct: 3.1 }, { ym: "2026-03", ret_pct: -1.4 },
+        { ym: "2026-05", ret_pct: 5.2 }, { ym: "2026-07", ret_pct: -0.9 },
         { ym: "2026-08", ret_pct: 2.4 }, { ym: "2026-09", ret_pct: filtered ? -0.5 : -1.8 },
         { ym: "2026-10", ret_pct: 4.1 }, { ym: "2026-11", ret_pct: 3.2 }, { ym: "2026-12", ret_pct: 1.6 },
       ],
@@ -208,6 +214,14 @@
           })),
         })),
       },
+      risk_sensitivity: [
+        { key: "fixed_sl5", label: "固定停損 -5%", cagr: +(base.ret * 0.24).toFixed(2), mdd: +(base.mdd * 0.85).toFixed(2), sharpe: 0.92, win_rate: +(base.wr - 2.0).toFixed(1), stop_rate: 44.5, trades: base.trades },
+        { key: "fixed_sl7", label: "固定停損 -7%", cagr: +(base.ret * 0.27).toFixed(2), mdd: +(base.mdd * 0.95).toFixed(2), sharpe: 1.04, win_rate: +(base.wr).toFixed(1), stop_rate: 32.1, trades: base.trades },
+        { key: "fixed_sl10", label: "固定停損 -10%", cagr: +(base.ret * 0.29).toFixed(2), mdd: +(base.mdd * 1.08).toFixed(2), sharpe: 1.08, win_rate: +(base.wr + 2.1).toFixed(1), stop_rate: 21.4, trades: Math.max(15, base.trades - 4) },
+        { key: "trailing_10", label: "移動停利 -10%", cagr: +(base.ret * 0.31).toFixed(2), mdd: +(base.mdd * 0.92).toFixed(2), sharpe: 1.15, win_rate: +(base.wr - 1.2).toFixed(1), stop_rate: 48.0, trades: Math.max(15, base.trades - 2) },
+        { key: "atr_fixed_2x", label: "ATR 2.0× 動態停損", cagr: +(base.ret * 0.30).toFixed(2), mdd: +(base.mdd * 0.82).toFixed(2), sharpe: 1.21, win_rate: +(base.wr + 1.4).toFixed(1), stop_rate: 29.8, trades: base.trades },
+        { key: "atr_trailing_2_5x", label: "ATR 2.5× 動態移動停損", cagr: +(base.ret * 0.33).toFixed(2), mdd: +(base.mdd * 0.78).toFixed(2), sharpe: 1.28, win_rate: +(base.wr + 0.8).toFixed(1), stop_rate: 41.2, trades: Math.max(15, base.trades - 3) },
+      ],
     };
   }
 
@@ -229,6 +243,8 @@
     ["margin_drop_inst_buy", "籌碼波段", "融資減法人接手", "籌碼換手", "單日融資減 > 100 張且三大法人買超 > 300 張", { ret: 13.8, mdd: -7.2, wr: 56.5, pf: 1.55, trades: 35 }, false, true],
     ["rs_leader_breakout", "RS強勢", "RS 90+ 領漲創高", "RS領漲", "RS 評級 ≥ 90、收紅創 20 日新高、量 ≥ 1.5×5MA、三大法人買超", { ret: 22.8, mdd: -10.8, wr: 56.4, pf: 1.71, trades: 56 }, false, true],
     ["rs_pullback_inst", "RS強勢", "RS 85+ 強勢回檔承接", "RS回檔承接", "RS 評級 ≥ 85、拉回守穩 20MA 且乖離 ≤ 8%、外資＋投信買超", { ret: 19.6, mdd: -7.9, wr: 58.1, pf: 1.66, trades: 49 }, false, true],
+    ["rs_trust_combo", "多因子波段", "RS 85+ 投信連買共振", "多因子共振", "對標主站 v7.8：RS ≥ 85、投信連 ≥ 2 日買超且當日買超 > 0、收紅站穩 20MA", { ret: 20.4, mdd: -8.6, wr: 57.2, pf: 1.69, trades: 48 }, false, true],
+    ["rs_chip_clean", "多因子波段", "RS 85+ 乾淨籌碼動能", "乾淨籌碼", "對標主站 v7.8：RS ≥ 85、三大法人買超、當沖比 < 40%、收紅且量 ≥ 5 日均量", { ret: 18.9, mdd: -9.1, wr: 55.8, pf: 1.62, trades: 53 }, false, true],
   ];
 
   const stratDaily = {};
@@ -247,7 +263,7 @@
   });
 
   window.DEMO_TRACK_A = {
-    engine_version: "5.0.1",
+    engine_version: "5.1",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 1213,
     date_range: ["2021-12-21", "2026-12-22"],
@@ -272,18 +288,25 @@
   };
 
   window.DEMO_SANDBOX = {
-    engine_version: "5.0.1",
+    engine_version: "5.1",
+    data_version: "2.0",
+    schema: "compact_v51",
     generated_at: "離線示範", date_range: ["2026-08-11", "2026-12-21"],
-    trading_days: 90, total_signals: 2,
-    cols: ["dt", "code", "name", "pct", "vol", "vr5", "f", "t", "inst", "above_ma20", "mb_chg", "dt_ratio", "locked", "r1", "r3", "r5", "r10"],
+    trading_days: 90, total_signals: 3,
+    cols: ["d", "s", "pct", "vol", "vr5", "f", "t", "mb", "dt_r", "flg", "r1", "r3", "r5", "r10", "sm", "rs"],
+    strategy_ids: sids,
+    dates: ["2026-11-25", "2026-11-27", "2026-12-01"],
+    date_regimes: ["多頭", "盤整", "空頭"],
+    stocks: [["2330", "台積電（示範）"], ["3231", "緯創（示範）"], ["2454", "聯發科（示範）"]],
     rows: [
-      ["2026-11-25", "2330", "台積電（示範）", 2.8, 35000, 1.5, 12000, 850, 13100, 1, -400, 22.5, 0, 1.2, 2.8, 4.1, 5.5],
-      ["2026-11-27", "3231", "緯創（示範）", 4.5, 42000, 2.1, 8500, 1200, 9900, 1, -650, 38.0, 0, -0.8, 1.5, 3.6, 4.9],
+      [0, 0, 2.8, 35000, 1.5, 12000, 850, -400, 22.5, 1, 1.2, 2.8, 4.1, 5.5, (1 << 16) | (1 << 17), 92],
+      [1, 1, 4.5, 42000, 2.1, 8500, 1200, -650, 38.0, 1, -0.8, 1.5, 3.6, 4.9, (1 << 17), 88],
+      [2, 2, 2.1, 18000, 1.4, 2100, 300, -120, 31.0, 1, -0.5, -1.1, -0.4, 0.8, (1 << 16), 86],
     ],
   };
 
   window.DEMO_TRACK_B = {
-    engine_version: "5.0.1",
+    engine_version: "5.1",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 52,
     archive_days_count: 12, broker_backfill_days: 40, broker_count: 27,
@@ -306,6 +329,16 @@
       { key: "mixed_battle", label: "波段主力＋隔日沖同場", desc: "示範資料", samples: 160, avg_t1_gap_pct: 1.65, ohcl_pct: 35.0, t1_close_vs_c0_pct: 0.01, t3_vs_c0_pct: -1.26, low_sample: false },
       { key: "pure_daytrade_only", label: "純隔日沖鎖板", desc: "示範資料", samples: 559, avg_t1_gap_pct: 2.26, ohcl_pct: 37.2, t1_close_vs_c0_pct: 0.52, t3_vs_c0_pct: -0.24, low_sample: false },
     ],
+    sector_attribution: {
+      window_days: 22, days_evaluated: 22, verifiable_t5_days: 17, sector_coverage_days: 12,
+      date_range: ["2026-11-23", "2026-12-22"], total_events: 148, total_t5_samples: 102,
+      sectors: [
+        { sector: "半導體業", events: 42, t5_samples: 30, active_days: 16, t5_avg_ret: 2.45, t5_win_rate: 63.3, t5_alpha_pct: 1.62, beat_market_rate: 60.0, low_sample: false },
+        { sector: "電子零組件業", events: 38, t5_samples: 26, active_days: 15, t5_avg_ret: 1.84, t5_win_rate: 57.7, t5_alpha_pct: 1.05, beat_market_rate: 53.8, low_sample: false },
+        { sector: "通信網路業", events: 22, t5_samples: 16, active_days: 12, t5_avg_ret: 0.92, t5_win_rate: 50.0, t5_alpha_pct: 0.25, beat_market_rate: 50.0, low_sample: false },
+        { sector: "生技醫療業", events: 11, t5_samples: 7, active_days: 6, t5_avg_ret: -0.65, t5_win_rate: 42.9, t5_alpha_pct: -1.12, beat_market_rate: 42.9, low_sample: true },
+      ],
+    },
     derivatives_env: {
       days_count: 1, archive_days_count: 12,
       latest: { date: "2026-12-22", taiex: 38667.49, taiexPct: -2.16, otc: 304.01, otcPct: -0.26, txForeignOiNet: -107488, mtxRetailRatio: 21.47, tmfRetailRatio: 16.42, top10SpecNearNet: 9250 },
@@ -316,8 +349,13 @@
     sbl_tracker: {
       days_count: 1, date_range: ["2026-12-22", "2026-12-22"], latest_date: "2026-12-22",
       latest_stocks_count: 2053, total_samples: 2053, unlock_target_days: 20, ready: false,
+      fin_days_count: 0, fin_covered_stocks: 0, fin_latest_period: null, fin_periods: [], three_rates_up_count: 0,
       top_sbl_increase: [{ code: "2330", name: "台積電（示範）", sbl_balance: 12000, sbl_chg: 350, sbl_sell: 180, sbl_return: 40 }],
       top_sbl_cover: [{ code: "2454", name: "聯發科（示範）", sbl_balance: 3200, sbl_chg: -210, sbl_sell: 30, sbl_return: 240 }],
+    },
+    financial_snapshot: {
+      fields: ["finPeriod", "epsYtd", "grossMargin", "opMargin", "netMargin", "threeRatesUp"],
+      days_count: 0, latest_date: "2026-12-22", covered_stocks: 0, latest_period: null, periods: [], three_rates_up_count: 0,
     },
     events: {
       notice: { label: "注意股", count: 35, t1_samples: 12, t1_avg_ret: -0.45, t3_avg_ret: 0.5, t5_avg_ret: 1.1, low_sample: true },

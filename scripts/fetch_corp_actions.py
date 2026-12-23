@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.0.1）：官方 5 年上市櫃除權息與減資恢復買賣事件抓取腳本（100% 免費官方 API）
+軌道 A（v5.1）：官方 5 年上市櫃除權息與減資恢復買賣事件抓取腳本（100% 免費官方 API）
 
 抓取 4 支官方端點（一律逐年抓取避免逾時）：
   1. 證交所除權息結果：GET  https://www.twse.com.tw/rwd/zh/exRight/TWT49U
@@ -28,7 +28,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.0.1"
+ENGINE_VERSION = "5.1"
 SCHEMA_VERSION = "1.0"
 
 TZ_TW = timezone(timedelta(hours=8))

@@ -952,7 +952,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             mkt[dt] = day_d
 
         sigs, _ = run_backtest.precompute_signals_and_sandbox(dates, mkt, self.cfg)
-        self.assertEqual(len(sigs), 16)
+        self.assertEqual(len(sigs), 18)
         for sid, by_dt in sigs.items():
             for dt, arr in by_dt.items():
                 codes = [c for c, _ in arr]
@@ -1640,7 +1640,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             }],
         }
         api_doc = run_backtest.build_strategy_scorecard_api(fake_full)
-        self.assertEqual(api_doc["schema_version"], "5.0.1")
+        self.assertEqual(api_doc["schema_version"], "5.1")
         self.assertEqual(api_doc["strategy_count"], 1)
         st = api_doc["strategies"]["rs_leader_breakout"]
         for k in (
@@ -1713,7 +1713,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "brokers_no_etf": brokers,
         }
         b_api = sync_archive.build_broker_dna_api(report)
-        self.assertEqual(b_api["schema_version"], "5.0.1")
+        self.assertEqual(b_api["schema_version"], "5.1")
         b_entry = b_api["brokers"]["摩根大通"]
         for k in ("style_tag", "samples", "t5_win_rate", "t5_avg_ret", "t5_alpha_pct", "alpha_pct", "beat_market_rate"):
             self.assertIn(k, b_entry)
@@ -1721,9 +1721,9 @@ class TestBacktestEngineV40(unittest.TestCase):
     # ==================== v5.0.1 自營交易室級深度體檢與跨站 API 對齊 ====================
 
     def test_v501_uses_post_close_data_metadata_and_r7105_lookahead_flag(self) -> None:
-        """v5.0.1: 全 16 策略明確標記 uses_post_close_data，r7105 套用於盤後籌碼策略必標 post_close_lookahead=True。"""
+        """v5.0.1/v5.1: 全 18 策略明確標記 uses_post_close_data，r7105 套用於盤後籌碼策略必標 post_close_lookahead=True。"""
         pure_pv_ids = {"main_first_limit", "main_all_limit", "main_vol_attack", "main_jin_bao_yin", "road_vol_ma5"}
-        self.assertEqual(len(run_backtest.STRATEGIES_META), 16)
+        self.assertEqual(len(run_backtest.STRATEGIES_META), 18)
         for m in run_backtest.STRATEGIES_META:
             self.assertIn("uses_post_close_data", m)
             expected_pc = m["id"] not in pure_pv_ids
@@ -1927,6 +1927,324 @@ class TestBacktestEngineV40(unittest.TestCase):
         for sid in ("rs_leader_breakout", "quiet_new_high"):
             hit_codes = [c for c, _ in sigs_adj[sid].get(dates[23], [])]
             self.assertNotIn("2719", hit_codes, f"{sid} falsely triggered post-capital-reduction breakout")
+
+    # ==================== v5.1 多因子波段＋ATR 動態停損＋產業歸因＋v7.8 季財報 ====================
+
+    def test_v51_multifactor_strategies_signals_and_post_close_isolation(self) -> None:
+        """v5.1: rs_trust_combo 與 rs_chip_clean 訊號條件、排序、盤後前視標記與 best_verified 排除 r7105。"""
+        by_id = {m["id"]: m for m in run_backtest.STRATEGIES_META}
+        for sid in ("rs_trust_combo", "rs_chip_clean"):
+            self.assertIn(sid, by_id)
+            self.assertEqual(by_id[sid]["group"], "多因子波段")
+            self.assertFalse(by_id[sid]["limit_up_hindsight"])
+            self.assertTrue(by_id[sid]["uses_post_close_data"])
+
+        dates = make_dates(25)
+        mkt: dict[str, dict[str, dict]] = {}
+        rs_tbl: dict[str, dict[str, int]] = {}
+        for i, dt in enumerate(dates):
+            px = 100.0 + i * 0.2
+            # 2330: RS=90, 投信連 2 日買超且當日買超 > 0, 收紅站上 20MA, 當沖 20%, 量 >= vol5 -> 兩組皆命中
+            b_ok = {
+                **make_bar("2330", px - 0.5, px + 1.0, px - 0.6, px + 0.8, vol=2000 if i == 23 else 1500),
+                "f": 100, "t": 300 if i >= 22 else 0, "d": 50, "inst": 450, "dt_lots": 400, "dt_ratio": 20.0,
+            }
+            # 2317: RS=92, 投信連 2 日更大買超, 但當沖 45% (>= 40%) -> 僅命中 rs_trust_combo，被 rs_chip_clean 攔截
+            b_hot = {
+                **make_bar("2317", px - 0.5, px + 1.0, px - 0.6, px + 0.8, vol=2000 if i == 23 else 1500),
+                "f": 50, "t": 600 if i >= 22 else 0, "d": 0, "inst": 650, "dt_lots": 900, "dt_ratio": 45.0,
+            }
+            # 2454: RS=88, 投信僅單日買超 (昨日 0), 當沖 0 (無資料), 三大法人買超大, 量 >= vol5 -> 僅命中 rs_chip_clean
+            b_clean_nodt = {
+                **make_bar("2454", px - 0.5, px + 1.0, px - 0.6, px + 0.8, vol=2000 if i == 23 else 1500),
+                "f": 900, "t": 100 if i == 23 else 0, "d": 0, "inst": 1000, "dt_lots": 0, "dt_ratio": 0.0,
+            }
+            # 2303: RS=80 (< 85) -> 兩組皆排除
+            b_lowrs = dict(b_ok, name="低RS")
+            # 2308: 第 23 日異常收盤漲幅 > 10.5% -> 兩組皆排除
+            c_jump = px * 1.12 if i == 23 else px
+            b_jump = {
+                **make_bar("2308", px, c_jump * 1.01, px, c_jump, vol=3000),
+                "f": 1000, "t": 1000, "d": 0, "inst": 2000, "dt_lots": 100, "dt_ratio": 5.0,
+            }
+            # 0050: ETF -> 兩組皆排除
+            b_etf = dict(b_ok, name="ETF")
+            mkt[dt] = {
+                "2330": b_ok, "2317": b_hot, "2454": b_clean_nodt,
+                "2303": b_lowrs, "2308": b_jump, "0050": b_etf,
+            }
+            rs_tbl[dt] = {"2330": 90, "2317": 92, "2454": 88, "2303": 80, "2308": 95, "0050": 99}
+
+        sigs, sb_rows = run_backtest.precompute_signals_and_sandbox(dates, mkt, self.cfg, rs_table=rs_tbl)
+        tc_list = sigs["rs_trust_combo"].get(dates[23], [])
+        cc_list = sigs["rs_chip_clean"].get(dates[23], [])
+        self.assertEqual([c for c, _ in tc_list], ["2317", "2330"])  # 按投信買超金額排序 (600 > 300)
+        self.assertEqual([c for c, _ in cc_list], ["2454", "2330"])  # 按法人買超金額排序 (1000 > 450)
+        for bad in ("2303", "2308", "0050"):
+            self.assertNotIn(bad, [c for c, _ in tc_list])
+            self.assertNotIn(bad, [c for c, _ in cc_list])
+
+        # 沙盒列需含 strat_mask (index 17) 與 rs (index 18)
+        row_2330 = [r for r in sb_rows if r[0] == dates[23] and r[1] == "2330"][0]
+        self.assertEqual(len(row_2330), 19)
+        tc_bit = 1 << [m["id"] for m in run_backtest.STRATEGIES_META].index("rs_trust_combo")
+        cc_bit = 1 << [m["id"] for m in run_backtest.STRATEGIES_META].index("rs_chip_clean")
+        self.assertTrue(row_2330[17] & tc_bit)
+        self.assertTrue(row_2330[17] & cc_bit)
+        self.assertEqual(row_2330[18], 90)
+
+        # best_verified 必須排除兩組新策略在 r7105 下的盤後籌碼前視組合
+        def mk_m(cagr: float, sh: float, pc: bool = False) -> dict:
+            return {
+                "total_ret_pct": cagr * 3, "cagr_pct": cagr, "mdd_pct": -10.0, "sharpe": sh,
+                "win_rate_pct": 55.0, "trades": 60, "fdr_q": 0.01, "stat_grade": "robust",
+                "post_close_lookahead": pc, "oos_check": {"oos_cagr": cagr, "oos_trades": 20},
+                "capacity_est": {"suggested_max_pos_wan": 300.0}, "slippage_stress": {"positive_at_2x": True},
+                "regime_stats": {"bull": {"trades": 30, "win_rate": 58.0, "avg_ret": 0.8}},
+            }
+
+        fake_full = {
+            "engine_version": "5.1", "data_version": "2.0", "generated_at": "2026-12-23 12:00",
+            "days_count": 500, "date_range": ["2024-01-01", "2026-01-01"],
+            "current_regime": "bull", "current_regime_zh": "多頭", "benchmark_total_ret": 20.0,
+            "config": self.cfg,
+            "strategies": [
+                {
+                    "id": "rs_trust_combo", "name": "RS 85+ 投信連買共振", "group": "多因子波段", "tag": "多因子",
+                    "limit_up_hindsight": False, "uses_post_close_data": True,
+                    "horizons": {"T+5": mk_m(8.0, 0.9, False)},
+                    "horizons_r7105": {"T+5": mk_m(35.0, 2.5, True)},
+                },
+                {
+                    "id": "rs_chip_clean", "name": "RS 85+ 乾淨籌碼動能", "group": "多因子波段", "tag": "乾淨籌碼",
+                    "limit_up_hindsight": False, "uses_post_close_data": True,
+                    "horizons": {"T+5": mk_m(7.0, 0.85, False)},
+                    "horizons_r7105": {"T+5": mk_m(30.0, 2.2, True)},
+                },
+            ],
+        }
+        api_doc = run_backtest.build_strategy_scorecard_api(fake_full)
+        self.assertEqual(api_doc["strategy_count"], 2)
+        for sid in ("rs_trust_combo", "rs_chip_clean"):
+            bv = api_doc["strategies"][sid]["best_verified"]
+            self.assertEqual(bv["mode"], "fixed")
+            self.assertFalse(bv["post_close_lookahead"])
+
+    def test_v51_atr14_zero_lookahead_and_corp_action_neutral(self) -> None:
+        """v5.1: precompute_atr14_table 嚴格零前視，且除息與減資恢復買賣日不污染真實波幅。"""
+        dates = make_dates(25)
+        mkt: dict[str, dict[str, dict]] = {}
+        for i, dt in enumerate(dates):
+            # 2301: 穩定 2 元波幅；第 16 日除息 10 元 (100 -> 90，高低 91/89)
+            c1 = 100.0 if i < 16 else 90.0
+            # 2302: 第 16 日減資 50% (100 -> 200，高低 202/198，波幅比例不變但價格翻倍)
+            c2 = 100.0 if i < 16 else 200.0
+            mkt[dt] = {
+                "2301": make_bar("2301", c1, c1 + (1.0 if i < 16 else 0.9), c1 - (1.0 if i < 16 else 0.9), c1, vol=2000),
+                "2302": make_bar("2302", c2, c2 + (1.0 if i < 16 else 2.0), c2 - (1.0 if i < 16 else 2.0), c2, vol=2000),
+            }
+        ca = {
+            (dates[16], "2301"): [{
+                "date": dates[16], "code": "2301", "market": "TWSE", "type": "ex_dividend",
+                "cash_div": 10.0, "stock_div": 0.0, "pre_close": 100.0, "ref_price": 90.0, "exchange_ratio": 1.0,
+            }],
+            (dates[16], "2302"): [{
+                "date": dates[16], "code": "2302", "market": "TWSE", "type": "capital_reduction",
+                "cash_div": 0.0, "stock_div": 0.0, "pre_close": 100.0, "ref_price": 200.0, "exchange_ratio": 0.5,
+            }],
+        }
+        atr_tbl = run_backtest.precompute_atr14_table(dates, mkt, corp_actions=ca)
+        # 前 13 日尚不足 14 筆
+        self.assertNotIn(dates[12], atr_tbl)
+        self.assertAlmostEqual(atr_tbl[dates[13]]["2301"], 2.0, places=3)
+        # 除息 10 元後 ATR 須縮放為約 1.8，絕不可飆升到 10+
+        self.assertAlmostEqual(atr_tbl[dates[16]]["2301"], 1.8, places=2)
+        # 減資 50% (參考價 200) 後 ATR 須縮放為約 4.0，絕不可飆升到 100+
+        self.assertAlmostEqual(atr_tbl[dates[16]]["2302"], 4.0, places=2)
+
+        # 零前視驗證：竄改第 18 日後行情不得影響第 16 日 ATR
+        mkt_mut = {d: {k: dict(v) for k, v in mkt[d].items()} for d in dates}
+        for i in range(18, len(dates)):
+            mkt_mut[dates[i]]["2301"]["h"] = 180.0
+            mkt_mut[dates[i]]["2301"]["l"] = 20.0
+        atr_mut = run_backtest.precompute_atr14_table(dates, mkt_mut, corp_actions=ca)
+        self.assertEqual(atr_mut[dates[16]], atr_tbl[dates[16]])
+
+    def test_v51_risk_sensitivity_six_presets_and_details_only_split(self) -> None:
+        """v5.1: risk_sensitivity 輸出 6 組對照（含 ATR 2.0× / 2.5×），且僅寫入 details/<sid>.json 不進 summary_index.json。"""
+        dates = make_dates(45)
+        mkt: dict[str, dict[str, dict]] = {}
+        sigs: dict[str, list[tuple[str, float]]] = {}
+        for i, dt in enumerate(dates):
+            # 製造漲升後急跌的走勢以觸發固定停損與 ATR 動態移動停損
+            if i < 20:
+                px = 100.0 + i * 0.5
+            elif i < 28:
+                px = 110.0 + (i - 20) * 1.5
+            else:
+                px = 122.0 - (i - 28) * 1.8
+            mkt[dt] = {"2330": make_bar("2330", px, px + 1.5, px - 1.5, px, vol=5000)}
+            if i in (15, 22):
+                sigs[dt] = [("2330", 100.0)]
+        regime = {dt: "多頭" for dt in dates}
+        bench = {dt: 0.0 for dt in dates}
+        atr_tbl = run_backtest.precompute_atr14_table(dates, mkt)
+
+        # 驗證 ATR 模式下 cash >= 0 與 exit_breakdown 分類
+        atr_res = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=20, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, sizing_mode="whole_lot", exit_mode="atr_trailing", atr14_table=atr_tbl, atr_mult=2.5,
+        )
+        self.assertGreaterEqual(atr_res["final_cash"], 0.0)
+        self.assertGreaterEqual(atr_res["trades"], 1)
+
+        rs_list = run_backtest.compute_risk_sensitivity(
+            dates, mkt, regime, bench, sigs, self.cfg,
+            atr14_table=atr_tbl, horizon=20,
+        )
+        self.assertEqual(len(rs_list), 6)
+        self.assertEqual(
+            [x["key"] for x in rs_list],
+            ["fixed_sl5", "fixed_sl7", "fixed_sl10", "trailing_10", "atr_fixed_2x", "atr_trailing_2_5x"],
+        )
+        for item in rs_list:
+            for k in ("label", "cagr", "mdd", "sharpe", "win_rate", "stop_rate", "trades"):
+                self.assertIn(k, item)
+
+        fake_full = {
+            "engine_version": "5.1", "data_version": "2.0", "generated_at": "2026-12-23 12:00",
+            "days_count": 45, "date_range": [dates[0], dates[-1]], "benchmark_total_ret": 0.0,
+            "config": self.cfg,
+            "strategies": [{
+                "id": "rs_trust_combo", "name": "RS 85+ 投信連買共振", "group": "多因子波段", "tag": "t",
+                "heatmap": {"x_labels": ["T+20"], "rows": []},
+                "risk_sensitivity": rs_list,
+                "horizons": {"T+5": atr_res},
+            }],
+        }
+        idx_doc, det_map, _ = run_backtest.build_split_outputs(fake_full)
+        self.assertNotIn("risk_sensitivity", idx_doc["strategies"][0])
+        self.assertEqual(len(det_map["rs_trust_combo"]["risk_sensitivity"]), 6)
+
+    def test_v51_18x18_correlation_matrix_and_compact_sandbox_v51(self) -> None:
+        """v5.1: 18×18 策略相關矩陣嚴格對稱，且 compact_v51 沙盒輸出 sm/rs/date_regimes/strategy_ids。"""
+        sids = [m["id"] for m in run_backtest.STRATEGIES_META]
+        self.assertEqual(len(sids), 18)
+        drets = {
+            sid: [round(0.4 * ((i + idx) % 5 - 2) + 0.1 * idx, 3) for i in range(25)]
+            for idx, sid in enumerate(sids)
+        }
+        mat, vols = run_backtest.compute_correlation_matrix_and_vol(sids, drets)
+        self.assertEqual(len(mat), 18)
+        for a in sids:
+            self.assertEqual(mat[a][a], 1.0)
+            self.assertGreaterEqual(vols[a], 0.0)
+            for b in sids:
+                self.assertEqual(mat[a][b], mat[b][a])
+
+        d2 = make_dates(2)
+        rows = [
+            [d2[0], "2330", "台積電", 2.5, 5000, 1.5, 400, 200, 600, 1, -50, 20.0, 0, 1.0, 2.0, 3.0, 4.0, (1 << 16) | (1 << 17), 92],
+            [d2[1], "2317", "鴻海", 1.8, 3000, 1.2, 200, 100, 300, 1, 10, 35.0, 0, -0.5, 0.2, 0.9, 1.5, (1 << 17), 86],
+        ]
+        sb = run_backtest.build_compact_sandbox_payload(
+            rows, engine_version="5.1", generated_at="2026-12-23 12:00",
+            date_regimes={d2[0]: "多頭", d2[1]: "空頭"}, strategy_ids=sids,
+        )
+        self.assertEqual(sb["schema"], "compact_v51")
+        self.assertEqual(sb["strategy_ids"], sids)
+        self.assertEqual(sb["date_regimes"], ["多頭", "空頭"])
+        self.assertEqual(sb["cols"][-2:], ["sm", "rs"])
+        self.assertEqual(len(sb["rows"][0]), 16)
+        self.assertEqual(sb["rows"][0][14], (1 << 16) | (1 << 17))
+        self.assertEqual(sb["rows"][0][15], 92)
+
+    def test_v51_track_b_sector_attribution_and_financial_6col_degradation(self) -> None:
+        """v5.1: 軌道 B 季財報 6 欄擷取／缺欄優雅降級與產業歸因（含 <10 筆小樣本警示）。"""
+        # 1. Mock v7.8 stocks.json（含完整季財報 6 欄與僅有財報無借券股）
+        mock_v78 = unittest.mock.MagicMock()
+        mock_v78.status_code = 200
+        mock_v78.content = b"{}"
+        mock_v78.json.return_value = {
+            "trade_date": "2026-12-23",
+            "stocks": [
+                {
+                    "code": "2330", "name": "台積電", "sblBalance": 12000, "sblChg": 100, "sblSell": 50, "sblReturn": 10,
+                    "finPeriod": "2026Q3", "epsYtd": 32.5, "grossMargin": 54.2, "opMargin": 44.1, "netMargin": 39.8, "threeRatesUp": True,
+                },
+                {
+                    "code": "3008", "name": "大立光", "sblBalance": None, "sblChg": None, "sblSell": None, "sblReturn": None,
+                    "finPeriod": "2026Q3", "epsYtd": 85.1, "grossMargin": 50.0, "opMargin": 38.2, "netMargin": 34.0, "threeRatesUp": False,
+                },
+            ],
+        }
+        sess = unittest.mock.MagicMock()
+        sess.get.return_value = mock_v78
+        dt, snap = sync_archive.fetch_sbl_snapshot(sess)
+        self.assertEqual(dt, "2026-12-23")
+        self.assertEqual(len(snap["2330"]), 11)
+        self.assertEqual(snap["2330"][5:], ["2026Q3", 32.5, 54.2, 44.1, 39.8, True])
+        self.assertIn("3008", snap)
+        self.assertIsNone(snap["3008"][1])
+        self.assertEqual(snap["3008"][10], False)
+
+        fin_sum = sync_archive.build_financial_snapshot_summary({"days": {dt: snap}})
+        self.assertEqual(fin_sum["days_count"], 1)
+        self.assertEqual(fin_sum["covered_stocks"], 2)
+        self.assertEqual(fin_sum["latest_period"], "2026Q3")
+        self.assertEqual(fin_sum["three_rates_up_count"], 1)
+
+        # 2. Mock 舊版 stocks.json（缺季財報 6 欄 -> 優雅降級為 None）
+        mock_old = unittest.mock.MagicMock()
+        mock_old.status_code = 200
+        mock_old.content = b"{}"
+        mock_old.json.return_value = {
+            "trade_date": "2026-12-22",
+            "stocks": [{"code": "2317", "name": "鴻海", "sblBalance": 5000, "sblChg": -20, "sblSell": 5, "sblReturn": 25}],
+        }
+        sess.get.return_value = mock_old
+        dt_old, snap_old = sync_archive.fetch_sbl_snapshot(sess)
+        self.assertEqual(dt_old, "2026-12-22")
+        self.assertEqual(snap_old["2317"][5:], [None, None, None, None, None, None])
+        sbl_old = sync_archive.build_sbl_summary({"days": {"2026-12-20": {"2317": ["鴻海", 5000, -10, 5, 15]}}})
+        self.assertEqual(sbl_old["fin_covered_stocks"], 0)
+        self.assertIsNone(sbl_old["fin_latest_period"])
+
+        # 3. 產業歸因（排除 ETF，驗證 >=10 與 <10 小樣本警示）
+        all_dates = make_dates(16)
+        merged_prices: dict[str, dict[str, list]] = {}
+        for i, d_s in enumerate(all_dates):
+            day_p = {"2399": ["基準平盤股", 50.0, 50.0, 50.0, 50.0]}
+            for k in range(10):
+                c_semi = f"{2300 + k}"
+                p_semi = 100.0 + i * 1.0  # 穩定上漲 -> T+5 正報酬 & 正 Alpha
+                day_p[c_semi] = [f"半導體{k}", p_semi, p_semi + 1.0, p_semi - 1.0, p_semi]
+            day_p["4101"] = ["生技A", 100.0 - i * 0.5, 100.0, 90.0, 100.0 - i * 0.5]
+            day_p["0050"] = ["ETF50", 100.0, 101.0, 99.0, 100.0]
+            merged_prices[d_s] = day_p
+
+        semi_buys = [[f"{2300 + k}", f"半導體{k}", 500] for k in range(10)]
+        broker_days = {
+            all_dates[0]: {
+                "branches": [{"name": "凱基-信義", "role": "波段型分點", "buy": semi_buys + [["4101", "生技A", 100], ["0050", "ETF50", 999]], "sell": []}]
+            }
+        }
+        sm_map = {f"{2300 + k}": ["半導體業", 10.0, 50.0, 40.0, 1, 500] for k in range(10)}
+        sm_map["4101"] = ["生技醫療業", 0.0, 20.0, 10.0, 1, 100]
+        sm_map["0050"] = ["ETF", 0.0, 50.0, 40.0, 1, 999]
+        arch_days = {all_dates[0]: {"stock_meta": sm_map}}
+
+        sa = sync_archive.compute_sector_attribution(
+            [all_dates[0]], broker_days, arch_days, all_dates, merged_prices, window_days=22
+        )
+        by_sec = {x["sector"]: x for x in sa["sectors"]}
+        self.assertNotIn("ETF", by_sec)
+        self.assertEqual(by_sec["半導體業"]["t5_samples"], 10)
+        self.assertFalse(by_sec["半導體業"]["low_sample"])
+        self.assertGreater(by_sec["半導體業"]["t5_alpha_pct"], 0.0)
+        self.assertEqual(by_sec["半導體業"]["t5_win_rate"], 100.0)
+        self.assertEqual(by_sec["生技醫療業"]["t5_samples"], 1)
+        self.assertTrue(by_sec["生技醫療業"]["low_sample"])
 
 
 if __name__ == "__main__":
