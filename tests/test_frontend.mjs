@@ -1,0 +1,258 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+
+const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const appJs = fs.readFileSync(path.join(ROOT, "assets/app.js"), "utf8");
+const demoJs = fs.readFileSync(path.join(ROOT, "assets/demo_bundle.js"), "utf8");
+const robotsTxt = fs.readFileSync(path.join(ROOT, "robots.txt"), "utf8");
+const runBacktestPy = fs.readFileSync(path.join(ROOT, "scripts/run_backtest.py"), "utf8");
+const syncArchivePy = fs.readFileSync(path.join(ROOT, "scripts/sync_archive.py"), "utf8");
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log(`PASS ${name}`);
+  } catch (err) {
+    console.error(`FAIL ${name}`);
+    console.error(err);
+    process.exitCode = 1;
+  }
+}
+
+function loadAppTestApi() {
+  const noop = () => {};
+  const makeEl = () => ({
+    className: "",
+    textContent: "",
+    innerHTML: "",
+    value: "",
+    checked: false,
+    classList: { add: noop, remove: noop, contains: () => false },
+    addEventListener: noop,
+    querySelectorAll: () => [],
+    getAttribute: () => "",
+    getContext: () => ({}),
+  });
+  const doc = {
+    documentElement: { classList: { add: noop, remove: noop, contains: () => true } },
+    getElementById: () => makeEl(),
+    addEventListener: noop,
+    createElement: () => makeEl(),
+    body: { appendChild: noop, removeChild: noop },
+  };
+  const sandbox = {
+    console,
+    Math,
+    Date,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Set,
+    Map,
+    URL,
+    Blob: class {},
+    window: {},
+    document: doc,
+    localStorage: { getItem: () => null, setItem: noop },
+    fetch: async () => ({ ok: false }),
+    Chart: undefined,
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(appJs, sandbox, { filename: "assets/app.js" });
+  return sandbox.__TW_LAB_TEST_API__;
+}
+
+function loadDemoBundle() {
+  const sandbox = { window: {}, Date, Math, Array, Object, Number, String };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(demoJs, sandbox, { filename: "assets/demo_bundle.js" });
+  return sandbox.window;
+}
+
+// 1. DOM ID 無重複
+test("index.html has zero duplicate element IDs", () => {
+  const ids = [...indexHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length > 50, `expected > 50 IDs, got ${ids.length}`);
+  const counts = new Map();
+  for (const id of ids) counts.set(id, (counts.get(id) || 0) + 1);
+  const dups = [...counts.entries()].filter(([, c]) => c > 1);
+  assert.deepEqual(dups, [], `Duplicate IDs found: ${JSON.stringify(dups)}`);
+});
+
+// 2. app.js 所有 getElementById 目標皆存在於 index.html
+test("all getElementById targets in assets/app.js exist in index.html", () => {
+  const htmlIds = new Set([...indexHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const jsIds = [...new Set([...appJs.matchAll(/getElementById\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]))];
+  assert.ok(jsIds.length > 30, `expected > 30 getElementById calls, got ${jsIds.length}`);
+  const missing = jsIds.filter((id) => !htmlIds.has(id));
+  assert.deepEqual(missing, [], `Missing HTML IDs referenced by app.js: ${JSON.stringify(missing)}`);
+});
+
+// 3. 隱私與紅線靜態稽核
+test("privacy meta tags and robots.txt disallow rules are intact", () => {
+  assert.match(indexHtml, /name="robots"\s+content="noindex,\s*nofollow,\s*noarchive,\s*nosnippet"/i);
+  assert.match(indexHtml, /name="referrer"\s+content="no-referrer"/i);
+  assert.match(robotsTxt, /Disallow:\s*\//i);
+});
+
+test("no native alert/confirm/prompt dialogs in assets/app.js", () => {
+  const stripped = appJs.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  const hits = [...stripped.matchAll(/(?<![\w.])(alert|confirm|prompt)\s*\(/g)].map((m) => m[0]);
+  assert.deepEqual(hits, [], `Forbidden native dialogs found: ${JSON.stringify(hits)}`);
+});
+
+test("no links to tw-backtest-lab GitHub backend or Actions in index.html", () => {
+  const links = [...indexHtml.matchAll(/https?:\/\/github\.com\/[^\s"'<>]+/gi)].map((m) => m[0]);
+  assert.deepEqual(links, [], `Forbidden GitHub backend links found: ${JSON.stringify(links)}`);
+  assert.equal(/\/actions\b/i.test(indexHtml), false, "Found /actions reference in index.html");
+  assert.match(indexHtml, /https:\/\/traderdreamk\.github\.io\/tw-stock-screener\//);
+});
+
+test("localStorage key tw_lab_theme is preserved", () => {
+  assert.match(appJs, /["']tw_lab_theme["']/);
+});
+
+// 4. 版本同步檢查 (v4.3)
+test("version 4.3 is synchronized across frontend and backend files", () => {
+  assert.match(indexHtml, /v4\.3/);
+  assert.match(appJs, /v4\.3/);
+  assert.match(demoJs, /engine_version:\s*"4\.3"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"4\.3"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"4\.3"/);
+});
+
+// 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
+test("cost and lock sliders call renderDeepCostAndTrades instead of full renderDeep", () => {
+  const updateCostBlock = appJs.match(/const updateCost\s*=\s*\(\)\s*=>\s*\{[\s\S]*?\};/);
+  assert.ok(updateCostBlock, "updateCost handler not found");
+  assert.match(updateCostBlock[0], /renderDeepCostAndTrades\(\)/);
+  assert.equal(/\brenderDeep\(\)/.test(updateCostBlock[0]), false, "updateCost must not rebuild charts via renderDeep()");
+
+  const lockBlock = appJs.match(/lockSlider\?\.addEventListener\("input",[\s\S]*?\}\);/);
+  assert.ok(lockBlock, "lockSlider handler not found");
+  assert.match(lockBlock[0], /renderDeepCostAndTrades\(\)/);
+  assert.equal(/\brenderDeep\(\)/.test(lockBlock[0]), false, "lockSlider must not rebuild charts via renderDeep()");
+});
+
+// 6. 核心邏輯測試（vm 沙盒載入真實 assets/app.js）
+const api = loadAppTestApi();
+
+test("app.js exposes __TW_LAB_TEST_API__", () => {
+  assert.ok(api, "__TW_LAB_TEST_API__ is missing");
+  for (const fn of [
+    "calcAdjustedTradeRet",
+    "calcLockStressMetrics",
+    "getStratHorizonRes",
+    "getFixedBaselineHorizonRes",
+    "formatPositionQty",
+    "parseOptionalNum",
+    "isLimitUpHindsightStrat",
+  ]) {
+    assert.equal(typeof api[fn], "function", `missing exported function ${fn}`);
+  }
+});
+
+test("calcAdjustedTradeRet accurately handles stock vs ETF tax and custom slippage/fee", () => {
+  const stockAdj = api.calcAdjustedTradeRet({ raw_ret: 5.0, net_ret: 4.2, is_etf: false }, 2.8, 0.2);
+  // fee = 0.1425 * 0.28 * 2 = 0.0798, slip = 0.4, tax = 0.3 => 5.0 - 0.7798 = 4.22
+  assert.equal(stockAdj, 4.22);
+
+  const etfAdj = api.calcAdjustedTradeRet({ raw_ret: 5.0, net_ret: 4.4, is_etf: true }, 2.8, 0.2);
+  // tax = 0.1 => 5.0 - 0.5798 = 4.42
+  assert.equal(etfAdj, 4.42);
+
+  const highCost = api.calcAdjustedTradeRet({ raw_ret: 5.0, net_ret: 4.2, is_etf: false }, 6.0, 0.5);
+  // fee = 0.1425 * 0.6 * 2 = 0.171, slip = 1.0, tax = 0.3 => 5.0 - 1.471 = 3.53
+  assert.equal(highCost, 3.53);
+});
+
+test("calcLockStressMetrics computes blended return and breakeven rate", () => {
+  const m65 = api.calcLockStressMetrics(4.0, 65, 0.78);
+  assert.equal(m65.failLoss, -2.78);
+  // 0.65 * 4.0 + 0.35 * (-2.78) = 2.6 - 0.973 = 1.627 => 1.63
+  assert.equal(m65.blendedAvg, 1.63);
+  // 2.78 / (4.0 + 2.78) = 41.00295% => Math.ceil => >= 42% (41% 仍為 -0.0002%)
+  assert.equal(m65.beRate, 42);
+  assert.equal(m65.beStr, "≥ 42%");
+
+  const m100 = api.calcLockStressMetrics(4.0, 100, 0.78);
+  assert.equal(m100.blendedAvg, 4.0);
+
+  const mNeg = api.calcLockStressMetrics(-0.5, 65, 0.78);
+  assert.equal(mNeg.beRate, null);
+  assert.equal(mNeg.beStr, "無法兩平");
+});
+
+test("getStratHorizonRes and getFixedBaselineHorizonRes resolve exact mode keys", () => {
+  const s = {
+    horizons: { "T+5": { tag: "wl_fix" } },
+    horizons_filtered: { "T+5": { tag: "wl_fix_f" } },
+    horizons_10m: { "T+5": { tag: "10m_fix" } },
+    horizons_10m_filtered: { "T+5": { tag: "10m_fix_f" } },
+    horizons_research: { "T+5": { tag: "re_fix" } },
+    horizons_research_filtered: { "T+5": { tag: "re_fix_f" } },
+    horizons_trailing_10m_filtered: { "T+5": { tag: "10m_trl_f" } },
+    horizons_r7105_research: { "T+5": { tag: "re_r75" } },
+    horizons_r7105_filtered: { "T+5": { tag: "wl_r75_f" } },
+  };
+  assert.equal(api.getStratHorizonRes(s, "T+5", { sizingMode: "whole_lot", exitMode: "fixed", useRegimeFilter: false }).tag, "wl_fix");
+  assert.equal(api.getStratHorizonRes(s, "T+5", { sizingMode: "whole_lot_10m", exitMode: "trailing", useRegimeFilter: true }).tag, "10m_trl_f");
+  assert.equal(api.getStratHorizonRes(s, "T+5", { sizingMode: "research_equal", exitMode: "r7105", useRegimeFilter: false }).tag, "re_r75");
+  assert.equal(api.getStratHorizonRes(s, "T+5", { sizingMode: "whole_lot", exitMode: "r7105", useRegimeFilter: true }).tag, "wl_r75_f");
+
+  // 混搭室基準永遠固定讀取 fixed + unfiltered
+  assert.equal(api.getFixedBaselineHorizonRes(s, "T+5", "whole_lot").tag, "wl_fix");
+  assert.equal(api.getFixedBaselineHorizonRes(s, "T+5", "whole_lot_10m").tag, "10m_fix");
+  assert.equal(api.getFixedBaselineHorizonRes(s, "T+5", "research_equal").tag, "re_fix");
+});
+
+test("formatPositionQty displays odd lots in 股 instead of 0張", () => {
+  assert.equal(api.formatPositionQty(230), "230股");
+  assert.equal(api.formatPositionQty(1000), "1張");
+  assert.equal(api.formatPositionQty(3000), "3張");
+  assert.equal(api.formatPositionQty(1250), "1,250股");
+  assert.equal(api.formatPositionQty(0), "0股");
+});
+
+test("parseOptionalNum prevents empty sandbox inputs from coercing to 0", () => {
+  assert.equal(api.parseOptionalNum("", 100), 100);
+  assert.equal(api.parseOptionalNum("   ", 99999), 99999);
+  assert.equal(api.parseOptionalNum("0", 100), 0);
+  assert.equal(api.parseOptionalNum("-5.5", 100), -5.5);
+  assert.equal(api.parseOptionalNum("abc", 100), 100);
+});
+
+test("isLimitUpHindsightStrat matches only limit-up strategies", () => {
+  assert.equal(api.isLimitUpHindsightStrat({ id: "main_first_limit", limit_up_hindsight: true }), true);
+  assert.equal(api.isLimitUpHindsightStrat({ id: "main_all_limit" }), true);
+  assert.equal(api.isLimitUpHindsightStrat({ id: "road_vol_ma5", limit_up_hindsight: false }), false);
+  assert.equal(api.isLimitUpHindsightStrat({ id: "inst_sync_breakout" }), false);
+});
+
+// 7. 離線 demo_bundle.js 完整性
+test("demo_bundle.js matches v4.3 14-strategy schema with T+20 and yearly_stats", () => {
+  const win = loadDemoBundle();
+  const a = win.DEMO_TRACK_A;
+  assert.equal(a.engine_version, "4.3");
+  assert.equal(a.strategies.length, 14);
+  assert.ok(a.strategies[0].horizons["T+20"], "Missing T+20 in DEMO_TRACK_A");
+  assert.ok(Array.isArray(a.strategies[0].horizons["T+5"].yearly_stats) && a.strategies[0].horizons["T+5"].yearly_stats.length >= 5);
+  const byId = Object.fromEntries(a.strategies.map((s) => [s.id, s]));
+  assert.equal(byId.main_first_limit.limit_up_hindsight, true);
+  assert.equal(byId.main_all_limit.limit_up_hindsight, true);
+  assert.equal(byId.road_vol_ma5.limit_up_hindsight, false);
+  assert.ok(win.DEMO_TRACK_B.limit_up_broker_compare.length === 3);
+});
+
+console.log(`\nFrontend tests finished: ${passed} passed.`);
+if (process.exitCode && process.exitCode !== 0) process.exit(process.exitCode);

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-軌道 B（v3.7）：
-  1. 唯讀同步主站 v6.6 壓縮冷備份與每週集保（TDCC）
+軌道 B（v4.3）：
+  1. 唯讀同步主站壓縮冷備份與每週集保（TDCC）
   2. 智慧偵測主站改版重跑（若 index.json 的 broker_branches 數量變動，或為最新 2 個交易日，強制重新同步，
      確保主站新增外資分點與新角色分類即時生效，不卡舊快取）
   3. 以最新一日主站名單作為權威角色對照表（外資券商／波段型分點／隔日沖），自動統一歷史舊檔的角色標籤
   4. 自動合併「本機歷史回補分點（broker_history.json.gz）」＋「主站每日冷備份（daily_cache.json.gz）」
-  5. v3.7 統計嚴謹性強化（P1-6）：分點 DNA 評級必須同時滿足「獨立交易天數 active_days >= 30」且「樣本筆數 t1_samples >= 30」，
+  5. 統計嚴謹性強化（P1-6）：分點 DNA 評級必須同時滿足「獨立交易天數 active_days >= 30」且「樣本筆數 t1_samples >= 30」，
      避免 2 天 × 15 檔 = 30 筆就過早下定論；同時揭露統計範圍為「每日公開前 15 名」並加入版本元資料
-  6. 輸出跨站共用輕量 API：data/results/broker_dna_api.json
+  6. v4.3 修正：SWING_KEY_BRANCHES 相容有無連字號（凱基-信義／凱基信義等），鎖漲停判定補上 c0 >= h0 * 0.995 與 < 0.105 防呆
+  7. 輸出跨站共用輕量 API：data/results/broker_dna_api.json
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "4.2"
+ENGINE_VERSION = "4.3"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -40,7 +41,7 @@ PRIMARY_BASE = "https://traderdreamk.github.io/tw-stock-screener"
 FALLBACK_BASE = "https://raw.githubusercontent.com/traderdreamk/tw-stock-screener/main"
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/3.8 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/4.3 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -429,7 +430,7 @@ def compute_broker_dna(
     return brokers_out, cobuy_out[:15]
 
 
-SWING_KEY_BRANCHES = {"凱基信義", "凱基三多", "富邦新店"}
+SWING_KEY_BRANCHES = {"凱基信義", "凱基-信義", "凱基三多", "凱基-三多", "富邦新店", "富邦-新店"}
 
 
 def compute_limit_up_broker_compare(
@@ -474,8 +475,9 @@ def compute_limit_up_broker_compare(
         stock_roles: dict[str, set[str]] = defaultdict(set)
         for br in (merged_broker_days[dt].get("branches") or []):
             bname = br.get("name") or ""
+            bname_norm = bname.replace("-", "").strip()
             role = auth_roles.get(bname, br.get("role") or "")
-            if bname in SWING_KEY_BRANCHES or role in ("波段型分點", "外資券商"):
+            if bname in SWING_KEY_BRANCHES or bname_norm in SWING_KEY_BRANCHES or role in ("波段型分點", "外資券商"):
                 r_cat = "swing"
             else:
                 r_cat = "daytrade"
@@ -494,11 +496,15 @@ def compute_limit_up_broker_compare(
             if code not in p_prev or code not in p_t0 or code not in p_t1:
                 continue
             prev_c = p_prev[code][4]
+            h0 = p_t0[code][2]
             c0 = p_t0[code][4]
             o1, c1 = p_t1[code][1], p_t1[code][4]
             if not prev_c or prev_c <= 0 or not c0 or c0 <= 0 or not o1 or o1 <= 0 or not c1:
                 continue
-            if (c0 - prev_c) / prev_c < 0.095:
+            pct0 = (c0 - prev_c) / prev_c
+            if not (0.095 <= pct0 < 0.105):
+                continue
+            if not h0 or h0 <= 0 or c0 < h0 * 0.995:
                 continue
 
             if "swing" in rset and "daytrade" not in rset:

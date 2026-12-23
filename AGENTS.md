@@ -27,7 +27,7 @@
 ## 4. 改版必跑驗證與同步清單
 每次開立 PR 前，必須全部通過並於 PR 說明附上實測輸出：
 1. `python3 -m py_compile scripts/*.py tests/*.py`
-2. `python3 -m unittest discover -s tests -v`（目前基準 31 項，新功能須同步補齊回歸測試）
+2. `python3 -m unittest discover -s tests -v`（目前基準 44 項，新功能須同步補齊回歸測試）
 3. `node --check assets/app.js`
-4. `node tests/test_frontend.mjs`（前端 DOM ID 完整性、無重複 ID、無違規彈窗、隱私標籤與核心計算測試）
+4. `node tests/test_frontend.mjs`（目前基準 16 項；前端 DOM ID 完整性、無重複 ID、無違規彈窗、隱私標籤與核心計算測試）
 5. 同步更新版本號至：`index.html`、`assets/app.js`、`scripts/run_backtest.py`、`scripts/sync_archive.py`、3 支 `.github/workflows/*.yml` 與 `PROJECT_MEMORY.md`。
