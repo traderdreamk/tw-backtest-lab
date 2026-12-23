@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-軌道 B（v5.0.1 法人自營交易室升級版）：
-  1. 唯讀同步主站壓縮冷備份與每週集保（TDCC），保留主站 v7.6 進階個股欄位
+軌道 B（v5.1 產業歸因＋零成本承接主站 v7.8 季財報 6 欄）：
+  1. 唯讀同步主站壓縮冷備份與每週集保（TDCC），保留主站進階個股欄位
      （sector、revYoy、big400Pct、big1000Pct、vipCnt、vipNet）與大盤衍生品環境
      （taiex、otc、txForeignOiNet、mtxRetailRatio、tmfRetailRatio、top10SpecNearNet），舊檔缺欄優雅降級為 None。
-  2. 分點績效新增 T+5 勝率（t5_win_rate）、T+5 超額 Alpha（扣除同期大盤基準報酬）與打敗大盤勝率（beat_market_rate）。
-  3. 每日單次唯讀 GET 讀取主站 stocks.json 擷取借券欄位（sblBalance、sblChg、sblSell、sblReturn）
-     累積日快照至 sbl_history.json.gz（失敗優雅略過，不中斷主流程）。
-  4. 維持智慧改版偵測、權威分點角色表、active_days >= 30 且 samples >= 30 評級門檻，
-     並輸出輕量 API 至 data/api/broker_dna_api.json（同步兼容 data/results/broker_dna_api.json）。
+  2. 分點績效維持 T+5 勝率（t5_win_rate）、T+5 超額 Alpha（扣除同期大盤基準報酬）與打敗大盤勝率（beat_market_rate）。
+  3. 每日單次唯讀 GET 讀取主站 stocks.json（+0 額外外部請求）：擷取借券 4 欄
+     （sblBalance、sblChg、sblSell、sblReturn）並一併擷取 v7.8 季財報 6 欄
+     （finPeriod、epsYtd、grossMargin、opMargin、netMargin、threeRatesUp）累積日快照至 sbl_history.json.gz。
+  4. 利用既有 sector 欄位計算近月產業族群籌碼歸因（sector_attribution：事件數、T+5 均報酬、勝率、超額 Alpha 與小樣本警示），
+     並維持 broker_dna_api.json（< 50 KB）100% 向下相容。
 """
 
 from __future__ import annotations
@@ -16,14 +17,14 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.0.1"
+ENGINE_VERSION = "5.1"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -48,9 +49,16 @@ MACRO_ENV_FIELDS: tuple[str, ...] = (
     "txForeignOiNet", "mtxRetailRatio", "tmfRetailRatio", "top10SpecNearNet",
 )
 STOCK_META_COLS: list[str] = ["sector", "revYoy", "big400Pct", "big1000Pct", "vipCnt", "vipNet"]
+FIN_FIELDS: tuple[str, ...] = (
+    "finPeriod", "epsYtd", "grossMargin", "opMargin", "netMargin", "threeRatesUp",
+)
+SBL_SNAPSHOT_COLS: list[str] = [
+    "name", "sblBalance", "sblChg", "sblSell", "sblReturn",
+    "finPeriod", "epsYtd", "grossMargin", "opMargin", "netMargin", "threeRatesUp",
+]
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/5.0.1 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/5.1 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -692,6 +700,168 @@ def compute_limit_up_broker_compare(
     return out
 
 
+def compute_sector_attribution(
+    broker_dates: list[str],
+    merged_broker_days: dict[str, Any],
+    archive_days_map: dict[str, Any],
+    all_dates: list[str],
+    merged_prices: dict[str, dict[str, list[Any]]],
+    window_days: int = 22,
+    bench_series: tuple[dict[str, float], dict[str, float]] | None = None,
+) -> dict[str, Any]:
+    """
+    v5.1 軌道 B 產業族群籌碼歸因（利用既有 stock_meta.sector，零額外外部請求）：
+      - 鎖定近 window_days 個交易日（約近 1 個月）之 VIP 分點公開買超與 vipNet > 0 事件（排除 00* ETF 與 ETF 族群）
+      - 統計各產業事件數、T+5 平均報酬、T+5 勝率、T+5 超額 Alpha（扣除同期等權大盤基準）與打敗大盤勝率
+      - 誠實標註累積天數、可驗證 T+5 天數與樣本數（t5_samples < 10 標記 low_sample=True）
+    """
+    day_sector: dict[str, dict[str, str]] = {}
+    latest_sector: dict[str, str] = {}
+    sector_coverage_days = 0
+    archive_dates = sorted(archive_days_map.keys())
+    for dt in archive_dates:
+        sm = (archive_days_map.get(dt) or {}).get("stock_meta")
+        if not isinstance(sm, dict) or not sm:
+            continue
+        dt_map: dict[str, str] = {}
+        for code, vals in sm.items():
+            if isinstance(vals, list) and vals and vals[0]:
+                sec = str(vals[0]).strip()
+                if sec:
+                    dt_map[str(code).strip()] = sec
+                    latest_sector[str(code).strip()] = sec
+        if dt_map:
+            day_sector[dt] = dt_map
+            sector_coverage_days += 1
+
+    if not latest_sector:
+        return {
+            "window_days": window_days,
+            "days_evaluated": 0,
+            "verifiable_t5_days": 0,
+            "sector_coverage_days": 0,
+            "date_range": [],
+            "total_events": 0,
+            "total_t5_samples": 0,
+            "sectors": [],
+        }
+
+    meta_dates = set(day_sector.keys())
+    candidate_dates = sorted(set(broker_dates) | meta_dates)
+    recent_dates = candidate_dates[-window_days:] if window_days > 0 else candidate_dates
+    date_to_idx = {d: i for i, d in enumerate(all_dates)}
+    if bench_series is not None:
+        close_idx, intraday_oc = bench_series
+    else:
+        close_idx, intraday_oc = build_market_bench_series(all_dates, merged_prices)
+
+    sec_stats: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {"events": 0, "active_dates": set(), "t5_rets": [], "t5_alphas": []}
+    )
+    verifiable_days: set[str] = set()
+    total_events = 0
+    total_t5_samples = 0
+
+    for dt in recent_dates:
+        bought_codes: set[str] = set()
+        b_obj = merged_broker_days.get(dt)
+        if isinstance(b_obj, dict):
+            for br in b_obj.get("branches") or []:
+                buy_items = br.get("buy") if br.get("buy") is not None else (br.get("buys") or [])
+                picked = 0
+                for item in buy_items:
+                    code, _, _ = extract_item(item)
+                    if not code or code.startswith("00"):
+                        continue
+                    picked += 1
+                    if picked > 15:
+                        break
+                    bought_codes.add(code)
+
+        sm = (archive_days_map.get(dt) or {}).get("stock_meta")
+        if isinstance(sm, dict):
+            for code, vals in sm.items():
+                c_str = str(code).strip()
+                if not c_str or c_str.startswith("00"):
+                    continue
+                if isinstance(vals, list) and len(vals) >= 6 and vals[5] is not None:
+                    try:
+                        if float(vals[5]) > 0:
+                            bought_codes.add(c_str)
+                    except (TypeError, ValueError):
+                        pass
+
+        d_idx = date_to_idx.get(dt, -1)
+        dt_t1 = all_dates[d_idx + 1] if (d_idx >= 0 and d_idx + 1 < len(all_dates)) else None
+        dt_t5 = all_dates[d_idx + 5] if (d_idx >= 0 and d_idx + 5 < len(all_dates)) else None
+        p_t1 = merged_prices.get(dt_t1) if dt_t1 else None
+        p_t5 = merged_prices.get(dt_t5) if dt_t5 else None
+        b_t5 = _bench_window_ret(dt_t1, dt_t5, close_idx, intraday_oc) if (dt_t1 and dt_t5) else None
+
+        dt_sec_map = day_sector.get(dt) or {}
+        dt_has_t5 = False
+        for code in bought_codes:
+            sec = dt_sec_map.get(code) or latest_sector.get(code)
+            if not sec or sec in ("ETF", "指數股票型基金"):
+                continue
+            st = sec_stats[sec]
+            st["events"] += 1
+            st["active_dates"].add(dt)
+            total_events += 1
+            if p_t1 and p_t5 and code in p_t1 and code in p_t5:
+                o1 = p_t1[code][1]
+                c5 = p_t5[code][4]
+                if o1 and c5 and o1 > 0 and c5 > 0:
+                    r5 = (c5 - o1) / o1 * 100.0
+                    st["t5_rets"].append(r5)
+                    total_t5_samples += 1
+                    dt_has_t5 = True
+                    if b_t5 is not None:
+                        st["t5_alphas"].append(r5 - b_t5)
+        if dt_has_t5:
+            verifiable_days.add(dt)
+
+    def _avg(arr: list[float]) -> float | None:
+        return round(sum(arr) / len(arr), 2) if arr else None
+
+    def _wr(arr: list[float]) -> float | None:
+        return round(sum(1 for x in arr if x > 0) / len(arr) * 100.0, 1) if arr else None
+
+    sectors_out: list[dict[str, Any]] = []
+    for sec, st in sec_stats.items():
+        n_t5 = len(st["t5_rets"])
+        sectors_out.append({
+            "sector": sec,
+            "events": st["events"],
+            "t5_samples": n_t5,
+            "active_days": len(st["active_dates"]),
+            "t5_avg_ret": _avg(st["t5_rets"]),
+            "t5_win_rate": _wr(st["t5_rets"]),
+            "t5_alpha_pct": _avg(st["t5_alphas"]),
+            "beat_market_rate": _wr(st["t5_alphas"]),
+            "low_sample": n_t5 < 10,
+        })
+
+    sectors_out.sort(
+        key=lambda x: (
+            0 if not x["low_sample"] else 1,
+            -(x["t5_alpha_pct"] if x["t5_alpha_pct"] is not None else -999.0),
+            -x["events"],
+            x["sector"],
+        )
+    )
+    return {
+        "window_days": window_days,
+        "days_evaluated": len(recent_dates),
+        "verifiable_t5_days": len(verifiable_days),
+        "sector_coverage_days": sector_coverage_days,
+        "date_range": [recent_dates[0], recent_dates[-1]] if recent_dates else [],
+        "total_events": total_events,
+        "total_t5_samples": total_t5_samples,
+        "sectors": sectors_out,
+    }
+
+
 def build_tdcc_summary(tdcc_cache: dict[str, Any]) -> dict[str, Any]:
     weeks_map = tdcc_cache.get("weeks") or {}
     weeks = sorted(weeks_map.keys())
@@ -735,10 +905,33 @@ def build_tdcc_summary(tdcc_cache: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def extract_financial_fields(
+    item: dict[str, Any],
+) -> tuple[str | None, float | None, float | None, float | None, float | None, bool | None]:
+    """安全擷取姊妹主站 v7.8 季財報 6 欄；舊檔缺欄或型別異常一律優雅降級為 None。"""
+    raw_fp = item.get("finPeriod")
+    fin_period = str(raw_fp).strip() if raw_fp is not None and str(raw_fp).strip() else None
+
+    def _round_opt(key: str) -> float | None:
+        v = _opt_float(item.get(key))
+        return round(v, 2) if v is not None else None
+
+    eps_ytd = _round_opt("epsYtd")
+    gross_margin = _round_opt("grossMargin")
+    op_margin = _round_opt("opMargin")
+    net_margin = _round_opt("netMargin")
+    raw_3up = item.get("threeRatesUp")
+    three_rates_up = raw_3up if isinstance(raw_3up, bool) else None
+    return fin_period, eps_ytd, gross_margin, op_margin, net_margin, three_rates_up
+
+
 def fetch_sbl_snapshot(
     session: requests.Session, url: str = SBL_STOCKS_URL
 ) -> tuple[str | None, dict[str, list[Any]] | None]:
-    """每日單次唯讀 GET 讀取主站 stocks.json 擷取借券欄位；任何失敗優雅略過，絕不中斷主流程。"""
+    """
+    每日單次唯讀 GET 讀取主站 stocks.json（+0 額外請求）：
+      一併擷取借券 4 欄與 v7.8 季財報 6 欄；任何失敗優雅略過，絕不中斷主流程。
+    """
     try:
         resp = session.get(url, headers=HEADERS, timeout=25)
         if resp.status_code != 200 or not resp.content:
@@ -761,7 +954,17 @@ def fetch_sbl_snapshot(
             chg = _opt_float(it.get("sblChg"))
             sell = _opt_float(it.get("sblSell"))
             ret = _opt_float(it.get("sblReturn"))
-            if bal is None and chg is None and sell is None and ret is None:
+            fin_period, eps_ytd, gross_m, op_m, net_m, three_up = extract_financial_fields(it)
+            has_sbl = (bal is not None or chg is not None or sell is not None or ret is not None)
+            has_fin = (
+                fin_period is not None
+                or eps_ytd is not None
+                or gross_m is not None
+                or op_m is not None
+                or net_m is not None
+                or three_up is not None
+            )
+            if not has_sbl and not has_fin:
                 continue
             snap[code] = [
                 str(it.get("name") or code).strip(),
@@ -769,10 +972,16 @@ def fetch_sbl_snapshot(
                 int(round(chg)) if chg is not None else None,
                 int(round(sell)) if sell is not None else None,
                 int(round(ret)) if ret is not None else None,
+                fin_period,
+                eps_ytd,
+                gross_m,
+                op_m,
+                net_m,
+                three_up,
             ]
         return (trade_date, snap) if snap else (None, None)
     except Exception as exc:
-        print(f"[警告] 借券快照擷取略過（不影響主流程）：{exc}")
+        print(f"[警告] 借券／季財報快照擷取略過（不影響主流程）：{exc}")
         return None, None
 
 
@@ -818,8 +1027,61 @@ def build_derivatives_env_summary(archive_days_map: dict[str, Any]) -> dict[str,
     }
 
 
+def build_financial_snapshot_summary(sbl_hist: dict[str, Any] | None) -> dict[str, Any]:
+    """彙整與借券快照同步累積之主站 v7.8 季財報 6 欄覆蓋檔數、期別與三率三升家數（相容舊版 5 欄）。"""
+    days_map = (sbl_hist or {}).get("days") if isinstance(sbl_hist, dict) else {}
+    if not isinstance(days_map, dict):
+        days_map = {}
+    dates = sorted(days_map.keys())
+    fin_days_count = 0
+    for dt in dates:
+        snap = days_map.get(dt)
+        if not isinstance(snap, dict):
+            continue
+        if any(
+            isinstance(vals, list) and len(vals) >= 11 and any(v is not None for v in vals[5:11])
+            for vals in snap.values()
+        ):
+            fin_days_count += 1
+
+    latest_dt = dates[-1] if dates else None
+    latest_snap = (days_map.get(latest_dt) if latest_dt else None) or {}
+    covered_stocks = 0
+    three_rates_up_count = 0
+    period_counter: Counter[str] = Counter()
+    if isinstance(latest_snap, dict):
+        for vals in latest_snap.values():
+            if not isinstance(vals, list) or len(vals) < 11:
+                continue
+            fin_slice = vals[5:11]
+            if any(v is not None for v in fin_slice):
+                covered_stocks += 1
+            fp = vals[5]
+            if isinstance(fp, str) and fp.strip():
+                period_counter[fp.strip()] += 1
+            if vals[10] is True:
+                three_rates_up_count += 1
+
+    periods = sorted(period_counter.keys())
+    latest_period = (
+        max(period_counter.items(), key=lambda kv: (kv[1], kv[0]))[0]
+        if period_counter
+        else None
+    )
+    return {
+        "fields": list(FIN_FIELDS),
+        "days_count": fin_days_count,
+        "latest_date": latest_dt,
+        "covered_stocks": covered_stocks,
+        "latest_period": latest_period,
+        "periods": periods,
+        "three_rates_up_count": three_rates_up_count,
+    }
+
+
 def build_sbl_summary(sbl_hist: dict[str, Any] | None) -> dict[str, Any]:
-    """彙整每日借券累積快照進度與當日增減排行（誠實揭露累積天數與樣本數）。"""
+    """彙整每日借券累積快照進度、當日增減排行與同步累積之季財報覆蓋度（誠實揭露累積天數與樣本數）。"""
+    fin_sum = build_financial_snapshot_summary(sbl_hist)
     days_map = (sbl_hist or {}).get("days") if isinstance(sbl_hist, dict) else {}
     if not isinstance(days_map, dict):
         days_map = {}
@@ -834,6 +1096,11 @@ def build_sbl_summary(sbl_hist: dict[str, Any] | None) -> dict[str, Any]:
             "total_samples": 0,
             "unlock_target_days": target,
             "ready": False,
+            "fin_days_count": 0,
+            "fin_covered_stocks": 0,
+            "fin_latest_period": None,
+            "fin_periods": [],
+            "three_rates_up_count": 0,
             "top_sbl_increase": [],
             "top_sbl_cover": [],
         }
@@ -871,6 +1138,11 @@ def build_sbl_summary(sbl_hist: dict[str, Any] | None) -> dict[str, Any]:
         "total_samples": total_samples,
         "unlock_target_days": target,
         "ready": len(dates) >= target,
+        "fin_days_count": fin_sum["days_count"],
+        "fin_covered_stocks": fin_sum["covered_stocks"],
+        "fin_latest_period": fin_sum["latest_period"],
+        "fin_periods": fin_sum["periods"],
+        "three_rates_up_count": fin_sum["three_rates_up_count"],
         "top_sbl_increase": inc_list[:10],
         "top_sbl_cover": cov_list[:10],
     }
@@ -883,7 +1155,7 @@ def _derive_broker_style_tag(role: str, grade_code: str, grade_label: str) -> st
 
 
 def build_broker_dna_api(report: dict[str, Any]) -> dict[str, Any]:
-    """v5.0.1 產出輕量唯讀 API（data/api/broker_dna_api.json，< 50 KB）供姊妹主站直接讀取。"""
+    """v5.1 產出輕量唯讀 API（data/api/broker_dna_api.json，< 50 KB）供姊妹主站直接讀取（100% 向下相容）。"""
     return {
         "schema_version": ENGINE_VERSION,
         "engine_version": ENGINE_VERSION,
@@ -956,6 +1228,7 @@ def build_track_b_report(
                     merged_prices[dt][c] = pv
     all_dates = sorted(merged_prices.keys())
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
+    bench_series = build_market_bench_series(all_dates, merged_prices)
 
     brokers_all, cobuy_all = compute_broker_dna(
         broker_dates, merged_broker_days, all_dates, merged_prices, exclude_etf=False
@@ -965,6 +1238,10 @@ def build_track_b_report(
     )
     limit_up_broker_compare = compute_limit_up_broker_compare(
         broker_dates, merged_broker_days, all_dates, merged_prices
+    )
+    sector_attribution = compute_sector_attribution(
+        broker_dates, merged_broker_days, archive_days_map, all_dates, merged_prices,
+        window_days=22, bench_series=bench_series,
     )
 
     # 依主站習慣排序角色膠囊（外資券商 → 波段型分點 → 隔日沖 → 其他）
@@ -1033,6 +1310,7 @@ def build_track_b_report(
 
     latest_etf = archive_days_map[archive_dates[-1]].get("etf_anomalies", []) if archive_dates else []
     display_dates = broker_dates if broker_dates else archive_dates
+    financial_snapshot = build_financial_snapshot_summary(sbl_hist)
 
     return {
         "engine_version": ENGINE_VERSION,
@@ -1053,8 +1331,10 @@ def build_track_b_report(
         "cobuy_top": cobuy_all,
         "cobuy_no_etf": cobuy_no_etf,
         "limit_up_broker_compare": limit_up_broker_compare,
+        "sector_attribution": sector_attribution,
         "derivatives_env": build_derivatives_env_summary(archive_days_map),
         "sbl_tracker": build_sbl_summary(sbl_hist),
+        "financial_snapshot": financial_snapshot,
         "events": events_out,
         "etf_anomalies": latest_etf,
         "tdcc": build_tdcc_summary(tdcc_cache),
@@ -1090,7 +1370,7 @@ def main() -> None:
     cache = load_gz_json(cache_file, {"schema_version": "5.0", "days": {}})
     broker_hist = load_gz_json(broker_hist_file, {"schema_version": "3.7", "days": {}})
     tdcc_cache = load_gz_json(tdcc_cache_file, {"schema_version": "1.0", "weeks": {}})
-    sbl_hist = load_gz_json(sbl_hist_file, {"schema_version": "5.0", "days": {}})
+    sbl_hist = load_gz_json(sbl_hist_file, {"schema_version": "5.1", "cols": SBL_SNAPSHOT_COLS, "days": {}})
     days_map: dict[str, Any] = cache.setdefault("days", {})
     weeks_map: dict[str, Any] = tdcc_cache.setdefault("weeks", {})
     sbl_days: dict[str, Any] = sbl_hist.setdefault("days", {})
@@ -1143,11 +1423,12 @@ def main() -> None:
             if tdcc_updated > 0:
                 save_gz_json(tdcc_cache_file, tdcc_cache)
 
-        # v5.0 每日單次唯讀 GET 擷取借券快照（失敗優雅略過，不中斷主流程）
+        # v5.1 每日單次唯讀 GET 擷取借券 4 欄與 v7.8 季財報 6 欄（+0 額外請求；失敗優雅略過）
         sbl_dt, sbl_snap = fetch_sbl_snapshot(session)
         if sbl_dt and sbl_snap:
             sbl_days[sbl_dt] = sbl_snap
-            sbl_hist["schema_version"] = "5.0"
+            sbl_hist["schema_version"] = "5.1"
+            sbl_hist["cols"] = SBL_SNAPSHOT_COLS
             save_gz_json(sbl_hist_file, sbl_hist)
             sbl_updated = 1
 
