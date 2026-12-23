@@ -7,29 +7,32 @@
 - **名稱**：台股籌碼與分點回測實驗室（TW Chip & Broker Backtest Lab）
 - **姊妹主站**：`traderdreamk/tw-stock-screener`（負責每日盤後看盤與選股）
 - **本專案職責**（100% 免費架構：Python + GitHub Actions + GitHub Pages 純靜態網頁）：
-  - **軌道 A（2 年期歷史回測、三口徑動態淨值帳本與資料自癒）**：自動衝刺回補近 5 年（涵蓋 2022 空頭～2026，1,825 日曆天約 1,220 交易日）上市櫃日 K、三大法人、融資融券與當沖比，並內建**缺漏／殘缺日自動自癒重抓**；執行 **12 組寫實策略**（4 組主站動能 ＋ 8 組籌碼波段），同步計算「**100 萬整張**」、「**1,000 萬整張（含單筆 ≤ 3% 日成交額衝擊上限）**」與「**零股等額研究（1 元低消、無高價股偏誤）**」三口徑，全數採**動態淨值等權重（`open_mtm_equity / max_pos`）**，內建流動性過濾（日成交額 ≥ 2,000 萬、股價 ≥ 10 元）、除權息前結算、同日名額與 T+0 交割資金凍結、一字跌停延後出場、MTM 全口徑統一指標（CAGR、Calmar、MDD、月度報酬、損益歸因與期末未平倉清單）、Walk-Forward 樣本外驗證、三口徑同步之多策略混搭與相關性矩陣、以及近 90 日自訂沙盒。
-  - **軌道 B（動態 27+ VIP 分點歷史回補、DNA 評級、集保與事件研究）**：**唯讀**同步主站冷備份與每週集保（TDCC），並搭配獨立可續傳、內建三鏡像備援的 `backfill_brokers.py` 往回追溯近 45 個交易日的 27 家分點買賣超，須同時滿足獨立交易天數 ≥ 30 天與樣本 ≥ 30 筆才解鎖自動評級，並產出跨站共用 `broker_dna_api.json`。
+  - **軌道 A（5 年期歷史回測、三口徑動態淨值帳本與自營級量化研究）**：自動衝刺回補近 5 年（涵蓋 2022 空頭～2026，1,825 日曆天約 1,220 交易日）上市櫃日 K、三大法人、融資融券與當沖比，並內建**缺漏／殘缺日自動自癒重抓**與**官方 5 年除權息／減資精準還原**；執行 **16 組寫實策略**（6 組主站動能 ＋ 8 組籌碼波段 ＋ 2 組零前視 RS 強勢策略：`rs_leader_breakout`、`rs_pullback_inst`），共 **1,440 組合**，同步計算「**100 萬整張**」、「**1,000 萬整張（含單筆 ≤ 3% 日成交額衝擊上限）**」與「**零股等額研究（1 元低消、無高價股偏誤）**」三口徑，全數採**動態淨值等權重（`open_mtm_equity / max_pos`）**，內建流動性過濾（日成交額 ≥ 2,000 萬、股價 ≥ 10 元）、同日名額與 T+0 交割資金凍結、一字跌停延後出場、MTM 全口徑統一指標（CAGR、Sharpe、Sortino、Calmar、MDD、最長水下天數、連敗、曝險、換手率、月度報酬、損益歸因與期末未平倉清單）、IS/OOS 樣本外檢定（`<= 2024-12-31` vs `>= 2025-01-01`）、Benjamini-Hochberg FDR 多重檢定校正分級、多空狀態機歸因、資金胃納量估算、1.0x/1.5x/2.0x 滑價壓力測試、16×16 相關係數矩陣與 Risk Parity 投組配置器，以及真 90 日緊湊沙盒。
+  - **軌道 B（動態 27+ VIP 分點歷史回補、超額 Alpha、衍生品與借券日累積）**：**唯讀**同步主站冷備份（含大盤期權衍生品環境與 `stock_meta` 進階欄位）與每週集保（TDCC），並搭配每日單次唯讀 `GET` 讀取主站 `data/stocks.json` 累積借券快照；分點 DNA 新增**扣除同期大盤基準之超額 Alpha（`t5_alpha_pct`）與打敗大盤勝率（`beat_market_rate`）**，須同時滿足獨立交易天數 ≥ 30 天與樣本 ≥ 30 筆才解鎖自動評級，並產出雙向生態系唯讀 API `data/api/broker_dna_api.json` 與 `data/api/strategy_scorecard_api.json`。
 
 ## 2. 協作與更新防呆規範（GitHub Desktop）
 - 使用者透過 Windows 版 GitHub Desktop 更新：Fetch/Pull → Show in Explorer → 貼上覆蓋 → Commit → Push。
 - **重要原則**：所有改版 ZIP 壓縮檔**絕不包含 `data/` 資料夾**，避免覆蓋已累積的歷史行情與同步檔案。
 
-## 3. 資料目錄與相容格式（v3.9 完全向下相容舊版）
+## 3. 資料目錄與相容格式（v5.0 向下相容舊版）
 - `data/history/YYYY-MM.json.gz`（gzip-9 JSON，相容 12 欄與 16 欄；舊 12 欄與異常日由 `backfill_history.py` 自動排入自癒隊列補齊）
 - `data/history/holidays.json`：雙交易所（TWSE＋TPEx）皆回傳 HTTP 200 無交易資料之確認休市日。
 - `data/history/failed_dates.json`：凡 API 錯誤、逾時、檔數異常或尚未發布 T86 法人資料一律記錄於此，後續排程自動重試補抓，絕不誤判休市。
-- `data/archive_sync/daily_cache.json.gz`：主站每日冷備份精簡快取。
+- `data/corp_actions.json`：官方 5 年上市櫃除權息與減資恢復買賣事件。
+- `data/archive_sync/daily_cache.json.gz`：主站每日冷備份精簡快取（含 `macro_env` 衍生品環境與 `stock_meta` 進階欄位，舊檔缺欄優雅降級 `null`）。
 - `data/archive_sync/broker_history.json.gz`：由 `backfill_brokers.py` 往回追溯的歷史分點買賣超（與 `daily_cache` 合併計算，互不覆蓋）。
 - `data/archive_sync/tdcc_cache.json.gz`：主站每週集保（TDCC）精簡快取。
-- `data/results/summary.json`：軌道 A 14 組策略報表（含 `engine_version: "4.3"`、`horizons` 100 萬整張、`horizons_10m` 1,000 萬整張、`horizons_research` 零股等額三口徑 × 固定／移動停利／7-10-5 × 無濾網／空手濾網共 18 組變體、`yearly_stats` 2022～2026 逐年成績單、`impact_capped`、`raw_avg_ret_pct`／`est_friction_drag_pct` 損益歸因、MTM 淨值、期末未平倉清單、Walk-Forward、大盤濾網與 `portfolio.strategy_daily_rets_by_mode` 三口徑混搭序列）。
-- `data/results/sandbox_pool.json`：最近 90 個交易日高流動性股池特徵。
-- `data/results/track_b.json` & `data/results/broker_dna_api.json`：軌道 B 動態分點 DNA 評級（含 `active_days` 與每日公開前 15 名範圍揭露）、集保、事件研究與 ETF 折溢價。
+- `data/archive_sync/sbl_history.json.gz`：每日單次唯讀 `GET` 主站 `stocks.json` 累積之借券日快照（`sblBalance`、`sblChg`、`sblSell`、`sblReturn`）。
+- `data/results/summary_index.json`（輕量首頁索引，`< 1.2 MB` raw / `< 200 KB` gzip）、`data/results/details/<strategy_id>.json`（16 支深度體檢按需懶載入）、`data/results/portfolio.json`（16×16 相關係數矩陣、年化波動率與三口徑日報酬序列）。舊巨型 `summary.json` 由 CI 於 `summary_index.json` 成功生成且非空後透過 `git rm --ignore-unmatch data/results/summary.json data/summary.json` 清除（前端保留 fallback 防護）。
+- `data/results/sandbox_pool.json`：真 90 個交易日緊湊字典編碼股池（無 6,000 筆截斷）。
+- `data/results/track_b.json`：軌道 B 動態分點 DNA（含超額 Alpha 與打敗大盤勝率）、衍生品近 20 日趨勢、借券累積進度、集保、事件研究與 ETF 折溢價。
+- `data/api/strategy_scorecard_api.json` & `data/api/broker_dna_api.json`（另同步寫一份相容 `data/results/broker_dna_api.json`）：兩支 `< 50 KB` 唯讀生態系 API，供姊妹主站直接 `fetch`。
 
 ## 4. 三大自動化排程、單元測試與共用防衝突鎖（`tw-lab-data-lock`）
-- 三支工作流程皆在跑回測／同步前自動執行 `py_compile`、`python -m unittest discover -s tests -v`（44 項核心會計與資料規則測試）、`node --check assets/app.js` 與 `node tests/test_frontend.mjs`（16 項前端完整性與計算測試），確保永不回歸；推送皆採安全 `git pull --rebase --autostash origin main` 重試（不強制 `-X ours`）。
-- `backfill.yml`（軌道 A 5 年衝刺回補、自癒與上櫃當沖補丁）：每 3 小時自動補 22 個交易日（優先修補歷史殘缺日與跨日上櫃價格突變日，再往前補滿 **1,825 日曆天／5 年跨多空週期**），並於主回補完成後自動執行 `--patch-tpex-dt --max-minutes 15` 輕量補齊上櫃當沖明細；補滿且無殘缺日自動煞車。
+- 三支工作流程皆在跑回測／同步前自動執行 `py_compile`、`python -m unittest discover -s tests -v`（56 項核心會計、量化統計與資料規則測試）、`node --check assets/app.js` 與 `node tests/test_frontend.mjs`（26 項前端完整性、FDR／Risk Parity／Alpha 排序與計算測試），確保永不回歸；推送皆採安全 `git pull --rebase --autostash origin main` 重試（不強制 `-X ours`）。
+- `backfill.yml`（軌道 A 5 年衝刺回補、自癒與上櫃當沖補丁）：每 3 小時自動補 20 個交易日（優先修補歷史殘缺日與跨日上櫃價格突變日，再往前補滿 **1,825 日曆天／5 年跨多空週期**），並於主回補完成後自動執行 `--patch-tpex-dt --max-minutes 15` 輕量補齊上櫃當沖明細；補滿且無殘缺日自動煞車；推送納入 `data/api/` 並於 `summary_index.json` 非空後清理舊 `summary.json`。
 - `backfill_brokers.yml`（軌道 B 分點歷史回補）：每 4 小時自動往回補 3 個交易日的全名單 VIP 分點（27 家），內建三組 MoneyDJ 券商鏡像（富邦 → 國泰 → JustData）自動切換，目標近 **45 個交易日**；補滿自動煞車。
-- `daily_lab.yml`（每日盤後同步）：週一至五台灣時間 22:00 自動收今日完整 16 欄行情（當日抓取截止門檻 21:00，避免盤後尚未公布 T86 時寫入殘缺資料）→ 同步主站冷備份與集保 → 重跑全套三口徑回測。
+- `daily_lab.yml`（每日盤後同步）：週一至五台灣時間 22:00 自動收今日完整 16 欄行情（當日抓取截止門檻 21:00，避免盤後尚未公布 T86 時寫入殘缺資料）→ 增量更新除權息／減資 → 同步主站冷備份、集保與借券日快照 → 重跑全套 v5.0 三口徑 16 策略回測與 `data/api/*.json`。
 
 ## 5. 金融專業防踩坑與寫實回測規範（v3.9 機構級三口徑動態淨值）
 - **三口徑動態淨值資金帳本（`cur_open_equity / max_pos`，零未來函數）**：
@@ -89,4 +92,10 @@
   - **`r7105` 同倉分批合併統計**：每次進場賦予唯一 `position_id`，次日開盤賣半與剩餘尾倉合併計算為 **1 筆部位層級交易**（附精簡 `legs` 摘要），徹底修正交易筆數、勝率、`t_stat` 與 `yearly_stats` 膨脹；深度體檢交易明細完整渲染兩腿出場明細。
   - **真 90 天緊湊沙盒池**：移除 `[-6000:]` 固定筆數截斷，以字典編碼完整保留近 90 個交易日全策略訊號與高流動性候選股，頂層揭露 `date_range`、`trading_days` 與 `total_signals` 並同步顯示於前端。
   - 自動化測試擴充至 **Python 50 項 ＋ 前端 21 項全數通過**。
-
+- **v5.0（2026-12-23）**：**法人自營交易室級量化研究站（RS Rating＋自營風控矩陣＋FDR＋Risk Parity＋軌道 B 超額 Alpha＋雙向 API）**
+  - **模組一（原生 5 年零前視 `RS Rating` 評級引擎與 2 組強勢新策略，14 → 16 組）**：`precompute_rs_rating_table()` 排除 `00*` ETF，依除權息／減資還原（及異常跳空防呆）計算 `0.6 * r20 + 0.4 * r60` 當日橫截面百分位映射整數 `1~99`；新增 `rs_leader_breakout`（RS 90+ 領漲創高）與 `rs_pullback_inst`（RS 85+ 強勢回檔承接），共 **1,440 組合**（16 × 3 × 5 × 2 × 3）。
+  - **模組二（自營級風控矩陣、OOS、Benjamini-Hochberg FDR、胃納量與滑價壓力測試）**：新增 `sharpe`（Rf=1.5%）、`sortino`、`calmar`、`profit_factor`、`expectancy_pct`、`max_underwater_days`、`max_consecutive_losses`、`exposure_pct`、`annual_turnover`、`regime_stats`（`bull`/`sideways`/`bear` 筆數／勝率／均報酬／損益貢獻 %）、IS（`<= 2024-12-31`）vs OOS（`>= 2025-01-01`）衰退比檢定、跨同模式／同口徑全策略 × 持有期之 BH FDR 校正分級（`robust`/`pass`/`borderline`/`noise`）、5 日均成交額中位數 × 2% 單筆胃納量上限，以及 `1.0x`/`1.5x`/`2.0x` 滑價壓力測試。
+  - **模組三（16×16 相關係數熱力圖＋Risk Parity 投組配置器）**：`portfolio.json` 新增 `correlation_matrix`、`annual_vol`（含三口徑 `*_by_mode`）；前端多策略混搭室升級 16×16 相關熱力圖（低相關 `< 0.30` 藍標）與三種一鍵機構配置：**等權重**、**風險平價（Inverse-Volatility）**、**低相關性精選包（`< 0.35` 且夏普最高之 3～5 組）**，同步顯示組合 Sharpe、Calmar、最長水下天數與相較單一策略平均 MDD 降幅。
+  - **模組四（軌道 B 法人升級）**：分點 DNA 新增扣除同期大盤等權基準之 `t5_alpha_pct`／`alpha_pct` 與 `beat_market_rate`（前端支援「T+5 超額 Alpha / 絕對報酬 / 樣本數」排序切換）；保留主站冷備份 `macro_env`（`taiex`/`otc`/`txForeignOiNet`/`mtxRetailRatio`/`tmfRetailRatio`/`top10SpecNearNet`）與 `stock_meta`（`sector`/`revYoy`/`big400Pct`/`big1000Pct`/`vipCnt`/`vipNet`），舊檔缺欄優雅降級 `null`；新增每日單次唯讀 `GET` 讀取主站 `data/stocks.json` 累積借券快照（`sbl_history.json.gz`）。
+  - **模組五（雙向生態系輕量 API＋舊 `summary.json` 清理）**：產出 `data/api/strategy_scorecard_api.json` 與 `data/api/broker_dna_api.json`（各 `< 50 KB`）供姊妹主站直接 `fetch`；更新 `daily_lab.yml` 與 `backfill.yml` 納入 `data/api/` 並於 `summary_index.json` 非空後執行 `git rm --ignore-unmatch data/results/summary.json data/summary.json`。
+  - 自動化測試擴充至 **Python 56 項 ＋ 前端 26 項全數通過**。

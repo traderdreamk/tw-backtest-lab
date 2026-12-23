@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.4 除權息精準還原＋極速瘦身94%＋真90日沙盒) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.0 法人自營交易室級量化研究站) */
 (function () {
   "use strict";
 
@@ -21,6 +21,8 @@
     selectedHorizon: "T+5",
     rankHorizon: "T+5",
     rankGroupFilter: "全部",
+    rankStatFilter: "全部",
+    rankSortBy: "total_ret", // total_ret | sharpe | calmar | oos_cagr
     useRegimeFilter: false,
     sizingMode: "whole_lot", // whole_lot | whole_lot_10m | research_equal
     exitMode: "fixed",       // fixed | trailing | r7105
@@ -30,8 +32,10 @@
     tradeQuery: "",
     brokerQuery: "",
     brokerRoleFilter: "全部",
+    brokerSortBy: "t5_alpha", // t5_alpha | t5_ret | buy_events
     excludeEtf: true,
     expandedBroker: null,
+    portAllocMode: "equal", // equal | risk_parity | low_corr
     portSelected: new Set(["inst_sync_breakout", "foreign_pullback_buy", "quiet_new_high"]),
     equityChart: null,
     scatterChart: null,
@@ -412,6 +416,19 @@
     });
   }
 
+  function statGradeBadgeHtml(grade, fdrQ) {
+    const g = String(grade || "noise");
+    const qText = (typeof fdrQ === "number" && Number.isFinite(fdrQ)) ? `FDR q=${fdrQ.toFixed(4)}` : "尚未校正";
+    const metaMap = {
+      robust: { label: "🛡 穩健", cls: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30", tip: `robust：FDR < 0.05 且 OOS 正報酬（${qText}）` },
+      pass: { label: "✅ 通過", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30", tip: `pass：FDR < 0.05 但 OOS 偏弱或樣本少（${qText}）` },
+      borderline: { label: "⚠️ 邊緣", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30", tip: `borderline：raw p < 0.05 但未通過多重檢定 FDR（${qText}）` },
+      noise: { label: "⬜ 雜訊", cls: "bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400", tip: `noise：統計未顯著或樣本不足（${qText}）` },
+    };
+    const m = metaMap[g] || metaMap.noise;
+    return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${m.cls}" title="${esc(m.tip)}">${m.label}</span>`;
+  }
+
   /* ---------------- 分頁 1：策略總覽與排行 ---------------- */
   function renderRank() {
     const a = state.trackA;
@@ -432,11 +449,13 @@
     const gEl = document.getElementById("rankGroupPills");
     if (gEl) {
       const mCnt = a.strategies.filter((s) => s.group === "主站動能").length;
-      const wCnt = a.strategies.length - mCnt;
+      const rsCnt = a.strategies.filter((s) => s.group === "RS強勢").length;
+      const wCnt = a.strategies.length - mCnt - rsCnt;
       const groups = [
         { key: "全部", label: `全部策略 (${a.strategies.length})` },
         { key: "主站動能", label: `🔥 主站動能 (${mCnt})` },
         { key: "籌碼波段", label: `📈 籌碼波段 (${wCnt})` },
+        { key: "RS強勢", label: `⚡ RS 強勢 (${rsCnt})` },
       ];
       gEl.innerHTML = groups.map((g) => {
         const cls = state.rankGroupFilter === g.key
@@ -450,35 +469,101 @@
       }));
     }
 
+    const sfEl = document.getElementById("rankStatFilterPills");
+    if (sfEl) {
+      const sfOpts = [
+        { key: "全部", label: "全部統計" },
+        { key: "robust", label: "🛡 穩健" },
+        { key: "pass", label: "✅ 過 FDR" },
+        { key: "borderline", label: "⚠️ 邊緣" },
+      ];
+      sfEl.innerHTML = sfOpts.map((o) => {
+        const cls = state.rankStatFilter === o.key
+          ? "px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-600 text-white shadow-sm"
+          : "px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
+        return `<button type="button" data-sf="${o.key}" class="${cls} transition">${o.label}</button>`;
+      }).join("");
+      sfEl.querySelectorAll("button[data-sf]").forEach((btn) => btn.addEventListener("click", () => {
+        state.rankStatFilter = btn.getAttribute("data-sf");
+        renderRank();
+      }));
+    }
+
+    const sortEl = document.getElementById("rankSortPills");
+    if (sortEl) {
+      const sOpts = [
+        { key: "total_ret", label: "淨報酬" },
+        { key: "sharpe", label: "Sharpe" },
+        { key: "calmar", label: "Calmar" },
+        { key: "oos_cagr", label: "OOS年化" },
+      ];
+      sortEl.innerHTML = sOpts.map((o) => {
+        const cls = state.rankSortBy === o.key
+          ? "px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
+          : "px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400";
+        return `<button type="button" data-rsort="${o.key}" class="${cls} transition">${o.label}</button>`;
+      }).join("");
+      sortEl.querySelectorAll("button[data-rsort]").forEach((btn) => btn.addEventListener("click", () => {
+        state.rankSortBy = btn.getAttribute("data-rsort");
+        renderRank();
+      }));
+    }
+
+    const getSortVal = (r) => {
+      if (state.rankSortBy === "sharpe") return r.sharpe ?? r.sharpe_est ?? -999;
+      if (state.rankSortBy === "calmar") return r.calmar ?? r.calmar_ratio ?? -999;
+      if (state.rankSortBy === "oos_cagr") {
+        const v = r.oos_cagr ?? r.oos_check?.oos_cagr;
+        return typeof v === "number" ? v : -999;
+      }
+      return typeof r.total_ret_pct === "number" ? r.total_ret_pct : -999;
+    };
+
     const rows = a.strategies
       .filter((s) => state.rankGroupFilter === "全部" || (s.group || "籌碼波段") === state.rankGroupFilter)
       .map((s) => ({ s, r: getStratHorizonRes(s, state.rankHorizon) }))
-      .filter((x) => x.r)
-      .sort((x, y) => y.r.total_ret_pct - x.r.total_ret_pct);
+      .filter((x) => {
+        if (!x.r) return false;
+        if (state.rankStatFilter === "全部") return true;
+        const g = x.r.stat_grade || "noise";
+        if (state.rankStatFilter === "pass") return g === "robust" || g === "pass";
+        return g === state.rankStatFilter;
+      })
+      .sort((x, y) => getSortVal(y.r) - getSortVal(x.r));
 
     const tbody = document.getElementById("rankTableBody");
-    tbody.innerHTML = rows.map(({ s, r }) => {
-      const wf = r.walk_forward?.verdict || r.wf_verdict || "—";
-      const wfShort = wf.includes("皆正") ? "前後穩健" : (wf.includes("轉弱") ? "後半轉弱" : (wf.includes("轉強") ? "近期轉強" : (wf.includes("累積") ? "累積中" : "偏弱")));
-      const wfCls = wfShort === "前後穩健" ? "bg-rose-500/15 text-rose-600 dark:text-rose-300" : (wfShort === "累積中" ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "bg-slate-500/15 text-slate-500 dark:text-slate-400");
-      const cagr = typeof r.cagr_pct === "number" ? fmtPct(r.cagr_pct) : "—";
-      const calmar = typeof r.calmar_ratio === "number" ? r.calmar_ratio.toFixed(2) : "—";
-      const streak = typeof r.max_losing_streak === "number" ? `${r.max_losing_streak}連虧` : "—";
-      const kelly = typeof r.half_kelly_pct === "number" ? (r.trades < 100 ? `${r.half_kelly_pct.toFixed(1)}%*` : `${r.half_kelly_pct.toFixed(1)}%`) : "—";
-      return `
-        <tr data-jump="${esc(s.id)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-          <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">${s.group === "主站動能" ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300">動能</span>` : ""}${esc(s.name)}${(state.exitMode === "r7105" && (s.limit_up_hindsight || s.id === "main_first_limit" || s.id === "main_all_limit")) ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300" title="此策略條件要求收盤鎖死漲停，日K回測不含盤中鎖不住之假突破試錯虧損，請至深檢頁搭配盤中鎖板成功率滑桿檢視">含鎖板偏差</span>` : ""}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
-          <td class="py-3 px-2 font-mono font-bold text-right ${twCls(r.total_ret_pct)}">${fmtPct(r.total_ret_pct)}</td>
-          <td class="py-3 px-2 font-mono font-semibold text-right ${twCls(r.cagr_pct)}">${cagr}</td>
-          <td class="py-3 px-2 font-mono text-right tw-down">${fmtPct(r.mdd_pct, false)}</td>
-          <td class="py-3 px-2 font-mono text-right"><span>${calmar}</span> <span class="text-slate-400 text-[11px]">/ ${r.sharpe_est ?? "—"}</span></td>
-          <td class="py-3 px-2 font-mono text-right"><span class="${r.win_rate_pct >= 50 ? "tw-up" : "tw-down"}">${fmtRate(r.win_rate_pct)}</span> <span class="text-slate-400 text-[11px]">/ ${r.profit_factor ?? "—"}</span></td>
-          <td class="py-3 px-2 font-mono text-right"><span class="tw-down">${streak}</span> <span class="text-slate-400 text-[11px]">/ ${kelly}</span></td>
-          <td class="py-3 px-2 font-mono text-right">${r.trades} 筆 <span class="text-amber-500 text-[11px]">(漏${r.missed_limit_up})</span></td>
-          <td class="py-3 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${wfCls}" title="${esc(wf)}">${wfShort}</span></td>
-        </tr>
-      `;
-    }).join("");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-xs text-slate-400">目前篩選條件下無符合策略，請放寬統計分級或族群篩選。</td></tr>`;
+    } else {
+      tbody.innerHTML = rows.map(({ s, r }) => {
+        const cagr = typeof r.cagr_pct === "number" ? fmtPct(r.cagr_pct) : "—";
+        const calmar = typeof r.calmar_ratio === "number" ? r.calmar_ratio.toFixed(2) : (typeof r.calmar === "number" ? r.calmar.toFixed(2) : "—");
+        const sharpe = typeof (r.sharpe ?? r.sharpe_est) === "number" ? (r.sharpe ?? r.sharpe_est).toFixed(2) : "—";
+        const uw = typeof r.max_underwater_days === "number" ? `${r.max_underwater_days}日` : "—";
+        const oosV = r.oos_cagr ?? r.oos_check?.oos_cagr;
+        const oosStr = typeof oosV === "number" ? fmtPct(oosV) : "—";
+        const capWan = typeof r.suggested_max_pos_wan === "number" ? `${Math.round(r.suggested_max_pos_wan).toLocaleString()}萬` : "—";
+        const groupBadge = s.group === "主站動能"
+          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300">動能</span>`
+          : (s.group === "RS強勢"
+            ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-600 dark:text-sky-300">RS</span>`
+            : "");
+        const slipWarn = r.slip_2x_pos === false ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" title="滑價翻倍至 0.40% 單邊後淨報酬轉負">2×轉負</span>` : "";
+        return `
+          <tr data-jump="${esc(s.id)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+            <td class="py-3 px-2"><div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">${groupBadge}${esc(s.name)}${(state.exitMode === "r7105" && (s.limit_up_hindsight || s.id === "main_first_limit" || s.id === "main_all_limit")) ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300" title="此策略條件要求收盤鎖死漲停，日K回測不含盤中鎖不住之假突破試錯虧損，請至深檢頁搭配盤中鎖板成功率滑桿檢視">含鎖板偏差</span>` : ""}${slipWarn}</div><div class="text-[11px] text-slate-400">${esc(s.tag)}</div></td>
+            <td class="py-3 px-2 font-mono font-bold text-right ${twCls(r.total_ret_pct)}">${fmtPct(r.total_ret_pct)}</td>
+            <td class="py-3 px-2 font-mono font-semibold text-right ${twCls(r.cagr_pct)}">${cagr}</td>
+            <td class="py-3 px-2 font-mono text-right"><span class="tw-down">${fmtPct(r.mdd_pct, false)}</span> <span class="text-slate-400 text-[11px]">/ ${uw}</span></td>
+            <td class="py-3 px-2 font-mono text-right"><span class="font-semibold ${Number(sharpe) >= 1 ? "tw-up" : ""}">${sharpe}</span> <span class="text-slate-400 text-[11px]">/ ${calmar}</span></td>
+            <td class="py-3 px-2 font-mono text-right"><span class="${r.win_rate_pct >= 50 ? "tw-up" : "tw-down"}">${fmtRate(r.win_rate_pct)}</span> <span class="text-slate-400 text-[11px]">/ ${r.profit_factor ?? "—"}</span></td>
+            <td class="py-3 px-2 font-mono text-right"><span class="${twCls(oosV)}">${oosStr}</span> <span class="text-slate-400 text-[11px]">/ ${capWan}</span></td>
+            <td class="py-3 px-2 font-mono text-right">${r.trades} 筆 <span class="text-amber-500 text-[11px]">(漏${r.missed_limit_up})</span></td>
+            <td class="py-3 px-2 text-center">${statGradeBadgeHtml(r.stat_grade, r.fdr_q)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
 
     tbody.querySelectorAll("tr[data-jump]").forEach((tr) => tr.addEventListener("click", () => {
       state.selectedStrategyId = tr.getAttribute("data-jump");
@@ -507,10 +592,15 @@
 
     const pts = state.trackA.strategies
       .filter((s) => state.rankGroupFilter === "全部" || (s.group || "籌碼波段") === state.rankGroupFilter)
-      .map((s) => {
-        const r = getStratHorizonRes(s, state.rankHorizon);
-        return { x: r ? r.mdd_pct : 0, y: r ? r.total_ret_pct : 0, label: s.name };
-      });
+      .map((s) => ({ s, r: getStratHorizonRes(s, state.rankHorizon) }))
+      .filter((x) => {
+        if (!x.r) return false;
+        if (state.rankStatFilter === "全部") return true;
+        const g = x.r.stat_grade || "noise";
+        if (state.rankStatFilter === "pass") return g === "robust" || g === "pass";
+        return g === state.rankStatFilter;
+      })
+      .map(({ s, r }) => ({ x: r.mdd_pct, y: r.total_ret_pct, label: s.name }));
 
     if (state.scatterChart) state.scatterChart.destroy();
     state.scatterChart = new Chart(canvas.getContext("2d"), {
@@ -613,7 +703,7 @@
     const tbody = document.getElementById("yearlyStatsBody");
     if (!tbody) return;
     if (!yearlyList || !yearlyList.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">待下一次 v4.4 回測重算後顯示 2022～2026 逐年多空成績單</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">待下一次 v5.0 回測重算後顯示 2022～2026 逐年多空成績單</td></tr>`;
       return;
     }
     tbody.innerHTML = yearlyList.map((raw) => {
@@ -643,7 +733,8 @@
       const cls = s.id === state.selectedStrategyId
         ? "px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white shadow-sm"
         : "px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
-      const prefix = s.group === "主站動能" ? "🔥 " : ""; return `<button type="button" data-sid="${esc(s.id)}" class="${cls} transition">${prefix}${esc(s.name)}</button>`;
+      const prefix = s.group === "主站動能" ? "🔥 " : (s.group === "RS強勢" ? "⚡ " : "");
+      return `<button type="button" data-sid="${esc(s.id)}" class="${cls} transition">${prefix}${esc(s.name)}</button>`;
     }).join("");
     pillsEl.querySelectorAll("button[data-sid]").forEach((b) => b.addEventListener("click", () => {
       state.selectedStrategyId = b.getAttribute("data-sid");
@@ -670,7 +761,7 @@
     const modeTag = state.useRegimeFilter ? ` · 空頭／急殺段已避開 ${res.skipped_bear || 0} 次訊號` : "";
     document.getElementById("strategyDescBox").innerHTML = `
       <div><span class="font-semibold text-slate-800 dark:text-slate-100">策略條件：</span>${esc(strat.desc)}${esc(modeTag)}</div>
-      <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200/80 dark:bg-slate-800">${esc(strat.tag)}</span>
+      <div class="flex items-center gap-2">${statGradeBadgeHtml(res.stat_grade, res.fdr_q)}<span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200/80 dark:bg-slate-800">${esc(strat.tag)}</span></div>
     `;
 
     const rDeepNotice = document.getElementById("r7105NoticeDeep");
@@ -688,11 +779,13 @@
       warnEl.textContent = `⚠️ 樣本數提醒：目前僅觸發 ${res.trades} 筆交易（低於 30 筆統計門檻），績效僅供初期觀察參考。`;
     } else warnEl.classList.add("hidden");
 
+    const sharpeV = res.sharpe ?? res.sharpe_est;
+    const calmarV = res.calmar ?? res.calmar_ratio;
     const kpis = [
       { label: "總淨值報酬 (MTM)", val: fmtPct(res.total_ret_pct), cls: twCls(res.total_ret_pct), sub: typeof res.realized_pnl_pct === "number" ? `已實現 ${fmtPct(res.realized_pnl_pct)}｜未實現 ${fmtPct(res.unrealized_pnl_pct)}` : `單筆均報酬 ${fmtPct(res.avg_ret_pct)}` },
-      { label: "最大回撤 (MDD)", val: fmtPct(res.mdd_pct, false), cls: "tw-down", sub: `夏普估算 ${res.sharpe_est ?? "—"}` },
+      { label: "最大回撤 (MDD)", val: fmtPct(res.mdd_pct, false), cls: "tw-down", sub: `最長水下 ${res.max_underwater_days ?? "—"} 交易日` },
       { label: "交易勝率", val: fmtRate(res.win_rate_pct), cls: res.win_rate_pct >= 50 ? "tw-up" : "tw-down", sub: `獲利因子 ${res.profit_factor}` },
-      { label: "均賺 / 均賠", val: (typeof res.avg_win_pct === "number" && typeof res.avg_loss_pct === "number") ? `${fmtPct(res.avg_win_pct)} / ${fmtPct(res.avg_loss_pct, false)}` : "載入中…", cls: "text-slate-900 dark:text-white text-base sm:text-lg", sub: "單筆平均損益對比" },
+      { label: "單筆期望值 / 盈虧比", val: (typeof res.avg_win_pct === "number" && typeof res.avg_loss_pct === "number") ? `${fmtPct(res.expectancy_pct ?? res.avg_ret_pct)}` : fmtPct(res.avg_ret_pct), cls: twCls(res.expectancy_pct ?? res.avg_ret_pct), sub: (typeof res.avg_win_pct === "number" && typeof res.avg_loss_pct === "number") ? `賺 ${fmtPct(res.avg_win_pct)} / 賠 ${fmtPct(res.avg_loss_pct, false)}` : "按需載入明細" },
       { label: "總成交筆數", val: `${res.trades} 筆`, cls: "text-slate-900 dark:text-white", sub: res.low_sample ? "樣本 < 30 筆" : "樣本達標" },
       { label: "一字漲停錯過", val: `${res.missed_limit_up} 筆`, cls: "text-amber-600 dark:text-amber-400", sub: "隔日鎖死買不到" },
     ];
@@ -704,16 +797,15 @@
       </div>
     `).join("");
 
-    // v4.4 機構級量化風控與寫實成交防護列
-    const kellyReliable = res.half_kelly_reliable ?? (res.trades >= 100);
+    // v5.0 自營級量化風控與寫實成交防護列
     const riskCards = [
-      { label: "年化報酬率 (CAGR)", val: typeof res.cagr_pct === "number" ? fmtPct(res.cagr_pct) : "—", cls: twCls(res.cagr_pct), sub: "以 MTM 總淨值 252 日折算" },
-      { label: "卡爾瑪比率 (Calmar)", val: typeof res.calmar_ratio === "number" ? res.calmar_ratio.toFixed(2) : "—", cls: (res.calmar_ratio || 0) >= 1 ? "tw-up" : "text-slate-700 dark:text-slate-200", sub: "年化報酬 ÷ |最大回撤|" },
-      { label: "歷史最大連虧", val: typeof res.max_losing_streak === "number" ? `${res.max_losing_streak} 連敗` : "—", cls: "tw-down", sub: "心理抗壓底線指標" },
-      { label: "半凱利參考倉位", val: typeof res.half_kelly_pct === "number" ? `${res.half_kelly_pct.toFixed(1)}%` : "—", cls: "text-sky-600 dark:text-sky-400", sub: kellyReliable ? "樣本 ≥ 100 筆參考上限" : "樣本 < 100 筆，僅供觀察" },
+      { label: "年化 CAGR / Calmar", val: `${typeof res.cagr_pct === "number" ? fmtPct(res.cagr_pct) : "—"} / ${typeof calmarV === "number" ? calmarV.toFixed(2) : "—"}`, cls: twCls(res.cagr_pct), sub: "以 MTM 總淨值 252 日折算" },
+      { label: "Sharpe (Rf=1.5%) / Sortino", val: `${typeof sharpeV === "number" ? sharpeV.toFixed(2) : "—"} / ${typeof res.sortino === "number" ? res.sortino.toFixed(2) : "—"}`, cls: (sharpeV || 0) >= 1 ? "tw-up" : "text-slate-700 dark:text-slate-200", sub: "風險調整後超額報酬品質" },
+      { label: "最大連敗 / 平均曝險", val: `${res.max_consecutive_losses ?? res.max_losing_streak ?? "—"} 連敗 / ${typeof res.exposure_pct === "number" ? `${res.exposure_pct.toFixed(1)}%` : "—"}`, cls: "text-slate-700 dark:text-slate-200", sub: `年化換手次數：${typeof res.annual_turnover === "number" ? `${res.annual_turnover.toFixed(1)}×` : "—"}` },
+      { label: "統計顯著性 (t / FDR q)", val: typeof res.t_stat === "number" ? `t=${res.t_stat.toFixed(2)} / q=${typeof res.fdr_q === "number" ? res.fdr_q.toFixed(3) : "—"}` : "—", cls: (res.stat_grade === "robust" || res.stat_grade === "pass") ? "tw-up" : ((res.t_stat || 0) <= -2.0 ? "tw-down" : "text-slate-700 dark:text-slate-200"), sub: `BH-FDR 分級：${res.stat_grade || "noise"}` },
       { label: "歸因：扣費前均報 / 摩擦損耗", val: typeof res.raw_avg_ret_pct === "number" ? `${fmtPct(res.raw_avg_ret_pct)} / -${Number(res.est_friction_drag_pct || 0).toFixed(1)}%` : "載入中…", cls: "text-slate-700 dark:text-slate-200 text-sm", sub: `無錢${res.skipped_unaffordable ?? 0}｜限額${res.impact_capped ?? 0}｜跌停${res.limit_down_delayed ?? 0}｜還原${res.corp_action_adjusted ?? 0}｜結算${res.corp_action_settled ?? 0}` },
-      { label: "統計顯著性 (t 檢定)", val: typeof res.t_stat === "number" ? `t = ${res.t_stat.toFixed(2)}` : "—", cls: (res.t_stat || 0) >= 2.0 ? "tw-up" : ((res.t_stat || 0) <= -2.0 ? "tw-down" : "text-slate-700 dark:text-slate-200"), sub: `${res.stat_sig || "—"}（t≥2.0 具統計優勢）` },
       { label: "年化 Alpha / Beta / IR", val: typeof res.annual_alpha_pct === "number" ? `${fmtPct(res.annual_alpha_pct)} / β${Number(res.beta_est || 0).toFixed(2)}` : "—", cls: twCls(res.annual_alpha_pct), sub: `資訊比率 IR：${typeof res.info_ratio === "number" ? res.info_ratio.toFixed(2) : "—"}` },
+      { label: "半凱利參考倉位", val: typeof res.half_kelly_pct === "number" ? `${res.half_kelly_pct.toFixed(1)}%` : "—", cls: "text-sky-600 dark:text-sky-400", sub: (res.half_kelly_reliable ?? (res.trades >= 100)) ? "樣本 ≥ 100 筆參考上限" : "樣本 < 100 筆，僅供觀察" },
       (() => {
         const eb = res.exit_breakdown || {};
         const tot = Math.max(1, res.trades || 0);
@@ -733,6 +825,99 @@
         <div class="text-[10px] text-slate-400">${k.sub}</div>
       </div>
     `).join("");
+
+    // v5.0 OOS 樣本外檢定卡
+    const oosBox = document.getElementById("oosCheckBox");
+    if (oosBox) {
+      const oos = res.oos_check;
+      if (oos) {
+        const decayStr = typeof oos.oos_decay_ratio === "number" ? `${oos.oos_decay_ratio.toFixed(2)}×` : "—";
+        oosBox.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold">樣本外檢定（OOS Check）</h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">IS ≤ ${esc(oos.is_end_date || "2024-12-31")}｜OOS ≥ ${esc(oos.oos_start_date || "2025-01-01")}</p>
+            </div>
+            ${statGradeBadgeHtml(res.stat_grade, res.fdr_q)}
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[10px] text-slate-400">IS 年化 (${oos.is_trades ?? 0} 筆)</div>
+              <div class="text-base font-bold ${twCls(oos.is_cagr)}">${fmtPct(oos.is_cagr)}</div>
+              <div class="text-[10px] text-slate-400">勝率 ${fmtRate(oos.is_win_rate)}</div>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[10px] text-slate-400">OOS 年化 (${oos.oos_trades ?? 0} 筆)</div>
+              <div class="text-base font-bold ${twCls(oos.oos_cagr)}">${fmtPct(oos.oos_cagr)}</div>
+              <div class="text-[10px] text-slate-400">勝率 ${fmtRate(oos.oos_win_rate)}</div>
+            </div>
+          </div>
+          <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400 font-mono">
+            <span>衰退比 (OOS ÷ IS)</span>
+            <strong class="text-slate-800 dark:text-slate-100">${decayStr}</strong>
+          </div>
+        `;
+      } else {
+        oosBox.innerHTML = `<div class="text-xs text-slate-400 py-6 text-center">${state.trackASource === "index" && !state.detailCache.has(strat.id) ? "⏳ 載入 OOS 樣本外檢定中..." : "暫無 OOS 切分資料"}</div>`;
+      }
+    }
+
+    // v5.0 資金胃納量估算卡
+    const capBox = document.getElementById("capacityCardBox");
+    if (capBox) {
+      const cap = res.capacity_est;
+      if (cap) {
+        capBox.innerHTML = `
+          <div>
+            <h3 class="text-sm font-bold">執行胃納量估算（Capacity）</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">成交標的 5 日均成交額中位數 × ${cap.participation_pct ?? 2}% 參與率</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[10px] text-slate-400">單筆建議上限</div>
+              <div class="text-base font-bold text-sky-600 dark:text-sky-400">${Math.round(cap.suggested_max_pos_wan || 0).toLocaleString()} 萬</div>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[10px] text-slate-400">5 檔總胃納參考</div>
+              <div class="text-base font-bold text-slate-800 dark:text-slate-100">${Math.round(cap.suggested_total_cap_wan || 0).toLocaleString()} 萬</div>
+            </div>
+          </div>
+          <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400 font-mono">
+            <span>中位 5 日均額</span>
+            <strong class="text-slate-700 dark:text-slate-200">${Math.round(cap.median_5d_turnover_wan || 0).toLocaleString()} 萬（${cap.samples ?? 0} 筆）</strong>
+          </div>
+        `;
+      } else {
+        capBox.innerHTML = `<div class="text-xs text-slate-400 py-6 text-center">${state.trackASource === "index" && !state.detailCache.has(strat.id) ? "⏳ 載入胃納量估算中..." : "暫無胃納量資料"}</div>`;
+      }
+    }
+
+    // v5.0 滑價壓力測試表
+    const slipBody = document.getElementById("slippageStressBody");
+    if (slipBody) {
+      const ss = res.slippage_stress;
+      if (ss?.scenarios?.length) {
+        slipBody.innerHTML = ss.scenarios.map((sc) => {
+          const is2x = Number(sc.mult) === 2.0;
+          const badge = is2x
+            ? (sc.total_ret_pct > 0
+              ? ` <span class="px-1 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-600 dark:text-rose-300">存活</span>`
+              : ` <span class="px-1 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">轉負</span>`)
+            : "";
+          return `
+            <tr>
+              <td class="py-1.5 px-1 font-semibold">${esc(sc.label)}${badge}</td>
+              <td class="py-1.5 px-1 text-right text-slate-500">${Number(sc.slippage_pct).toFixed(2)}%</td>
+              <td class="py-1.5 px-1 text-right font-bold ${twCls(sc.total_ret_pct)}">${fmtPct(sc.total_ret_pct)}</td>
+              <td class="py-1.5 px-1 text-right ${twCls(sc.cagr_pct)}">${fmtPct(sc.cagr_pct)}</td>
+              <td class="py-1.5 px-1 text-right ${twCls(sc.avg_ret_pct)}">${fmtPct(sc.avg_ret_pct)}</td>
+            </tr>
+          `;
+        }).join("");
+      } else {
+        slipBody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-xs text-slate-400 font-sans">${state.trackASource === "index" && !state.detailCache.has(strat.id) ? "⏳ 載入滑價壓力測試中..." : "暫無壓力測試資料"}</td></tr>`;
+      }
+    }
 
     // Walk-Forward 驗證卡
     const wf = res.walk_forward;
@@ -761,18 +946,23 @@
       document.getElementById("walkForwardBox").innerHTML = `<div class="rounded-xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/70 dark:border-slate-800 px-3 py-4 text-xs text-slate-400 text-center">⏳ 載入前後段樣本外驗證中...</div>`;
     }
 
+    const adviceEl = document.getElementById("regimeAdviceBadge");
+    if (adviceEl) adviceEl.textContent = res.regime_advice || "盤勢判讀中";
+
     const rgOrder = [
-      { key: "多頭", badge: "bg-rose-500/10 text-rose-600 dark:text-rose-400" },
-      { key: "盤整", badge: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
-      { key: "空頭", badge: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+      { key: "bull", zh: "多頭", badge: "bg-rose-500/10 text-rose-600 dark:text-rose-400" },
+      { key: "sideways", zh: "盤整", badge: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
+      { key: "bear", zh: "空頭", badge: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
     ];
     document.getElementById("regimeCards").innerHTML = rgOrder.map((r) => {
-      const d = (res.regime_stats || {})[r.key] || { trades: 0, win_rate: null, avg_ret: null };
+      const d = (res.regime_stats || {})[r.key] || (res.regime_stats || {})[r.zh] || { trades: 0, win_rate: null, avg_ret: null, pnl_contrib_pct: null };
+      const contribStr = typeof d.pnl_contrib_pct === "number" ? fmtPct(d.pnl_contrib_pct) : "—";
       return `
         <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-2.5 space-y-1">
-          <div class="flex items-center justify-between"><span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${r.badge}">${r.key}</span><span class="text-[11px] font-mono text-slate-400">${d.trades}筆</span></div>
+          <div class="flex items-center justify-between"><span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${r.badge}">${r.zh}</span><span class="text-[11px] font-mono text-slate-400">${d.trades}筆</span></div>
           <div class="flex justify-between text-xs"><span class="text-slate-500">均報酬</span><span class="font-bold font-mono ${twCls(d.avg_ret)}">${fmtPct(d.avg_ret)}</span></div>
           <div class="flex justify-between text-xs"><span class="text-slate-500">勝率</span><span class="font-semibold font-mono">${fmtRate(d.win_rate)}</span></div>
+          <div class="flex justify-between text-xs"><span class="text-slate-500">總淨損益貢獻</span><span class="font-semibold font-mono ${twCls(d.pnl_contrib_pct)}">${contribStr}</span></div>
         </div>
       `;
     }).join("");
@@ -970,7 +1160,7 @@
     URL.revokeObjectURL(url);
   }
 
-  /* ---------------- 分頁 3：多策略混搭室 ---------------- */
+  /* ---------------- 分頁 3：多策略混搭室（v5.0 16×16 相關性＋Risk Parity） ---------------- */
   function pearsonCorr(a, b) {
     const n = Math.min(a.length, b.length);
     if (n < 5) return 0;
@@ -985,10 +1175,158 @@
     return (da > 1e-9 && db > 1e-9) ? +(num / Math.sqrt(da * db)).toFixed(2) : 0;
   }
 
+  function calcAnnualVolPct(arr) {
+    if (!Array.isArray(arr) || arr.length < 2) return 0;
+    const n = arr.length;
+    const mean = arr.reduce((s, x) => s + Number(x || 0), 0) / n;
+    const v = arr.reduce((s, x) => s + (Number(x || 0) - mean) ** 2, 0) / (n - 1);
+    return v > 0 ? +(Math.sqrt(v) * Math.sqrt(252)).toFixed(2) : 0;
+  }
+
+  function computePortfolioWeights(selectedIds, modeRetsMap, allocMode = "equal", annualVolMap = {}) {
+    const ids = (selectedIds || []).filter(Boolean);
+    const out = {};
+    if (!ids.length) return out;
+    if (allocMode === "risk_parity") {
+      const invVols = {};
+      let sumInv = 0;
+      for (const id of ids) {
+        let vol = Number(annualVolMap?.[id] || 0);
+        if (!(vol > 0) && modeRetsMap?.[id]) vol = calcAnnualVolPct(modeRetsMap[id]);
+        if (vol > 1e-6) {
+          const iv = 1 / vol;
+          invVols[id] = iv;
+          sumInv += iv;
+        } else {
+          invVols[id] = 0;
+        }
+      }
+      if (sumInv > 0) {
+        for (const id of ids) out[id] = invVols[id] / sumInv;
+        return out;
+      }
+    }
+    const eqW = 1 / ids.length;
+    for (const id of ids) out[id] = eqW;
+    return out;
+  }
+
+  function selectLowCorrPack(strategies, corrMatrix, sharpeMap, opts = {}) {
+    const maxCorr = typeof opts.maxCorr === "number" ? opts.maxCorr : 0.35;
+    const minCount = typeof opts.minCount === "number" ? opts.minCount : 3;
+    const maxCount = typeof opts.maxCount === "number" ? opts.maxCount : 5;
+    const ranked = (strategies || [])
+      .map((s) => ({ id: s.id, sharpe: Number(sharpeMap?.[s.id] ?? -999) }))
+      .sort((a, b) => b.sharpe - a.sharpe);
+    const picked = [];
+    for (const cand of ranked) {
+      if (picked.length >= maxCount) break;
+      const ok = picked.every((pid) => {
+        const c = corrMatrix?.[pid]?.[cand.id] ?? corrMatrix?.[cand.id]?.[pid] ?? 0;
+        return c < maxCorr;
+      });
+      if (ok) picked.push(cand.id);
+    }
+    if (picked.length < minCount) {
+      for (const cand of ranked) {
+        if (picked.length >= Math.min(minCount, ranked.length)) break;
+        if (!picked.includes(cand.id)) picked.push(cand.id);
+      }
+    }
+    return picked;
+  }
+
+  function calcPortfolioStats(selectedIds, weights, modeRetsMap, benchDaily, rfAnnualPct = 1.5) {
+    const nDays = Math.max(
+      benchDaily?.length || 0,
+      ...selectedIds.map((id) => (modeRetsMap?.[id] || []).length),
+      0
+    );
+    if (nDays === 0) {
+      return { totalRet: 0, cagr: 0, maxDd: 0, sharpe: 0, calmar: 0, maxUnderwaterDays: 0, portCurve: [], benchCurve: [], blendedDaily: [] };
+    }
+    let eq = 100, peak = 100, maxDd = 0, bEq = 100;
+    let curUw = 0, maxUw = 0;
+    const portCurve = [], benchCurve = [], blendedDaily = [];
+    for (let i = 0; i < nDays; i++) {
+      let dayR = 0;
+      for (const id of selectedIds) {
+        dayR += (Number(weights?.[id] || 0)) * (Number((modeRetsMap?.[id] || [])[i] || 0));
+      }
+      blendedDaily.push(dayR);
+      eq *= (1 + dayR / 100);
+      bEq *= (1 + (Number(benchDaily?.[i] || 0)) / 100);
+      if (eq >= peak - 1e-9) {
+        if (eq > peak) peak = eq;
+        curUw = 0;
+      } else {
+        curUw += 1;
+        if (curUw > maxUw) maxUw = curUw;
+      }
+      const dd = peak > 0 ? (eq - peak) / peak * 100 : 0;
+      if (dd < maxDd) maxDd = dd;
+      portCurve.push(+(eq - 100).toFixed(2));
+      benchCurve.push(+(bEq - 100).toFixed(2));
+    }
+    const totalRet = +(eq - 100).toFixed(2);
+    const cagr = +((Math.max(eq / 100, 0.01) ** (252 / nDays) - 1) * 100).toFixed(2);
+    const rfDaily = rfAnnualPct / 252;
+    const ex = blendedDaily.map((r) => r - rfDaily);
+    const meanEx = ex.reduce((x, y) => x + y, 0) / nDays;
+    const denom = nDays > 1 ? nDays - 1 : 1;
+    const stdEx = Math.sqrt(ex.reduce((x, y) => x + (y - meanEx) ** 2, 0) / denom);
+    const sharpe = stdEx > 1e-9 ? +((meanEx / stdEx) * Math.sqrt(252)).toFixed(2) : 0;
+    const calmar = maxDd < -0.1 ? +(cagr / Math.abs(maxDd)).toFixed(2) : (cagr > 0 ? 9.99 : 0);
+    return { totalRet, cagr, maxDd: +maxDd.toFixed(2), sharpe, calmar, maxUnderwaterDays: maxUw, portCurve, benchCurve, blendedDaily };
+  }
+
   function renderPortfolio() {
     const a = state.trackA;
     const p = state.portfolioData || a?.portfolio;
     if (!a?.strategies?.length || !p?.dates?.length) return;
+
+    const modeRetsMap = (p.strategy_daily_rets_by_mode && p.strategy_daily_rets_by_mode[state.sizingMode]) || p.strategy_daily_rets || {};
+    const corrMatrix = (p.correlation_matrix_by_mode && p.correlation_matrix_by_mode[state.sizingMode]) || p.correlation_matrix || null;
+    const annualVolMap = (p.annual_vol_by_mode && p.annual_vol_by_mode[state.sizingMode]) || p.annual_vol || {};
+    const sharpeMap = {};
+    for (const s of a.strategies) {
+      const base = getFixedBaselineHorizonRes(s, "T+5", state.sizingMode);
+      sharpeMap[s.id] = base?.sharpe ?? base?.sharpe_est ?? 0;
+    }
+
+    const allocEl = document.getElementById("portAllocPills");
+    if (allocEl) {
+      const allocOpts = [
+        { key: "equal", label: "等權重" },
+        { key: "risk_parity", label: "⚖️ 風險平價" },
+        { key: "low_corr", label: "🧩 低相關精選包" },
+      ];
+      allocEl.innerHTML = allocOpts.map((o) => {
+        const cls = state.portAllocMode === o.key
+          ? "px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white shadow-sm"
+          : "px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+        return `<button type="button" data-palloc="${o.key}" class="${cls} transition">${o.label}</button>`;
+      }).join("");
+      allocEl.querySelectorAll("button[data-palloc]").forEach((btn) => btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-palloc");
+        state.portAllocMode = mode;
+        if (mode === "low_corr") {
+          const packMatrix = corrMatrix || (() => {
+            const m = {};
+            for (const s1 of a.strategies) {
+              m[s1.id] = {};
+              for (const s2 of a.strategies) {
+                m[s1.id][s2.id] = s1.id === s2.id ? 1.0 : pearsonCorr(modeRetsMap[s1.id] || [], modeRetsMap[s2.id] || []);
+              }
+            }
+            return m;
+          })();
+          const picked = selectLowCorrPack(a.strategies, packMatrix, sharpeMap, { maxCorr: 0.35, minCount: 3, maxCount: 5 });
+          state.portSelected = new Set(picked);
+        }
+        renderPortfolio();
+      }));
+    }
 
     const cbWrap = document.getElementById("portCheckboxes");
     cbWrap.innerHTML = a.strategies.map((s) => {
@@ -1010,30 +1348,28 @@
       renderPortfolio();
     }));
 
-    const modeRetsMap = (p.strategy_daily_rets_by_mode && p.strategy_daily_rets_by_mode[state.sizingMode]) || p.strategy_daily_rets || {};
     const selectedIds = Array.from(state.portSelected).filter((id) => modeRetsMap[id]);
-    const nDays = p.dates.length;
-    let eq = 100, peak = 100, maxDd = 0, bEq = 100;
-    const portCurve = [], benchCurve = [], blendedDaily = [];
+    const weightMode = state.portAllocMode === "risk_parity" ? "risk_parity" : "equal";
+    const weights = computePortfolioWeights(selectedIds, modeRetsMap, weightMode, annualVolMap);
+    const stats = calcPortfolioStats(selectedIds, weights, modeRetsMap, p.benchmark_daily_rets || [], a.config?.risk_free_rate_pct ?? 1.5);
 
-    for (let i = 0; i < nDays; i++) {
-      const avgDaily = selectedIds.length
-        ? selectedIds.reduce((sum, id) => sum + (modeRetsMap[id][i] || 0), 0) / selectedIds.length
-        : 0;
-      blendedDaily.push(avgDaily);
-      eq *= (1 + avgDaily / 100);
-      bEq *= (1 + (p.benchmark_daily_rets[i] || 0) / 100);
-      if (eq > peak) peak = eq;
-      const dd = (eq - peak) / peak * 100;
-      if (dd < maxDd) maxDd = dd;
-      portCurve.push(+(eq - 100).toFixed(2));
-      benchCurve.push(+(bEq - 100).toFixed(2));
+    const wBar = document.getElementById("portWeightsBar");
+    if (wBar) {
+      const modeLbl = state.portAllocMode === "risk_parity" ? "風險平價權重" : (state.portAllocMode === "low_corr" ? "低相關精選包（等權）" : "等權重配置");
+      wBar.innerHTML = `<span class="text-slate-500 font-sans font-semibold mr-1">${modeLbl}：</span>` + selectedIds.map((id) => {
+        const st = a.strategies.find((x) => x.id === id);
+        const vol = annualVolMap[id] ?? calcAnnualVolPct(modeRetsMap[id] || []);
+        const wPct = ((weights[id] || 0) * 100).toFixed(1);
+        return `<span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">${esc(st?.name || id)} <strong class="text-rose-500">${wPct}%</strong> <span class="text-slate-400">Vol ${Number(vol).toFixed(1)}%</span></span>`;
+      }).join("");
     }
 
-    const totalRet = +(eq - 100).toFixed(2);
-    const meanD = blendedDaily.reduce((x, y) => x + y, 0) / nDays;
-    const stdD = Math.sqrt(blendedDaily.reduce((x, y) => x + (y - meanD) ** 2, 0) / nDays);
-    const sharpe = stdD > 1e-9 ? +((meanD / stdD) * Math.sqrt(252)).toFixed(2) : 0;
+    const portSub = document.getElementById("portChartSubTitle");
+    if (portSub) {
+      portSub.textContent = state.portAllocMode === "risk_parity"
+        ? "風險平價（年化波動率倒數）每日再平衡模擬"
+        : (state.portAllocMode === "low_corr" ? "低相關精選包（相關 < 0.35 最高夏普 3～5 組）每日再平衡" : "等權重每日再平衡模擬");
+    }
 
     const avgSingleMdd = selectedIds.length
       ? +(selectedIds.reduce((s, id) => {
@@ -1041,16 +1377,22 @@
           return s + (getFixedBaselineHorizonRes(st, "T+5", state.sizingMode)?.mdd_pct || 0);
         }, 0) / selectedIds.length).toFixed(2)
       : 0;
+    const mddReductionPct = avgSingleMdd < -0.1
+      ? +(((Math.abs(avgSingleMdd) - Math.abs(stats.maxDd)) / Math.abs(avgSingleMdd)) * 100).toFixed(1)
+      : 0;
+    const benchFinal = stats.benchCurve[stats.benchCurve.length - 1] || 0;
 
     document.getElementById("portKpis").innerHTML = [
-      { label: "混搭組合累計報酬", val: fmtPct(totalRet), cls: twCls(totalRet), sub: `共混搭 ${selectedIds.length} 組策略` },
-      { label: "組合最大回撤 MDD", val: fmtPct(maxDd, false), cls: "tw-down", sub: `單策略平均 MDD ${avgSingleMdd}%` },
-      { label: "組合年化夏普估算", val: `${sharpe}`, cls: sharpe >= 1 ? "tw-up" : "text-slate-900 dark:text-white", sub: "越高代表單位風險報酬越佳" },
-      { label: "對比等權基準超額報酬", val: fmtPct(totalRet - (benchCurve[nDays - 1] || 0)), cls: twCls(totalRet - (benchCurve[nDays - 1] || 0)), sub: `全市場等權重基準 ${fmtPct(benchCurve[nDays - 1] || 0)}` },
+      { label: "混搭組合累計報酬", val: fmtPct(stats.totalRet), cls: twCls(stats.totalRet), sub: `CAGR ${fmtPct(stats.cagr)} · ${selectedIds.length} 組` },
+      { label: "組合最大回撤 MDD", val: fmtPct(stats.maxDd, false), cls: "tw-down", sub: `單策略均 MDD ${avgSingleMdd}%` },
+      { label: "分散化效益（MDD 降幅）", val: `${mddReductionPct > 0 ? "降低 " : ""}${mddReductionPct}%`, cls: mddReductionPct > 0 ? "tw-up" : "text-slate-700 dark:text-slate-200", sub: "相較單一策略平均回撤" },
+      { label: "組合年化 Sharpe", val: `${stats.sharpe}`, cls: stats.sharpe >= 1 ? "tw-up" : "text-slate-900 dark:text-white", sub: "Rf=1.5% 超額夏普" },
+      { label: "組合 Calmar / 水下", val: `${stats.calmar}`, cls: stats.calmar >= 1 ? "tw-up" : "text-slate-900 dark:text-white", sub: `最長水下 ${stats.maxUnderwaterDays} 交易日` },
+      { label: "對比基準超額報酬", val: fmtPct(stats.totalRet - benchFinal), cls: twCls(stats.totalRet - benchFinal), sub: `等權基準 ${fmtPct(benchFinal)}` },
     ].map((k) => `
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-3.5 shadow-sm">
         <div class="text-xs text-slate-500">${k.label}</div>
-        <div class="mt-1 text-xl font-bold font-mono ${k.cls}">${k.val}</div>
+        <div class="mt-1 text-lg sm:text-xl font-bold font-mono ${k.cls}">${k.val}</div>
         <div class="mt-1 text-[11px] text-slate-400">${k.sub}</div>
       </div>
     `).join("");
@@ -1066,8 +1408,8 @@
         data: {
           labels: p.dates,
           datasets: [
-            { label: "混搭組合 (%)", data: portCurve, borderColor: "#ef4444", borderWidth: 2.2, pointRadius: 0, tension: 0.2 },
-            { label: "全市場等權重基準 (%)", data: benchCurve, borderColor: "#38bdf8", borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2 },
+            { label: "混搭組合 (%)", data: stats.portCurve, borderColor: "#ef4444", borderWidth: 2.2, pointRadius: 0, tension: 0.2 },
+            { label: "全市場等權重基準 (%)", data: stats.benchCurve, borderColor: "#38bdf8", borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2 },
           ],
         },
         options: {
@@ -1082,20 +1424,23 @@
     }
 
     const strats = a.strategies;
-    const head = strats.map((s) => `<th class="p-1.5 text-[11px] font-medium text-center text-slate-500 whitespace-nowrap">${esc(s.name.slice(0, 4))}</th>`).join("");
+    const head = strats.map((s) => `<th class="p-1 text-[10px] font-medium text-center text-slate-500 whitespace-nowrap" title="${esc(s.name)}">${esc(s.name.slice(0, 4))}</th>`).join("");
     const body = strats.map((s1) => {
       const cells = strats.map((s2) => {
-        const c = s1.id === s2.id ? 1.0 : pearsonCorr(modeRetsMap[s1.id] || [], modeRetsMap[s2.id] || []);
+        const c = s1.id === s2.id
+          ? 1.0
+          : (corrMatrix?.[s1.id]?.[s2.id] ?? pearsonCorr(modeRetsMap[s1.id] || [], modeRetsMap[s2.id] || []));
         let bg = "bg-slate-100 dark:bg-slate-800 text-slate-500";
         if (s1.id === s2.id) bg = "bg-slate-200 dark:bg-slate-700 text-slate-400";
         else if (c >= 0.65) bg = "bg-rose-500/40 text-rose-800 dark:text-rose-200 font-bold";
-        else if (c >= 0.35) bg = "bg-rose-500/15 text-rose-700 dark:text-rose-300";
-        else if (c <= 0.15) bg = "bg-sky-500/20 text-sky-700 dark:text-sky-300 font-semibold";
-        return `<td class="p-1"><div class="rounded py-1.5 text-center font-mono text-[11px] ${bg}">${c.toFixed(2)}</div></td>`;
+        else if (c >= 0.30) bg = "bg-rose-500/15 text-rose-700 dark:text-rose-300";
+        else bg = "bg-sky-500/20 text-sky-700 dark:text-sky-300 font-semibold";
+        const tip = `${s1.name} × ${s2.name}：${Number(c).toFixed(2)}${s1.id !== s2.id && c < 0.3 ? "（低相關互補）" : ""}`;
+        return `<td class="p-0.5"><div class="rounded py-1 px-0.5 text-center font-mono text-[10px] ${bg}" title="${esc(tip)}">${Number(c).toFixed(2)}</div></td>`;
       }).join("");
-      return `<tr><td class="p-1.5 text-xs font-medium whitespace-nowrap text-slate-600 dark:text-slate-300">${esc(s1.name)}</td>${cells}</tr>`;
+      return `<tr><td class="p-1 text-[11px] font-medium whitespace-nowrap text-slate-600 dark:text-slate-300">${esc(s1.name)}</td>${cells}</tr>`;
     }).join("");
-    document.getElementById("corrMatrixWrap").innerHTML = `<table class="w-full border-collapse min-w-[600px]"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    document.getElementById("corrMatrixWrap").innerHTML = `<table class="w-full border-collapse min-w-[760px]"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
   /* ---------------- 分頁 4：自訂濾網即時沙盒 ---------------- */
@@ -1225,7 +1570,106 @@
     `).join("") : `<tr><td colspan="8" class="py-6 text-center text-slate-400">此條件過嚴，請放寬門檻後再按「立即執行回測」</td></tr>`;
   }
 
-  /* ---------------- 分頁 5：軌道 B 分點 DNA 與集保 ---------------- */
+  /* ---------------- 分頁 5：軌道 B 分點 DNA 與集保（v5.0） ---------------- */
+  function sortBrokers(list, sortBy = "t5_alpha") {
+    const arr = Array.isArray(list) ? list.slice() : [];
+    const pickVal = (x) => {
+      if (sortBy === "t5_alpha") return x.t5_alpha_pct ?? x.alpha_pct;
+      if (sortBy === "t5_ret") return x.t5_avg_ret;
+      return x.buy_events;
+    };
+    arr.sort((a, b) => {
+      const va = pickVal(a);
+      const vb = pickVal(b);
+      const ha = typeof va === "number" && Number.isFinite(va);
+      const hb = typeof vb === "number" && Number.isFinite(vb);
+      if (ha && hb) return vb - va;
+      if (ha) return -1;
+      if (hb) return 1;
+      return (b.buy_events || 0) - (a.buy_events || 0);
+    });
+    return arr;
+  }
+
+  function renderDerivativesEnv() {
+    const box = document.getElementById("derivativesEnvBox");
+    if (!box) return;
+    const env = state.trackB?.derivatives_env;
+    const latest = env?.latest;
+    if (!env || !latest) {
+      box.innerHTML = `
+        <div>
+          <h3 class="text-sm font-bold">大盤衍生品籌碼環境（近 20 日趨勢）</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">待下一次軌道 B 同步主站冷備份 v7.6 進階欄位後自動呈現台指外資未平倉、小台／微台散戶多空比與十大特定法人淨額。</p>
+        </div>`;
+      return;
+    }
+    const trend = Array.isArray(env.trend_20d) ? env.trend_20d.slice(-6).reverse() : [];
+    const fmtNum = (v, unit = "") => (typeof v === "number" && Number.isFinite(v)) ? `${v > 0 ? "+" : ""}${Math.round(v).toLocaleString()}${unit}` : "—";
+    const fmtPlain = (v, dec = 0) => (typeof v === "number" && Number.isFinite(v)) ? v.toLocaleString(undefined, { maximumFractionDigits: dec }) : "—";
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold">大盤衍生品籌碼環境摘要（近 20 日趨勢）</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">已覆蓋 ${env.days_count ?? 0} / ${env.archive_days_count ?? 0} 個冷備份交易日（最新：${esc(latest.date || "—")}）</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2 border border-slate-200/70 dark:border-slate-800">
+          <div class="text-[10px] text-slate-400">加權 / 櫃買</div>
+          <div class="font-bold">${fmtPlain(latest.taiex)}</div>
+          <div class="text-[10px] text-slate-400">OTC ${fmtPlain(latest.otc, 1)}</div>
+        </div>
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2 border border-slate-200/70 dark:border-slate-800">
+          <div class="text-[10px] text-slate-400">外資台指淨 OI</div>
+          <div class="font-bold ${twCls(latest.txForeignOiNet)}">${fmtNum(latest.txForeignOiNet, "口")}</div>
+        </div>
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2 border border-slate-200/70 dark:border-slate-800">
+          <div class="text-[10px] text-slate-400">小台 / 微台散戶比</div>
+          <div class="font-bold ${twCls(latest.mtxRetailRatio)}">${fmtPct(latest.mtxRetailRatio)}</div>
+          <div class="text-[10px] ${twCls(latest.tmfRetailRatio)}">微台 ${fmtPct(latest.tmfRetailRatio)}</div>
+        </div>
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2 border border-slate-200/70 dark:border-slate-800">
+          <div class="text-[10px] text-slate-400">十大特法近月淨額</div>
+          <div class="font-bold ${twCls(latest.top10SpecNearNet)}">${fmtNum(latest.top10SpecNearNet, "口")}</div>
+        </div>
+      </div>
+      ${trend.length ? `<div class="overflow-x-auto scroll-thin"><table class="w-full text-[11px] font-mono text-left border-collapse"><thead><tr class="text-slate-400 border-b border-slate-200 dark:border-slate-800"><th class="py-1">日期</th><th class="py-1 text-right">外資OI</th><th class="py-1 text-right">小台散戶比</th><th class="py-1 text-right">微台散戶比</th><th class="py-1 text-right">十大特法</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">${trend.map((r) => `<tr><td class="py-1 text-slate-500">${esc(r.date)}</td><td class="py-1 text-right ${twCls(r.txForeignOiNet)}">${fmtNum(r.txForeignOiNet)}</td><td class="py-1 text-right ${twCls(r.mtxRetailRatio)}">${fmtPct(r.mtxRetailRatio)}</td><td class="py-1 text-right ${twCls(r.tmfRetailRatio)}">${fmtPct(r.tmfRetailRatio)}</td><td class="py-1 text-right ${twCls(r.top10SpecNearNet)}">${fmtNum(r.top10SpecNearNet)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    `;
+  }
+
+  function renderSblTracker() {
+    const box = document.getElementById("sblTrackerBox");
+    if (!box) return;
+    const sbl = state.trackB?.sbl_tracker;
+    if (!sbl) {
+      box.innerHTML = `
+        <div>
+          <h3 class="text-sm font-bold">借券追蹤累積進度（SBL Daily Snapshot）</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">每日唯讀擷取主站借券餘額與借券賣出快照累積中，滿 20 日後開啟趨勢比較。</p>
+        </div>`;
+      return;
+    }
+    const target = sbl.unlock_target_days || 20;
+    const pct = Math.min(100, Math.round(((sbl.days_count || 0) / target) * 100));
+    const incTop = (sbl.top_sbl_increase || []).slice(0, 4);
+    const covTop = (sbl.top_sbl_cover || []).slice(0, 4);
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold">借券追蹤累積進度（SBL）</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">已累積 <strong>${sbl.days_count || 0} / ${target}</strong> 天（總樣本 ${(sbl.total_samples || 0).toLocaleString()} 筆${sbl.latest_date ? `｜最新 ${esc(sbl.latest_date)} 共 ${sbl.latest_stocks_count || 0} 檔` : ""}）</p>
+        </div>
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${sbl.ready ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" : "bg-amber-500/15 text-amber-600 dark:text-amber-300"}">${sbl.ready ? "樣本達標" : "誠實累積中"}</span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-sky-500" style="width:${pct}%"></div></div>
+      ${(incTop.length || covTop.length) ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2 border border-slate-200/70 dark:border-slate-800"><div class="font-sans font-semibold text-emerald-600 dark:text-emerald-400 mb-1">單日借券大增（偏空籌碼）</div>${incTop.length ? incTop.map((x) => `<div class="flex justify-between"><span>${esc(x.code)} ${esc(x.name)}</span><strong class="tw-down">+${Number(x.sbl_chg).toLocaleString()}</strong></div>`).join("") : "<div class='text-slate-400'>無資料</div>"}</div>
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2 border border-slate-200/70 dark:border-slate-800"><div class="font-sans font-semibold text-rose-600 dark:text-rose-400 mb-1">單日借券大減（回補訊號）</div>${covTop.length ? covTop.map((x) => `<div class="flex justify-between"><span>${esc(x.code)} ${esc(x.name)}</span><strong class="tw-up">${Number(x.sbl_chg).toLocaleString()}</strong></div>`).join("") : "<div class='text-slate-400'>無資料</div>"}</div>
+      </div>` : `<div class="text-xs text-slate-400">尚未擷取到借券快照（主站連線恢復後將於每日盤後自動累積）。</div>`}
+    `;
+  }
+
   function renderTrackB() {
     const b = state.trackB;
     if (!b) return;
@@ -1265,11 +1709,35 @@
       </div>
     `;
 
+    renderDerivativesEnv();
+    renderSblTracker();
     renderLimitUpBrokerCompare();
+    renderBrokerSortPills();
     renderBrokerRolePills();
     renderBrokerTable();
     renderTdcc();
     renderCobuyAndEvents();
+  }
+
+  function renderBrokerSortPills() {
+    const wrap = document.getElementById("brokerSortPills");
+    if (!wrap) return;
+    const opts = [
+      { key: "t5_alpha", label: "T+5 超額 Alpha" },
+      { key: "t5_ret", label: "T+5 絕對報酬" },
+      { key: "buy_events", label: "買超樣本" },
+    ];
+    wrap.innerHTML = opts.map((o) => {
+      const cls = state.brokerSortBy === o.key
+        ? "px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
+        : "px-2.5 py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400";
+      return `<button type="button" data-bsort="${o.key}" class="${cls} transition">${o.label}</button>`;
+    }).join("");
+    wrap.querySelectorAll("button[data-bsort]").forEach((btn) => btn.addEventListener("click", () => {
+      state.brokerSortBy = btn.getAttribute("data-bsort");
+      renderBrokerSortPills();
+      renderBrokerTable();
+    }));
   }
 
   function renderLimitUpBrokerCompare() {
@@ -1368,23 +1836,25 @@
     const rawList = (state.excludeEtf && b.brokers_no_etf) ? b.brokers_no_etf : (b.brokers || []);
     const q = state.brokerQuery.trim().toLowerCase();
     const roleF = state.brokerRoleFilter;
-    const list = rawList.filter((x) => {
+    const filtered = rawList.filter((x) => {
       if (roleF !== "全部" && x.role !== roleF) return false;
       if (q && !`${x.name} ${x.role} ${x.grade_label || ""} ${x.hq || ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
+    const list = sortBrokers(filtered, state.brokerSortBy);
 
     const tbody = document.getElementById("brokerTableBody");
-    if (!list.length) { tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">尚無符合條件之 VIP 分點統計</td></tr>`; return; }
+    if (!list.length) { tbody.innerHTML = `<tr><td colspan="11" class="py-6 text-center text-slate-400">尚無符合條件之 VIP 分點統計</td></tr>`; return; }
 
     tbody.innerHTML = list.map((br) => {
       const codeStr = (br.hq || br.b) ? `<span class="text-[11px] font-mono text-slate-400 ml-1">${esc(br.hq)}-${esc(br.b)}</span>` : "";
       const dumpCls = br.reverse_dump_pct !== null && br.reverse_dump_pct >= 55 ? "text-amber-600 dark:text-amber-400 font-bold" : "";
       const isExp = state.expandedBroker === br.name;
       const buys = br.latest_buys || [];
+      const alphaVal = br.t5_alpha_pct ?? br.alpha_pct;
       const detailRow = isExp ? `
         <tr class="bg-slate-50/90 dark:bg-slate-950/60">
-          <td colspan="9" class="px-4 py-3 text-xs">
+          <td colspan="11" class="px-4 py-3 text-xs">
             <div class="font-semibold text-slate-600 dark:text-slate-300 mb-2">最新一日焦點買超（${state.excludeEtf ? "已排除 ETF" : "含 ETF"}）：</div>
             <div class="flex flex-wrap gap-2">
               ${buys.length ? buys.map((x) => `<span class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono">${esc(x.code)} ${esc(x.name)} <strong class="tw-up">+${Number(x.net).toLocaleString()}張</strong></span>`).join("") : "<span class='text-slate-400'>無買超紀錄</span>"}
@@ -1395,7 +1865,7 @@
       return `
         <tr data-bname="${esc(br.name)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
           <td class="py-2.5 px-2 font-semibold whitespace-nowrap">${isExp ? "▾" : "▸"} ${esc(br.name)}${codeStr}</td>
-          <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800">${esc(br.role)}</span></td>
+          <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 whitespace-nowrap">${esc(br.role)}</span></td>
           <td class="py-2.5 px-2 text-center">${gradeBadgeHtml(br.grade_code, br.grade_label)}</td>
           <td class="py-2.5 px-2 font-mono text-right">${br.buy_events} 筆 <span class="text-slate-400 text-[11px]">/ ${br.active_days ?? "—"}天</span></td>
           <td class="py-2.5 px-2 font-mono text-right ${dumpCls}">${fmtRate(br.reverse_dump_pct)}</td>
@@ -1403,6 +1873,8 @@
           <td class="py-2.5 px-2 font-mono font-bold text-right ${twCls(br.t1_avg_ret)}">${fmtPct(br.t1_avg_ret)}</td>
           <td class="py-2.5 px-2 font-mono font-bold text-right ${twCls(br.t3_avg_ret)}">${fmtPct(br.t3_avg_ret)}</td>
           <td class="py-2.5 px-2 font-mono font-bold text-right ${twCls(br.t5_avg_ret)}">${fmtPct(br.t5_avg_ret)}</td>
+          <td class="py-2.5 px-2 font-mono font-bold text-right ${twCls(alphaVal)}">${fmtPct(alphaVal)}</td>
+          <td class="py-2.5 px-2 font-mono text-right">${fmtRate(br.beat_market_rate)}</td>
         </tr>
         ${detailRow}
       `;
@@ -1553,6 +2025,11 @@
     formatTradeReasonHtml,
     decodeSandboxRows,
     normalizeYearlyRow,
+    statGradeBadgeHtml,
+    computePortfolioWeights,
+    selectLowCorrPack,
+    calcPortfolioStats,
+    sortBrokers,
     _getState: () => state,
   };
 })();

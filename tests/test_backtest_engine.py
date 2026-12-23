@@ -923,7 +923,7 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(bench_ret[dates[1]], 0.0)
 
     def test_v43_all_14_strategies_exclude_etf_and_reject_over_10_5_pct_jump_and_rank_by_value(self) -> None:
-        """v4.3: 全 14 組策略必排除 00* ETF、攔截 >10.5% 異常跳空，且籌碼策略依法人買超金額排序。"""
+        """v4.3/v5.0: 全 16 組策略必排除 00* ETF、攔截 >10.5% 異常跳空，且籌碼策略依法人買超金額排序。"""
         dates = make_dates(25)
         mkt: dict[str, dict[str, dict]] = {}
         for i, dt in enumerate(dates):
@@ -952,7 +952,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             mkt[dt] = day_d
 
         sigs, _ = run_backtest.precompute_signals_and_sandbox(dates, mkt, self.cfg)
-        self.assertEqual(len(sigs), 14)
+        self.assertEqual(len(sigs), 16)
         for sid, by_dt in sigs.items():
             for dt, arr in by_dt.items():
                 codes = [c for c, _ in arr]
@@ -1405,6 +1405,313 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(sb_doc["total_signals"], 7200)
         self.assertEqual(len(sb_doc["rows"]), 7200)
         self.assertEqual(sb_doc["date_range"], [d90[0], d90[-1]])
+
+    # ==================== v5.0 法人自營交易室級量化研究站 ====================
+
+    def test_v50_rs_rating_zero_lookahead_etf_excluded_and_corp_action_neutral(self) -> None:
+        """v5.0: RS Rating (1–99) 嚴格零前視、排除 00* ETF、除權息不扭曲排名。"""
+        dates = make_dates(75)
+        mkt: dict[str, dict[str, dict]] = {}
+        for i, dt in enumerate(dates):
+            # 2301 穩定強勢上漲 (+0.4%/day)，2302 橫盤，2303 弱勢下跌 (-0.3%/day)
+            # 2304 於第 65 天除息 10 元（除息前 100 -> 除息後 90，實質不跌）
+            # 0050 ETF 必排除
+            c1 = 100.0 * (1.004 ** i)
+            c2 = 100.0
+            c3 = 100.0 * (0.997 ** i)
+            c4 = 100.0 if i < 65 else 90.0
+            c_etf = 100.0 * (1.01 ** i)
+            mkt[dt] = {
+                "2301": make_bar("2301", c1, c1 * 1.005, c1 * 0.995, c1, vol=2000),
+                "2302": make_bar("2302", c2, c2 * 1.005, c2 * 0.995, c2, vol=2000),
+                "2303": make_bar("2303", c3, c3 * 1.005, c3 * 0.995, c3, vol=2000),
+                "2304": make_bar("2304", c4, c4 * 1.005, c4 * 0.995, c4, vol=2000),
+                "0050": make_bar("0050", c_etf, c_etf * 1.005, c_etf * 0.995, c_etf, vol=5000),
+            }
+        ca = {(dates[65], "2304"): [{
+            "date": dates[65], "code": "2304", "market": "TWSE", "type": "ex_dividend",
+            "cash_div": 10.0, "stock_div": 0.0, "pre_close": 100.0, "ref_price": 90.0, "exchange_ratio": 1.0,
+        }]}
+        rs_base = run_backtest.precompute_rs_rating_table(dates, mkt, corp_actions=ca)
+        day_check = dates[66]
+        self.assertIn(day_check, rs_base)
+        self.assertNotIn("0050", rs_base[day_check])
+        self.assertEqual(rs_base[day_check]["2301"], 99)
+        self.assertEqual(rs_base[day_check]["2303"], 1)
+        # 除息 10 元的 2304 與橫盤 2302 實質報酬皆為 0%，排名必相等且遠高於弱勢 2303
+        self.assertEqual(rs_base[day_check]["2304"], rs_base[day_check]["2302"])
+        self.assertGreater(rs_base[day_check]["2304"], rs_base[day_check]["2303"])
+        for code, val in rs_base[day_check].items():
+            self.assertIsInstance(val, int)
+            self.assertGreaterEqual(val, 1)
+            self.assertLessEqual(val, 99)
+
+        # 零前視驗證：大幅竄改第 67 天以後的價格，不得改變第 66 天的 RS 評級
+        mkt_mut = {d: {k: dict(v) for k, v in mkt[d].items()} for d in dates}
+        for i in range(67, len(dates)):
+            mkt_mut[dates[i]]["2301"]["c"] = 10.0
+            mkt_mut[dates[i]]["2303"]["c"] = 500.0
+        rs_mut = run_backtest.precompute_rs_rating_table(dates, mkt_mut, corp_actions=ca)
+        self.assertEqual(rs_mut[day_check], rs_base[day_check])
+
+    def test_v50_rs_leader_breakout_and_rs_pullback_inst_filters(self) -> None:
+        """v5.0: rs_leader_breakout 與 rs_pullback_inst 須過濾 ETF、當沖過熱與乖離過高，並按法人買超金額排序。"""
+        dates = make_dates(70)
+        mkt: dict[str, dict[str, dict]] = {}
+        # 建立 25 檔背景股票讓 RS 百分位可達 >= 90
+        for i, dt in enumerate(dates):
+            day_d: dict[str, dict] = {}
+            for k in range(25):
+                code = f"{1100 + k}"
+                px = 50.0 * (1.0 - 0.001 * (k + 1) * (i / 69.0))
+                b = make_bar(code, px, px * 1.005, px * 0.995, px, vol=1000)
+                b.update({"f": 0, "t": 0, "d": 0, "inst": 0, "dt_lots": 0, "dt_ratio": 0.0})
+                day_d[code] = b
+
+            # 2330: 強勢 RS 99、創 20 日高、爆量 >= 1.5x 5MA、當沖 < 50%、法人買超金額大
+            if i < 65:
+                p_leader = 100.0 * (1.003 ** i)
+                b_lead = make_bar("2330", p_leader, p_leader * 1.005, p_leader * 0.995, p_leader, vol=1000)
+            else:
+                p_leader = 100.0 * (1.003 ** 64) * (1.02 if i == 65 else 1.021)
+                b_lead = make_bar("2330", p_leader * 0.97, p_leader * 1.002, p_leader * 0.968, p_leader, vol=2500 if i == 65 else 1000)
+            b_lead.update({"f": 500, "t": 200, "d": 50, "inst": 750, "dt_lots": 300, "dt_ratio": 12.0})
+            day_d["2330"] = b_lead
+
+            # 2331: 同樣強勢創高，但當沖比 60% (>= 50%)，必須被 rs_leader_breakout 攔截
+            b_hot = dict(b_lead)
+            b_hot.update({"code": "2331", "dt_lots": 1500, "dt_ratio": 60.0, "f": 900, "inst": 1150})
+            day_d["2331"] = b_hot
+
+            # 2454: RS 高但於第 65 天回測整理後收紅站穩 20MA 之上（乖離 < 8%），外資+投信買超 -> 觸發 rs_pullback_inst
+            if i < 60:
+                p_pb = 100.0 * (1.003 ** i)
+                b_pb = make_bar("2454", p_pb, p_pb * 1.005, p_pb * 0.995, p_pb, vol=1500)
+            elif i < 65:
+                # 稍微回檔貼近 20MA
+                p_pb = 100.0 * (1.003 ** 59) * (1.0 - 0.004 * (i - 59))
+                b_pb = make_bar("2454", p_pb * 1.005, p_pb * 1.008, p_pb * 0.995, p_pb, vol=1200)
+            elif i == 65:
+                p_pb = 100.0 * (1.003 ** 59) * 0.995
+                b_pb = make_bar("2454", p_pb * 0.985, p_pb * 1.002, p_pb * 0.982, p_pb, vol=1600)
+            else:
+                p_pb = 100.0 * (1.003 ** 59) * 0.998
+                b_pb = make_bar("2454", p_pb, p_pb * 1.005, p_pb * 0.995, p_pb, vol=1200)
+            b_pb.update({"f": 300, "t": 150, "d": -20, "inst": 430, "dt_lots": 100, "dt_ratio": 10.0})
+            day_d["2454"] = b_pb
+
+            # 0050: ETF 全條件滿足仍必排除
+            b_etf = dict(b_lead)
+            b_etf.update({"code": "0050", "f": 5000, "t": 1000, "inst": 6000})
+            day_d["0050"] = b_etf
+
+            mkt[dt] = day_d
+
+        rs_table = run_backtest.precompute_rs_rating_table(dates, mkt)
+        sigs, _ = run_backtest.precompute_signals_and_sandbox(dates, mkt, self.cfg, rs_table=rs_table)
+        lead_codes = [c for c, _ in sigs["rs_leader_breakout"].get(dates[65], [])]
+        pb_codes = [c for c, _ in sigs["rs_pullback_inst"].get(dates[65], [])]
+
+        self.assertIn("2330", lead_codes)
+        self.assertNotIn("2331", lead_codes)
+        self.assertNotIn("0050", lead_codes)
+        self.assertIn("2454", pb_codes)
+        self.assertNotIn("0050", pb_codes)
+
+    def test_v50_fdr_student_t_and_stat_grade_classification(self) -> None:
+        """v5.0: Student-t p-value、Benjamini-Hochberg FDR 單調性與誠實統計分級。"""
+        # df=100, t=0 -> p=1.0; |t| 越大 p 越小
+        self.assertAlmostEqual(run_backtest.student_t_two_sided_p(0.0, 100), 1.0, places=6)
+        p_small_t = run_backtest.student_t_two_sided_p(1.984, 100)
+        self.assertAlmostEqual(p_small_t, 0.05, delta=0.005)
+        self.assertLess(run_backtest.student_t_two_sided_p(4.0, 100), 0.001)
+
+        p_vals = [0.001, 0.04, 0.02, 0.80]
+        q_vals = run_backtest.benjamini_hochberg_fdr(p_vals)
+        self.assertEqual(len(q_vals), 4)
+        self.assertAlmostEqual(q_vals[0], 0.004, places=6)   # 0.001 * 4 / 1
+        self.assertAlmostEqual(q_vals[2], 0.04, places=6)    # 0.02 * 4 / 2
+        self.assertAlmostEqual(q_vals[1], 0.053333, places=5)  # 0.04 * 4 / 3
+        self.assertAlmostEqual(q_vals[3], 0.80, places=6)
+        # 單調性：排序後 q 值必非遞減
+        sorted_q = [q for _, q in sorted(zip(p_vals, q_vals))]
+        self.assertTrue(all(sorted_q[i] <= sorted_q[i + 1] + 1e-12 for i in range(len(sorted_q) - 1)))
+
+        self.assertEqual(run_backtest.classify_stat_grade(0.001, 0.01, 8.5, 1.2, 3.5, 80, 20), "robust")
+        self.assertEqual(run_backtest.classify_stat_grade(0.001, 0.01, -2.0, -0.5, 3.5, 80, 20), "pass")
+        self.assertEqual(run_backtest.classify_stat_grade(0.02, 0.08, 5.0, 0.8, 2.3, 80, 20), "borderline")
+        self.assertEqual(run_backtest.classify_stat_grade(0.001, 0.01, 5.0, 0.8, -3.5, 80, 20), "noise")
+        self.assertEqual(run_backtest.classify_stat_grade(0.001, 0.01, 5.0, 0.8, 3.5, 15, 5), "noise")
+
+    def test_v50_prop_desk_metrics_oos_capacity_slippage_and_regime_stats(self) -> None:
+        """v5.0: Sharpe/Sortino/Calmar/最長水下天數/連敗/曝險/換手/OOS 切分/胃納量/滑價壓力測試/多空歸因。"""
+        d_is = [(date(2024, 12, 1) + timedelta(days=i)).isoformat() for i in range(20)]
+        d_oos = [(date(2025, 1, 2) + timedelta(days=i)).isoformat() for i in range(20)]
+        dates = d_is + d_oos
+        mkt = {}
+        for i, dt in enumerate(dates):
+            px = 100.0 + i * 0.4
+            mkt[dt] = {"2330": make_bar("2330", px, px + 1.0, px - 0.5, px + 0.3, vol=1000)}
+        regime = {dt: ("多頭" if i < 20 else ("盤整" if i < 30 else "空頭")) for i, dt in enumerate(dates)}
+        sigs = {dates[0]: [("2330", 100.0)], dates[10]: [("2330", 100.0)], dates[22]: [("2330", 100.0)], dates[31]: [("2330", 100.0)]}
+        t5_table = run_backtest.precompute_turnover5_table(dates, mkt)
+
+        res = run_backtest.simulate_strategy(
+            dates, mkt, regime, {d: 0.0 for d in dates}, sigs,
+            horizon=5, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+            turnover5_table=t5_table,
+        )
+        for k in (
+            "sharpe", "sortino", "calmar", "profit_factor", "expectancy_pct",
+            "max_underwater_days", "max_consecutive_losses", "exposure_pct",
+            "annual_turnover", "oos_check", "capacity_est", "slippage_stress",
+            "regime_stats", "regime_advice", "p_value",
+        ):
+            self.assertIn(k, res, f"missing v5.0 field {k}")
+        self.assertGreaterEqual(res["max_underwater_days"], 0)
+        self.assertGreaterEqual(res["exposure_pct"], 0.0)
+        self.assertLessEqual(res["exposure_pct"], 100.0)
+        self.assertGreater(res["annual_turnover"], 0.0)
+
+        # OOS 切分邊界
+        oos = res["oos_check"]
+        self.assertEqual(oos["is_end_date"], "2024-12-31")
+        self.assertEqual(oos["oos_start_date"], "2025-01-01")
+        self.assertGreaterEqual(oos["is_trades"], 1)
+        self.assertGreaterEqual(oos["oos_trades"], 1)
+
+        # 胃納量：100~115 元 × 1000 張 ≈ 1.07 億元 × 2% ≈ 214 萬元
+        self.assertGreater(res["capacity_est"]["suggested_max_pos_wan"], 150.0)
+
+        # 滑價壓力測試：1.0x >= 1.5x >= 2.0x
+        sc = res["slippage_stress"]["scenarios"]
+        self.assertEqual([x["mult"] for x in sc], [1.0, 1.5, 2.0])
+        self.assertGreaterEqual(sc[0]["total_ret_pct"], sc[1]["total_ret_pct"])
+        self.assertGreaterEqual(sc[1]["total_ret_pct"], sc[2]["total_ret_pct"])
+        self.assertIsInstance(res["slippage_stress"]["positive_at_2x"], bool)
+
+        # 多空歸因同時具備 bull/sideways/bear 與 pnl_contrib_pct
+        for rk in ("bull", "sideways", "bear"):
+            self.assertIn(rk, res["regime_stats"])
+            self.assertIn("pnl_contrib_pct", res["regime_stats"][rk])
+
+    def test_v50_correlation_matrix_symmetry_and_scorecard_api_schema(self) -> None:
+        """v5.0: 相關係數矩陣必對稱且對角線嚴格為 1.0；strategy_scorecard_api 符合輕量 Schema。"""
+        sids = ["s1", "s2", "s3"]
+        drets = {
+            "s1": [1.0, -0.5, 2.0, -1.0, 0.5, 1.5, -0.2, 0.8],
+            "s2": [2.0, -1.0, 4.0, -2.0, 1.0, 3.0, -0.4, 1.6],
+            "s3": [-1.0, 0.5, -2.0, 1.0, -0.5, -1.5, 0.2, -0.8],
+        }
+        mat, vols = run_backtest.compute_correlation_matrix_and_vol(sids, drets)
+        for a in sids:
+            self.assertEqual(mat[a][a], 1.0)
+            self.assertGreater(vols[a], 0.0)
+            for b in sids:
+                self.assertEqual(mat[a][b], mat[b][a])
+        self.assertAlmostEqual(mat["s1"]["s2"], 1.0, places=3)
+        self.assertAlmostEqual(mat["s1"]["s3"], -1.0, places=3)
+
+        fake_full = {
+            "engine_version": "5.0",
+            "data_version": "2.0",
+            "generated_at": "2026-12-23 12:00",
+            "days_count": 100,
+            "date_range": ["2024-01-01", "2024-06-01"],
+            "benchmark_total_ret": 5.0,
+            "config": self.cfg,
+            "strategies": [{
+                "id": "rs_leader_breakout", "name": "RS 90+ 領漲創高", "group": "RS強勢", "tag": "t",
+                "limit_up_hindsight": False,
+                "horizons": {
+                    "T+5": {
+                        "total_ret_pct": 12.0, "cagr_pct": 8.0, "mdd_pct": -5.0, "sharpe": 1.3,
+                        "sortino": 1.9, "calmar": 1.6, "annual_alpha_pct": 4.2, "win_rate_pct": 55.0,
+                        "profit_factor": 1.6, "expectancy_pct": 0.9, "max_underwater_days": 30,
+                        "max_consecutive_losses": 3, "exposure_pct": 40.0, "annual_turnover": 12.0,
+                        "trades": 50, "t_stat": 2.8, "fdr_q": 0.02, "stat_grade": "robust",
+                        "oos_check": {"is_cagr": 7.0, "oos_cagr": 9.0, "oos_win_rate": 58.0, "oos_trades": 15, "oos_decay_ratio": 1.29},
+                        "capacity_est": {"suggested_max_pos_wan": 320.0},
+                        "slippage_stress": {"positive_at_2x": True},
+                        "regime_advice": "多空皆宜",
+                        "regime_stats": {"bull": {"trades": 30, "win_rate": 60.0, "avg_ret": 1.2, "pnl_contrib_pct": 70.0}},
+                    }
+                },
+            }],
+        }
+        api_doc = run_backtest.build_strategy_scorecard_api(fake_full)
+        self.assertEqual(api_doc["schema_version"], "5.0")
+        self.assertEqual(api_doc["strategy_count"], 1)
+        st = api_doc["strategies"]["rs_leader_breakout"]
+        for k in ("sharpe", "calmar", "fdr_q", "stat_grade", "oos_check", "suggested_max_pos_wan", "slippage_2x_positive", "regime_advice"):
+            self.assertIn(k, st)
+
+    def test_v50_track_b_alpha_missing_field_degradation_sbl_and_broker_api_schema(self) -> None:
+        """v5.0: 軌道 B 超額 Alpha、舊冷備份缺欄降級為 None、借券快照失敗略過與 broker_dna_api Schema。"""
+        # 舊冷備份無 macro / 無 stock_meta cols 不得報錯
+        legacy_day = {
+            "trade_date": "2026-12-01",
+            "stock_cols": ["code", "name", "mkt", "grp", "o", "h", "l", "c"],
+            "stocks": [["2330", "台積電", "TWSE", "", 100, 102, 99, 101]],
+            "brokers": {"branches": [{"name": "凱基-信義", "hq": "9200", "b": "9216", "role": "波段型分點", "buy": [["2330", "台積電", 500]], "sell": []}]},
+        }
+        compact_old = sync_archive.extract_compact_day(legacy_day)
+        self.assertTrue(all(v is None for v in compact_old["macro_env"].values()))
+        self.assertEqual(compact_old["stock_meta"], {})
+
+        # 新冷備份具備衍生品與 stock_meta 欄位
+        new_day = {
+            **legacy_day,
+            "stock_cols": ["code", "name", "mkt", "grp", "o", "h", "l", "c", "sector", "revYoy", "big400Pct", "big1000Pct", "vipCnt", "vipNet"],
+            "stocks": [["2330", "台積電", "TWSE", "", 100, 102, 99, 101, "半導體", 25.5, 88.2, 85.1, 3, 1200]],
+            "macro": {"day": {"taiex": 23000, "otc": 260}, "latest": {"txForeignOiNet": -35000, "mtxRetailRatio": 12.5, "tmfRetailRatio": 8.4, "top10SpecNearNet": -1200}},
+        }
+        compact_new = sync_archive.extract_compact_day(new_day)
+        self.assertEqual(compact_new["macro_env"]["taiex"], 23000.0)
+        self.assertEqual(compact_new["macro_env"]["txForeignOiNet"], -35000.0)
+        self.assertEqual(compact_new["stock_meta"]["2330"][0], "半導體")
+
+        # 計算分點超額 Alpha 與打敗大盤勝率
+        all_dates = make_dates(7)
+        merged_prices = {}
+        for i, dt in enumerate(all_dates):
+            # 大盤（2302 橫盤）報酬 0%，分點買進的 2330 自 T+1 開盤漲到 T+5 收盤 +5%
+            c_2330 = 100.0 if i <= 1 else (105.0 if i == 5 else 100.0 + i * 0.5)
+            merged_prices[dt] = {
+                "2330": ["台積電", 100.0, 106.0, 99.0, c_2330],
+                "2302": ["平盤股", 50.0, 50.0, 50.0, 50.0],
+            }
+        b_days = {all_dates[0]: {"branches": [{"name": "摩根大通", "hq": "8440", "b": "", "role": "外資券商", "buy": [["2330", "台積電", 900]], "sell": []}]}}
+        brokers, _ = sync_archive.compute_broker_dna([all_dates[0]], b_days, all_dates, merged_prices, exclude_etf=True)
+        self.assertEqual(len(brokers), 1)
+        b0 = brokers[0]
+        self.assertGreater(b0["t5_alpha_pct"], 0.0)
+        self.assertEqual(b0["beat_market_rate"], 100.0)
+
+        # fetch_sbl_snapshot 失敗優雅略過
+        bad_session = unittest.mock.MagicMock()
+        bad_session.get.side_effect = RuntimeError("timeout")
+        s_dt, s_map = sync_archive.fetch_sbl_snapshot(bad_session)
+        self.assertIsNone(s_dt)
+        self.assertIsNone(s_map)
+
+        # build_derivatives_env_summary & build_sbl_summary & build_broker_dna_api
+        env_sum = sync_archive.build_derivatives_env_summary({"2026-12-01": compact_old, "2026-12-02": compact_new})
+        self.assertEqual(env_sum["days_count"], 1)
+        self.assertEqual(env_sum["field_coverage"]["taiex"], 1)
+        sbl_sum = sync_archive.build_sbl_summary({"days": {"2026-12-02": {"2330": ["台積電", 5000, 300, 100, 50]}}})
+        self.assertEqual(sbl_sum["days_count"], 1)
+        self.assertEqual(sbl_sum["top_sbl_increase"][0]["code"], "2330")
+
+        report = {
+            "generated_at": "2026-12-23 12:00", "days_count": 30, "broker_count": 1, "sample_warning": False,
+            "brokers_no_etf": brokers,
+        }
+        b_api = sync_archive.build_broker_dna_api(report)
+        self.assertEqual(b_api["schema_version"], "5.0")
+        b_entry = b_api["brokers"]["摩根大通"]
+        for k in ("style_tag", "t5_avg_ret", "t5_alpha_pct", "alpha_pct", "beat_market_rate"):
+            self.assertIn(k, b_entry)
 
 
 if __name__ == "__main__":
