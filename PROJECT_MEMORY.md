@@ -21,13 +21,13 @@
 - `data/archive_sync/daily_cache.json.gz`：主站每日冷備份精簡快取。
 - `data/archive_sync/broker_history.json.gz`：由 `backfill_brokers.py` 往回追溯的歷史分點買賣超（與 `daily_cache` 合併計算，互不覆蓋）。
 - `data/archive_sync/tdcc_cache.json.gz`：主站每週集保（TDCC）精簡快取。
-- `data/results/summary.json`：軌道 A 12 組策略報表（含 `engine_version: "3.9"`、`horizons` 100 萬整張、`horizons_10m` 1,000 萬整張、`horizons_research` 零股等額三口徑、`impact_capped`、`raw_avg_ret_pct`／`est_friction_drag_pct` 損益歸因、MTM 淨值、期末未平倉清單、Walk-Forward、大盤濾網與 `portfolio.strategy_daily_rets_by_mode` 三口徑混搭序列）。
+- `data/results/summary.json`：軌道 A 14 組策略報表（含 `engine_version: "4.3"`、`horizons` 100 萬整張、`horizons_10m` 1,000 萬整張、`horizons_research` 零股等額三口徑 × 固定／移動停利／7-10-5 × 無濾網／空手濾網共 18 組變體、`yearly_stats` 2022～2026 逐年成績單、`impact_capped`、`raw_avg_ret_pct`／`est_friction_drag_pct` 損益歸因、MTM 淨值、期末未平倉清單、Walk-Forward、大盤濾網與 `portfolio.strategy_daily_rets_by_mode` 三口徑混搭序列）。
 - `data/results/sandbox_pool.json`：最近 90 個交易日高流動性股池特徵。
 - `data/results/track_b.json` & `data/results/broker_dna_api.json`：軌道 B 動態分點 DNA 評級（含 `active_days` 與每日公開前 15 名範圍揭露）、集保、事件研究與 ETF 折溢價。
 
 ## 4. 三大自動化排程、單元測試與共用防衝突鎖（`tw-lab-data-lock`）
-- 三支工作流程皆在跑回測／同步前自動執行 `python -m unittest discover -s tests -v`（14 項核心會計與資料規則測試），確保永不回歸；推送皆採安全 `git pull --rebase --autostash origin main` 重試（不強制 `-X ours`）。
-- `backfill.yml`（軌道 A 兩年衝刺回補與自癒）：每 3 小時自動補 22 個交易日（優先修補歷史殘缺日，再往前補滿 **1,825 日曆天／5 年跨多空週期**）；補滿且無殘缺日自動煞車。
+- 三支工作流程皆在跑回測／同步前自動執行 `py_compile`、`python -m unittest discover -s tests -v`（44 項核心會計與資料規則測試）、`node --check assets/app.js` 與 `node tests/test_frontend.mjs`（16 項前端完整性與計算測試），確保永不回歸；推送皆採安全 `git pull --rebase --autostash origin main` 重試（不強制 `-X ours`）。
+- `backfill.yml`（軌道 A 5 年衝刺回補、自癒與上櫃當沖補丁）：每 3 小時自動補 22 個交易日（優先修補歷史殘缺日與跨日上櫃價格突變日，再往前補滿 **1,825 日曆天／5 年跨多空週期**），並於主回補完成後自動執行 `--patch-tpex-dt --max-minutes 15` 輕量補齊上櫃當沖明細；補滿且無殘缺日自動煞車。
 - `backfill_brokers.yml`（軌道 B 分點歷史回補）：每 4 小時自動往回補 3 個交易日的全名單 VIP 分點（27 家），內建三組 MoneyDJ 券商鏡像（富邦 → 國泰 → JustData）自動切換，目標近 **45 個交易日**；補滿自動煞車。
 - `daily_lab.yml`（每日盤後同步）：週一至五台灣時間 22:00 自動收今日完整 16 欄行情（當日抓取截止門檻 21:00，避免盤後尚未公布 T86 時寫入殘缺資料）→ 同步主站冷備份與集保 → 重跑全套三口徑回測。
 
@@ -75,3 +75,12 @@
   - **修復 `7-10-5` 模式複利滾雪球失真（如漲停策略滾出 +7,999% 並單筆狂買 573 張小型股）**：`r7105` 模式單檔預算升級為**固定基準本金上限（`min(cur_eq_now, initial_capital) / max_pos`）**，獲利落袋不無限放大單筆部位，虧損仍隨淨值縮倉保護本金。
   - **新增「含鎖板偏差」警示標章與「盤中鎖板成功率」即時壓力測試滑桿**：為兩支收盤鎖漲停策略（`底部放量首根漲停`、`高人氣鎖漲停`）標註 `limit_up_hindsight`；深檢頁於 `7-10-5` 模式下自動顯示盤中鎖板成功率滑桿（30%～100%、預設 65%，失敗假突破以 `-2%` 停損＋摩擦成本計），即時算出「含試錯實戰預期均報酬」與「損益兩平所需鎖板成功率」。
   - 單元測試擴充至 **31 項全數通過**。
+- **v4.3（2026-12-23）**：**數據真相止血＋4 倍加速＋前端測試護欄＋5 年逐年成績單**
+  - **補齊前端零依賴測試護欄（`tests/test_frontend.mjs`，16 項）與 CI 檢查**：覆蓋 HTML 無重複 ID、`getElementById()` 完整性、隱私與紅線稽核、版本同步、滑桿效能防呆與核心計算測試；3 支 `.github/workflows/*.yml` 皆補上 `actions/setup-node@v4`、`py_compile`、`node --check assets/app.js` 與 `node tests/test_frontend.mjs`。
+  - **P0-1 封堵上櫃時空穿越毒資料**：移除失效的 `stk_quote_result.php` fallback；所有 TWSE/TPEx 抓取強制比對回傳日期 `resp_date == dt`；擴充 `is_day_incomplete()` 納入上櫃檔數／法人／融資檢核，並新增 `detect_cross_day_tpex_anomalies()` 跨日上櫃價格突變偵測（精準攔截 23 天污染日＋8 天籌碼歸零日，零誤判夾層正常日）；`run_backtest.py` 補上 `abs(pct) > 10.5` 訊號防呆與同日重複代號去重（量較大者優先，平手保留 TWSE）。
+  - **P0-4 修復上櫃當沖全歸零與輕量單欄補丁**：`fetch_tpex_daytrade()` 改採 `POST https://www.tpex.org.tw/www/zh-tw/intraday/stat`（`type=Daily`、核對日期、動態讀取 `tables[1]` 個股明細 ÷1000 轉張）；新增 `--patch-tpex-dt` 每日僅打 1 支 API 補寫第 15/16 欄（不動 TWSE 與其他欄位），並串接至 `backfill.yml` 自動補滿後煞車。
+  - **P0-2 消除大盤基準與多空環境前視偏差**：`build_market_regime_and_benchmark()` 改採前一日成交量 `>= 300` 張且排除 `00*` ETF，還原真實 5 年基準與 2022 空頭環境。
+  - **P0-3 清除 ETF 污染與輕微前視**：全 14 組策略統一排除 `00*` ETF；8 組籌碼波段策略排序分數改採「法人買超金額（張數 × 收盤價）」；`T+1` 開盤進場的 3% 成交額上限改用前一日成交額。
+  - **P1-2 運算加速 ＋ 2022～2026 逐年多空成績單 ＋ 前端與軌道 B 修補**：`main()` 頂層一次性 `precompute_ma5_table()` 消除 `r7105` 420 次重複計算；新增 `yearly_stats`（排除不足 20 日的零星年份如 2021-12）並於深檢頁顯示 RWD 逐年對照表；修復混搭室單策略平均 MDD 固定對照 `fixed` 無濾網 `T+5`、未平倉零股顯示 `XXX股`、散佈圖套用 `rankGroupFilter`、熱力圖固定基準提示、鎖板成功率滑桿僅限 `limit_up_hindsight` 策略顯示且滑桿拖曳改呼 `renderDeepCostAndTrades()` 不重建 Chart.js、8 張風控卡 `lg:grid-cols-4`、沙盒空輸入防呆、同步更新 `assets/demo_bundle.js`；修復 `sync_archive.py` `SWING_KEY_BRANCHES` 相容有無連字號與鎖漲停 `c0 >= h0 * 0.995`／`< 0.105` 防呆。
+  - 自動化測試擴充至 **Python 44 項 ＋ 前端 16 項全數通過**。
+

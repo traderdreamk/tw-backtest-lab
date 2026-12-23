@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.2 交易之路 7-10-5 實戰版) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v4.3 數據真相止血＋5年逐年成績單) */
 (function () {
   "use strict";
 
@@ -41,6 +41,21 @@
   function twCls(v) {
     if (v === null || v === undefined || Number.isNaN(Number(v)) || Number(v) === 0) return "tw-flat";
     return Number(v) > 0 ? "tw-up" : "tw-down";
+  }
+  function formatPositionQty(shares) {
+    const s = Math.max(0, Math.round(Number(shares) || 0));
+    if (s < 1000) return `${s.toLocaleString()}股`;
+    if (s % 1000 === 0) return `${s / 1000}張`;
+    return `${s.toLocaleString()}股`;
+  }
+  function parseOptionalNum(raw, fallback) {
+    const s = String(raw ?? "").trim();
+    if (s === "") return fallback;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : fallback;
+  }
+  function isLimitUpHindsightStrat(strat) {
+    return Boolean(strat && (strat.limit_up_hindsight || strat.id === "main_first_limit" || strat.id === "main_all_limit"));
   }
 
   /* ---------------- 主題切換 ---------------- */
@@ -112,7 +127,11 @@
       const targetDays = a.data_health?.target_days || 1220;
       const daysCount = a.data_health?.days_count || a.days_count || 0;
       const pct = Math.min(100, +(daysCount / targetDays * 100).toFixed(1));
-      const oneYrDone = daysCount >= 490 ? "（已補滿 2 年，持續往 5 年跨多空 2022–2026 回補）" : (daysCount >= 245 ? "（已突破 1 年門檻，持續自動回補）" : "（自動分批回補中）");
+      const progressNote = daysCount >= 1200
+        ? "（已達 5 年跨多空 2022–2026 基準，每日盤後持續更新）"
+        : (daysCount >= 490
+          ? "（已突破 2 年，持續往 5 年跨多空 2022–2026 回補）"
+          : (daysCount >= 245 ? "（已突破 1 年門檻，持續自動回補）" : "（自動分批回補中）"));
       const extraCnt = a.data_health?.extra_days_count || 0;
       const rng = a.date_range?.length === 2 ? `${a.date_range[0]} ～ ${a.date_range[1]}` : "—";
       const bench = typeof a.benchmark_total_ret === "number" ? ` · 全市場等權重基準 ${fmtPct(a.benchmark_total_ret)}` : "";
@@ -120,12 +139,12 @@
       metaEl.textContent = `更新時間：${a.generated_at}`;
       healthEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between text-[11px] opacity-85">
-          <span>5 年跨多空自動回補進度：<strong>${pct}%</strong> ${oneYrDone}</span>
+          <span>5 年跨多空自動回補進度：<strong>${pct}%</strong> ${progressNote}</span>
           <span>含融資/當沖進階欄位：<strong>${extraCnt}</strong> 天</span>
         </div>
         <div class="relative w-full h-1.5 rounded-full bg-emerald-900/15 dark:bg-emerald-950 overflow-hidden">
           <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pct}%"></div>
-          <div class="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-300/70" style="left:50%" title="1年里程碑 (245交易日)"></div>
+          <div class="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-300/70" style="left:50%" title="2.5年里程碑 (610交易日)"></div>
         </div>
       `;
     }
@@ -155,46 +174,55 @@
     if (tab === "port") renderPortfolio();
   }
 
-  function getStratHorizonRes(s, horizonKey) {
-    const f = state.useRegimeFilter;
+  function getStratHorizonRes(s, horizonKey, opts = state) {
+    const f = Boolean(opts.useRegimeFilter);
+    const exitMode = opts.exitMode || "fixed";
+    const sizingMode = opts.sizingMode || "whole_lot";
     const pick = (kFiltered, kRaw) => {
       if (f && s[kFiltered] && s[kFiltered][horizonKey]) return s[kFiltered][horizonKey];
       if (s[kRaw] && s[kRaw][horizonKey]) return s[kRaw][horizonKey];
       return null;
     };
-    if (state.exitMode === "r7105") {
-      if (state.sizingMode === "whole_lot_10m") {
+    if (exitMode === "r7105") {
+      if (sizingMode === "whole_lot_10m") {
         const hit = pick("horizons_r7105_10m_filtered", "horizons_r7105_10m");
         if (hit) return hit;
       }
-      if (state.sizingMode === "research_equal") {
+      if (sizingMode === "research_equal") {
         const hit = pick("horizons_r7105_research_filtered", "horizons_r7105_research");
         if (hit) return hit;
       }
       const hit = pick("horizons_r7105_filtered", "horizons_r7105");
       if (hit) return hit;
     }
-    if (state.exitMode === "trailing") {
-      if (state.sizingMode === "whole_lot_10m") {
+    if (exitMode === "trailing") {
+      if (sizingMode === "whole_lot_10m") {
         const hit = pick("horizons_trailing_10m_filtered", "horizons_trailing_10m");
         if (hit) return hit;
       }
-      if (state.sizingMode === "research_equal") {
+      if (sizingMode === "research_equal") {
         const hit = pick("horizons_trailing_research_filtered", "horizons_trailing_research");
         if (hit) return hit;
       }
       const hit = pick("horizons_trailing_filtered", "horizons_trailing");
       if (hit) return hit;
     }
-    if (state.sizingMode === "whole_lot_10m") {
+    if (sizingMode === "whole_lot_10m") {
       const hit = pick("horizons_10m_filtered", "horizons_10m");
       if (hit) return hit;
     }
-    if (state.sizingMode === "research_equal") {
+    if (sizingMode === "research_equal") {
       const hit = pick("horizons_research_filtered", "horizons_research");
       if (hit) return hit;
     }
     return pick("horizons_filtered", "horizons");
+  }
+
+  function getFixedBaselineHorizonRes(s, horizonKey, sizingMode = state.sizingMode) {
+    if (!s) return null;
+    if (sizingMode === "whole_lot_10m" && s.horizons_10m?.[horizonKey]) return s.horizons_10m[horizonKey];
+    if (sizingMode === "research_equal" && s.horizons_research?.[horizonKey]) return s.horizons_research[horizonKey];
+    return s.horizons?.[horizonKey] || null;
   }
 
   function renderSizingPills() {
@@ -337,10 +365,12 @@
     const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(100, 116, 139, 0.12)";
     const textColor = isDark ? "#94a3b8" : "#475569";
 
-    const pts = state.trackA.strategies.map((s) => {
-      const r = getStratHorizonRes(s, state.rankHorizon);
-      return { x: r ? r.mdd_pct : 0, y: r ? r.total_ret_pct : 0, label: s.name };
-    });
+    const pts = state.trackA.strategies
+      .filter((s) => state.rankGroupFilter === "全部" || (s.group || "籌碼波段") === state.rankGroupFilter)
+      .map((s) => {
+        const r = getStratHorizonRes(s, state.rankHorizon);
+        return { x: r ? r.mdd_pct : 0, y: r ? r.total_ret_pct : 0, label: s.name };
+      });
 
     if (state.scatterChart) state.scatterChart.destroy();
     state.scatterChart = new Chart(canvas.getContext("2d"), {
@@ -365,19 +395,87 @@
   }
 
   /* ---------------- 分頁 2：單一策略深度檢驗 ---------------- */
-  function calcAdjustedTradeRet(t) {
+  function calcAdjustedTradeRet(t, feeDiscount = state.feeDiscount, slippagePct = state.slippagePct) {
     const baseFeePct = 0.1425 * 0.28 * 2;
-    const newFeePct = 0.1425 * (state.feeDiscount / 10) * 2;
+    const newFeePct = 0.1425 * (feeDiscount / 10) * 2;
     const baseSlipPct = 0.2 * 2;
-    const newSlipPct = state.slippagePct * 2;
+    const newSlipPct = slippagePct * 2;
     const taxPct = t.is_etf ? 0.1 : 0.3;
     if (typeof t.raw_ret === "number") return +(t.raw_ret - newFeePct - newSlipPct - taxPct).toFixed(2);
     return +(t.net_ret - ((newFeePct - baseFeePct) + (newSlipPct - baseSlipPct))).toFixed(2);
   }
 
+  function calcLockStressMetrics(avgRetPct, lockSuccessRate, singleRoundCost) {
+    const p = Math.max(0.05, Math.min(1.0, Number(lockSuccessRate) / 100));
+    const failLoss = -(2.0 + Number(singleRoundCost));
+    const baseWinAvg = typeof avgRetPct === "number" ? avgRetPct : 0;
+    const blendedAvg = +(p * baseWinAvg + (1 - p) * failLoss).toFixed(2);
+    const beRate = baseWinAvg > 0 ? Math.ceil((Math.abs(failLoss) / (baseWinAvg + Math.abs(failLoss))) * 100) : null;
+    const beStr = beRate !== null && beRate <= 100 ? `≥ ${beRate}%` : "無法兩平";
+    return { blendedAvg, beRate, beStr, failLoss: +failLoss.toFixed(3) };
+  }
+
   function getCurrentStrategy() {
     const list = state.trackA?.strategies || [];
     return list.find((s) => s.id === state.selectedStrategyId) || list[0];
+  }
+
+  function renderDeepCostAndTrades() {
+    const strat = getCurrentStrategy();
+    if (!strat) return;
+    const res = getStratHorizonRes(strat, state.selectedHorizon);
+    if (!res) return;
+
+    const singleRoundCost = (0.1425 * (state.feeDiscount / 10) * 2 + state.slippagePct * 2 + 0.3).toFixed(3);
+    const estAdjAvg = res.recent_trades?.length
+      ? (res.recent_trades.reduce((acc, t) => acc + calcAdjustedTradeRet(t), 0) / res.recent_trades.length).toFixed(2)
+      : "—";
+    const costEl = document.getElementById("costImpactSummary");
+    if (costEl) {
+      costEl.innerHTML = `
+        現股一買一賣總摩擦成本：<strong class="text-rose-500">${singleRoundCost}%</strong><br/>
+        近期明細調整後均報酬：<strong class="${twCls(estAdjAvg)}">${estAdjAvg === "—" ? "—" : fmtPct(estAdjAvg)}</strong>
+      `;
+    }
+    const lockWrap = document.getElementById("r7105LockStressWrap");
+    const lockBox = document.getElementById("lockRateImpactBox");
+    if (lockWrap && lockBox) {
+      if (state.exitMode === "r7105" && isLimitUpHindsightStrat(strat)) {
+        lockWrap.classList.remove("hidden");
+        const { blendedAvg, beStr } = calcLockStressMetrics(res.avg_ret_pct, state.lockSuccessRate, singleRoundCost);
+        lockBox.innerHTML = `
+          含試錯實戰預期均報：<strong class="${twCls(blendedAvg)}">${fmtPct(blendedAvg)}</strong><br/>
+          損益兩平鎖板率需：<strong class="text-amber-600 dark:text-amber-300">${beStr}</strong>
+        `;
+      } else {
+        lockWrap.classList.add("hidden");
+      }
+    }
+    renderTradesTable(res.recent_trades || []);
+  }
+
+  function renderYearlyStats(yearlyList) {
+    const tbody = document.getElementById("yearlyStatsBody");
+    if (!tbody) return;
+    if (!yearlyList || !yearlyList.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">待下一次 v4.3 回測重算後顯示 2022～2026 逐年多空成績單</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = yearlyList.map((y) => {
+      const excess = (typeof y.ret_pct === "number" && typeof y.bench_ret_pct === "number")
+        ? +(y.ret_pct - y.bench_ret_pct).toFixed(2)
+        : null;
+      return `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition font-mono">
+          <td class="py-2 px-2 font-bold text-slate-800 dark:text-slate-100">${esc(y.year)}</td>
+          <td class="py-2 px-2 text-right font-bold ${twCls(y.ret_pct)}">${fmtPct(y.ret_pct)}</td>
+          <td class="py-2 px-2 text-right ${twCls(y.bench_ret_pct)}">${fmtPct(y.bench_ret_pct)}</td>
+          <td class="py-2 px-2 text-right font-semibold ${twCls(excess)}">${fmtPct(excess)}</td>
+          <td class="py-2 px-2 text-right tw-down">${fmtPct(y.mdd_pct, false)}</td>
+          <td class="py-2 px-2 text-right text-slate-700 dark:text-slate-300">${y.trades} 筆 <span class="text-slate-400 text-[11px]">/ ${fmtRate(y.win_rate_pct)}</span></td>
+        </tr>
+      `;
+    }).join("");
   }
 
   function renderDeep() {
@@ -417,34 +515,6 @@
       <div><span class="font-semibold text-slate-800 dark:text-slate-100">策略條件：</span>${esc(strat.desc)}${esc(modeTag)}</div>
       <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200/80 dark:bg-slate-800">${esc(strat.tag)}</span>
     `;
-
-    const singleRoundCost = (0.1425 * (state.feeDiscount / 10) * 2 + state.slippagePct * 2 + 0.3).toFixed(3);
-    const estAdjAvg = res.recent_trades?.length
-      ? (res.recent_trades.reduce((acc, t) => acc + calcAdjustedTradeRet(t), 0) / res.recent_trades.length).toFixed(2)
-      : "—";
-    document.getElementById("costImpactSummary").innerHTML = `
-      現股一買一賣總摩擦成本：<strong class="text-rose-500">${singleRoundCost}%</strong><br/>
-      近期明細調整後均報酬：<strong class="${twCls(estAdjAvg)}">${estAdjAvg === "—" ? "—" : fmtPct(estAdjAvg)}</strong>
-    `;
-    const lockWrap = document.getElementById("r7105LockStressWrap");
-    const lockBox = document.getElementById("lockRateImpactBox");
-    if (lockWrap && lockBox) {
-      if (state.exitMode === "r7105") {
-        lockWrap.classList.remove("hidden");
-        const p = Math.max(0.05, Math.min(1.0, state.lockSuccessRate / 100));
-        const failLoss = -(2.0 + Number(singleRoundCost));
-        const baseWinAvg = typeof res.avg_ret_pct === "number" ? res.avg_ret_pct : 0;
-        const blendedAvg = +(p * baseWinAvg + (1 - p) * failLoss).toFixed(2);
-        const beRate = baseWinAvg > 0 ? Math.ceil((Math.abs(failLoss) / (baseWinAvg + Math.abs(failLoss))) * 100) : null;
-        const beStr = beRate !== null && beRate <= 100 ? `≥ ${beRate}%` : "無法兩平";
-        lockBox.innerHTML = `
-          含試錯實戰預期均報：<strong class="${twCls(blendedAvg)}">${fmtPct(blendedAvg)}</strong><br/>
-          損益兩平鎖板率需：<strong class="text-amber-600 dark:text-amber-300">${beStr}</strong>
-        `;
-      } else {
-        lockWrap.classList.add("hidden");
-      }
-    }
 
     const rDeepNotice = document.getElementById("r7105NoticeDeep");
     if (rDeepNotice) {
@@ -578,9 +648,10 @@
       trTitle.textContent = `近期模擬交易明細（最新 ${cnt || 20} 筆）`;
     }
 
+    renderYearlyStats(res.yearly_stats || []);
     renderOpenPositions(res.open_positions || []);
     renderHeatmap(strat.heatmap);
-    renderTradesTable(res.recent_trades || []);
+    renderDeepCostAndTrades();
     renderEquityChart();
   }
 
@@ -601,7 +672,7 @@
       <div class="flex flex-wrap gap-2 text-xs font-mono">
         ${openList.map((p) => `
           <div class="rounded-xl border border-sky-200/80 dark:border-sky-800 bg-white dark:bg-slate-900 px-3 py-1.5">
-            <strong>${esc(p.code)} ${esc(p.name)}</strong> (${Math.round((p.shares || 1000) / 1000)}張) · 進 ${Number(p.entry_px).toFixed(2)} → 現 ${Number(p.last_px).toFixed(2)}
+            <strong>${esc(p.code)} ${esc(p.name)}</strong> (${formatPositionQty(p.shares)}) · 進 ${Number(p.entry_px).toFixed(2)} → 現 ${Number(p.last_px).toFixed(2)}
             <span class="ml-1 font-bold ${twCls(p.unrealized_pct)}">${fmtPct(p.unrealized_pct)}</span>
           </div>
         `).join("")}
@@ -777,7 +848,7 @@
     const avgSingleMdd = selectedIds.length
       ? +(selectedIds.reduce((s, id) => {
           const st = a.strategies.find((x) => x.id === id);
-          return s + (getStratHorizonRes(st, "T+5")?.mdd_pct || 0);
+          return s + (getFixedBaselineHorizonRes(st, "T+5", state.sizingMode)?.mdd_pct || 0);
         }, 0) / selectedIds.length).toFixed(2)
       : 0;
 
@@ -841,14 +912,14 @@
   function runSandbox() {
     const sb = state.sandbox;
     if (!sb?.rows) return;
-    const minF = Number(document.getElementById("sbForeign").value) || 0;
-    const minT = Number(document.getElementById("sbTrust").value) || 0;
-    const minVol = Number(document.getElementById("sbVol").value) || 0;
-    const minVr5 = Number(document.getElementById("sbVr5").value) || 0;
-    const pctMin = Number(document.getElementById("sbPctMin").value);
-    const pctMax = Number(document.getElementById("sbPctMax").value);
-    const mbMax = Number(document.getElementById("sbMbMax").value);
-    const dtMax = Number(document.getElementById("sbDtMax").value);
+    const minF = parseOptionalNum(document.getElementById("sbForeign").value, -999999);
+    const minT = parseOptionalNum(document.getElementById("sbTrust").value, -999999);
+    const minVol = parseOptionalNum(document.getElementById("sbVol").value, 0);
+    const minVr5 = parseOptionalNum(document.getElementById("sbVr5").value, 0);
+    const pctMin = parseOptionalNum(document.getElementById("sbPctMin").value, -100);
+    const pctMax = parseOptionalNum(document.getElementById("sbPctMax").value, 100);
+    const mbMax = parseOptionalNum(document.getElementById("sbMbMax").value, 999999999);
+    const dtMax = parseOptionalNum(document.getElementById("sbDtMax").value, 100);
     const horizonKey = document.getElementById("sbHorizon").value;
     const aboveMa20 = document.getElementById("sbAboveMa20").checked;
     const noEtf = document.getElementById("sbNoEtf").checked;
@@ -1180,7 +1251,7 @@
       state.slippagePct = Number(slipSlider.value);
       document.getElementById("feeDiscVal").textContent = `${state.feeDiscount.toFixed(1)} 折`;
       document.getElementById("slipVal").textContent = `${state.slippagePct.toFixed(2)}%`;
-      renderDeep();
+      renderDeepCostAndTrades();
       runSandbox();
     };
     feeSlider?.addEventListener("input", updateCost);
@@ -1190,7 +1261,7 @@
       state.lockSuccessRate = Number(lockSlider.value);
       const lv = document.getElementById("lockRateVal");
       if (lv) lv.textContent = `${state.lockSuccessRate}%`;
-      renderDeep();
+      renderDeepCostAndTrades();
     });
     document.getElementById("resetCostBtn")?.addEventListener("click", () => {
       feeSlider.value = "2.8"; slipSlider.value = "0.2";
@@ -1220,4 +1291,14 @@
     setTab("rank");
     initData();
   });
+
+  globalThis.__TW_LAB_TEST_API__ = {
+    calcAdjustedTradeRet,
+    calcLockStressMetrics,
+    getStratHorizonRes,
+    getFixedBaselineHorizonRes,
+    formatPositionQty,
+    parseOptionalNum,
+    isLimitUpHindsightStrat,
+  };
 })();

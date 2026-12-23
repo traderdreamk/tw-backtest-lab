@@ -312,17 +312,21 @@ class TestBacktestEngineV40(unittest.TestCase):
 
     def test_v38_self_healing_detects_incomplete_days(self) -> None:
         """v3.8: 自動自癒偵測器必須抓出 12 欄舊檔、上市法人歸零、上市自營商歸零與融資歸零。"""
+        valid_tp_rows = [
+            [f"{3100 + i}", "上櫃測試", "TPEx", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 50, 5.0]
+            for i in range(520)
+        ]
         good_rows = [
             [f"{1100 + i}", "測試", "TWSE", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 50, 5.0]
             for i in range(600)
-        ]
+        ] + valid_tp_rows
         bad, _ = backfill_history.is_day_incomplete(good_rows, require_extra=True)
         self.assertFalse(bad)
 
         zero_d_rows = [
             [f"{1100 + i}", "測試", "TWSE", 50, 51, 49, 50, 1000, 10, 5, 0, 17, 3, 0, 50, 5.0]
             for i in range(600)
-        ]
+        ] + valid_tp_rows
         bad_d, reason_d = backfill_history.is_day_incomplete(zero_d_rows, require_extra=True)
         self.assertTrue(bad_d)
         self.assertIn("自營商", reason_d)
@@ -330,7 +334,7 @@ class TestBacktestEngineV40(unittest.TestCase):
         zero_inst_rows = [
             [f"{1100 + i}", "測試", "TWSE", 50, 51, 49, 50, 1000, 0, 0, 0, 0, 0, 0, 0, 0.0]
             for i in range(600)
-        ]
+        ] + valid_tp_rows
         bad_i, reason_i = backfill_history.is_day_incomplete(zero_inst_rows, require_extra=True)
         self.assertTrue(bad_i)
         self.assertIn("三大法人", reason_i)
@@ -712,6 +716,399 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertTrue(by_id["main_first_limit"].get("limit_up_hindsight"))
         self.assertTrue(by_id["main_all_limit"].get("limit_up_hindsight"))
         self.assertFalse(by_id["road_vol_ma5"].get("limit_up_hindsight", False))
+
+    # ==================== v4.3 數據真相止血＋4倍加速＋逐年成績單 ====================
+
+    def test_v43_response_date_extraction_and_mismatch_rejection(self) -> None:
+        """v4.3: 必須正確解析西元與民國回傳日期，且日期不符時強制拒收不落盤毒資料。"""
+        self.assertEqual(backfill_history.extract_response_date_iso({"date": "20240530"}), "2024-05-30")
+        self.assertEqual(
+            backfill_history.extract_response_date_iso({"tables": [{"date": "113/05/30"}]}),
+            "2024-05-30",
+        )
+        self.assertTrue(backfill_history.response_date_matches({"date": "20240530"}, date(2024, 5, 30)))
+        self.assertFalse(backfill_history.response_date_matches({"date": "20261222"}, date(2024, 5, 30)))
+
+        called_urls: list[str] = []
+
+        def fake_fetch(_session, url, **_kwargs):
+            called_urls.append(url)
+            return ("ok", {"date": "20261222", "tables": [{"data": [["3105", "穩懋", "100", "0", "100", "101", "99", "0", "500000"]]}]})
+
+        with patch.object(backfill_history, "fetch_json_with_status", side_effect=fake_fetch):
+            quotes, status = backfill_history.fetch_tpex_quotes_with_status(None, date(2024, 5, 30))
+        self.assertEqual((quotes, status), ({}, "error"))
+        self.assertTrue(all("stk_quote_result.php" not in u for u in called_urls))
+
+        bad_twse_inst = {
+            "stat": "OK",
+            "date": "20261222",
+            "fields": ["證券代號", "外陸資買賣超股數(不含外資自營商)", "投信買賣超股數", "三大法人買賣超股數"],
+            "data": [["2330", "1000", "0", "1000"]],
+        }
+        self.assertEqual(backfill_history.parse_twse_inst_payload(bad_twse_inst, expected_date=date(2024, 5, 30)), {})
+
+    def test_v43_fetch_tpex_daytrade_uses_post_and_tables1(self) -> None:
+        """v4.3: fetch_tpex_daytrade 須以 POST + type=Daily 請求並解析 tables[1] 個股明細（÷1000 轉張）。"""
+        captured: dict = {}
+
+        def fake_post(_session, url, **kwargs):
+            captured["url"] = url
+            captured.update(kwargs)
+            return ("ok", {
+                "stat": "ok",
+                "date": "20241108",
+                "tables": [
+                    {"title": "彙總", "fields": ["日期", "當沖成交股數"], "data": [["113/11/08", "999,000,000"]]},
+                    {
+                        "title": "明細",
+                        "fields": ["證券代號", "證券名稱", "暫停現股賣出後現款買進當沖註記", "當日沖銷交易成交股數", "買進金額", "賣出金額"],
+                        "data": [["3105", "穩懋", "", "1,234,000", "100", "101"]],
+                    },
+                ],
+            })
+
+        with patch.object(backfill_history, "fetch_json_with_status", side_effect=fake_post):
+            dt_map = backfill_history.fetch_tpex_daytrade(None, date(2024, 11, 8))
+
+        self.assertEqual(captured["method"], "POST")
+        self.assertEqual(captured["form_data"]["type"], "Daily")
+        self.assertEqual(captured["form_data"]["date"], "2024/11/08")
+        self.assertEqual(dt_map, {"3105": 1234})
+
+    def test_v43_is_day_incomplete_detects_tpex_gaps(self) -> None:
+        """v4.3: is_day_incomplete 須攔截上櫃檔數不足、上櫃法人歸零、上櫃融資歸零；單純當沖歸零交由輕量補丁處理。"""
+        tw_ok = [
+            [f"{1100 + i}", "上市測試", "TWSE", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 50, 5.0]
+            for i in range(520)
+        ]
+        tp_ok = [
+            [f"{3100 + i}", "上櫃測試", "TPEx", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 50, 5.0]
+            for i in range(520)
+        ]
+        self.assertFalse(backfill_history.is_day_incomplete(tw_ok + tp_ok, require_extra=True)[0])
+
+        # 上櫃檔數不足
+        bad_n, reason_n = backfill_history.is_day_incomplete(tw_ok + tp_ok[:100], require_extra=True)
+        self.assertTrue(bad_n)
+        self.assertIn("上櫃", reason_n)
+
+        # 上櫃法人歸零
+        tp_no_inst = [
+            [f"{3100 + i}", "上櫃測試", "TPEx", 50, 51, 49, 50, 1000, 0, 0, 0, 0, 3, 0, 50, 5.0]
+            for i in range(520)
+        ]
+        bad_i, reason_i = backfill_history.is_day_incomplete(tw_ok + tp_no_inst, require_extra=True)
+        self.assertTrue(bad_i)
+        self.assertIn("法人", reason_i)
+
+        # 上櫃融資融券歸零
+        tp_no_mb = [
+            [f"{3100 + i}", "上櫃測試", "TPEx", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 0, 0, 50, 5.0]
+            for i in range(520)
+        ]
+        bad_m, reason_m = backfill_history.is_day_incomplete(tw_ok + tp_no_mb, require_extra=True)
+        self.assertTrue(bad_m)
+        self.assertIn("融資", reason_m)
+
+        # 僅上櫃當沖歸零：不應觸發 8 支 API 整日重抓，改由 --patch-tpex-dt 處理
+        tp_no_dt = [
+            [f"{3100 + i}", "上櫃測試", "TPEx", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 0, 0.0]
+            for i in range(520)
+        ]
+        self.assertFalse(backfill_history.is_day_incomplete(tw_ok + tp_no_dt, require_extra=True)[0])
+
+    def test_v43_cross_day_tpex_anomaly_detector_catches_spikes_without_sandwich_fp(self) -> None:
+        """v4.3: 跨日上櫃價格突變偵測器須抓出跳空污染日，且不可誤判夾在中間的正常交易日。"""
+        codes = [f"{3100 + i}" for i in range(150)]
+        normal = {c: 50.0 for c in codes}
+        poisoned = {c: 85.0 for c in codes}  # +70% 污染價（模擬 2026 價穿越至 2023）
+        day_tpex = {
+            "2023-09-04": normal,
+            "2023-09-05": normal,
+            "2023-09-06": poisoned,  # 壞
+            "2023-09-07": normal,    # 正常（被兩天壞日夾住）
+            "2023-09-08": poisoned,  # 壞
+            "2023-09-11": normal,
+            "2023-09-12": normal,
+        }
+        flagged = backfill_history.detect_cross_day_tpex_anomalies(day_tpex, jump_pct=0.105, min_stocks=100)
+        self.assertEqual(set(flagged.keys()), {"2023-09-06", "2023-09-08"})
+
+    def test_v43_patch_tpex_dt_updates_only_tpex_cols_and_preserves_twse(self) -> None:
+        """v4.3: --patch-tpex-dt 僅更新 TPEx 第 15/16 欄，TWSE 與其他欄位完全不變，補齊後自動煞車。"""
+        import gzip
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            hdir = Path(td) / "history"
+            hdir.mkdir(parents=True)
+            status_file = Path(td) / "patched.txt"
+            tw_row = ["2330", "台積電", "TWSE", 100.0, 102.0, 99.0, 101.0, 10000, 500, 100, 20, 620, 10, 0, 1500, 15.0]
+            tp_row = ["3105", "穩懋", "TPEx", 140.0, 145.0, 139.0, 142.0, 4000, 300, 50, -10, 340, 20, -5, 0, 0.0]
+            with gzip.open(hdir / "2024-11.json.gz", "wt", encoding="utf-8") as fp:
+                json.dump({"ym": "2024-11", "days": {"2024-11-08": [tw_row, tp_row]}}, fp, ensure_ascii=False)
+
+            with patch.object(backfill_history, "HISTORY_DIR", hdir), \
+                 patch.object(backfill_history, "fetch_tpex_daytrade", return_value={"3105": 1000}), \
+                 patch.object(backfill_history, "sleep_polite", return_value=None):
+                n1 = backfill_history.patch_tpex_daytrade_history(max_minutes=5.0, write_status_file=str(status_file))
+                n2 = backfill_history.patch_tpex_daytrade_history(max_minutes=5.0, write_status_file=str(status_file))
+
+            self.assertEqual(n1, 1)
+            self.assertEqual(n2, 0)
+            self.assertEqual(status_file.read_text(encoding="utf-8").strip(), "0")
+            with gzip.open(hdir / "2024-11.json.gz", "rt", encoding="utf-8") as fp:
+                days = json.load(fp)["days"]["2024-11-08"]
+            self.assertEqual(days[0], tw_row)
+            self.assertEqual(days[1][:14], tp_row[:14])
+            self.assertEqual(days[1][14], 1000)
+            self.assertEqual(days[1][15], 25.0)
+
+    def test_v43_load_all_history_deduplicates_same_day_code_by_vol_and_twse(self) -> None:
+        """v4.3: 同日重複代號（如 6423）須優先保留成交量較大者；量相等時優先保留 TWSE。"""
+        import gzip
+        import json
+        import tempfile
+
+        r_tp = {"market": "TPEx", "vol": 100, "c": 50.0}
+        r_tw_big = {"market": "TWSE", "vol": 500, "c": 55.0}
+        r_tw_eq = {"market": "TWSE", "vol": 100, "c": 55.0}
+        self.assertIs(run_backtest._choose_preferred_row(r_tp, r_tw_big), r_tw_big)
+        self.assertIs(run_backtest._choose_preferred_row(r_tw_big, r_tp), r_tw_big)
+        self.assertIs(run_backtest._choose_preferred_row(r_tp, r_tw_eq), r_tw_eq)
+        self.assertIs(run_backtest._choose_preferred_row(r_tw_eq, r_tp), r_tw_eq)
+
+        with tempfile.TemporaryDirectory() as td:
+            hdir = Path(td) / "history"
+            hdir.mkdir(parents=True)
+            rows = [
+                ["6423", "億而得TP", "TPEx", 50.0, 51.0, 49.0, 50.0, 50, 0, 0, 0, 0, 0, 0, 0, 0.0],
+                ["6423", "億而得TW", "TWSE", 60.0, 62.0, 59.0, 61.0, 800, 10, 0, 0, 10, 0, 0, 0, 0.0],
+            ]
+            with gzip.open(hdir / "2026-01.json.gz", "wt", encoding="utf-8") as fp:
+                json.dump({"ym": "2026-01", "days": {"2026-01-05": rows}}, fp, ensure_ascii=False)
+            with patch.object(run_backtest, "HISTORY_DIR", hdir):
+                dates, mkt, _ = run_backtest.load_all_history()
+            self.assertEqual(dates, ["2026-01-05"])
+            self.assertEqual(mkt["2026-01-05"]["6423"]["market"], "TWSE")
+            self.assertEqual(mkt["2026-01-05"]["6423"]["vol"], 800)
+
+    def test_v43_benchmark_excludes_etf_and_uses_prev_day_volume(self) -> None:
+        """v4.3: 大盤基準與市場狀態須排除 00* ETF，且僅採前一日成交量 ≥ 300 張個股（消除前視偏差）。"""
+        dates = make_dates(3)
+        mkt = {
+            dates[0]: {
+                "2330": make_bar("2330", 100.0, 100.0, 100.0, 100.0, vol=500),   # 前日量足額
+                "1234": make_bar("1234", 50.0, 50.0, 50.0, 50.0, vol=50),       # 前日量不足
+                "0050": make_bar("0050", 100.0, 100.0, 100.0, 100.0, vol=9000), # ETF 必排除
+            },
+            dates[1]: {
+                "2330": make_bar("2330", 100.0, 101.0, 99.0, 100.0, vol=500),   # 0.0%
+                "1234": make_bar("1234", 54.0, 55.0, 54.0, 55.0, vol=5000),     # +10%（爆量但前日<300必排除）
+                "0050": make_bar("0050", 109.0, 110.0, 109.0, 110.0, vol=9000), # +10%（ETF必排除）
+            },
+            dates[2]: {
+                "2330": make_bar("2330", 100.0, 102.0, 100.0, 102.0, vol=500),
+                "1234": make_bar("1234", 55.0, 55.0, 55.0, 55.0, vol=500),
+                "0050": make_bar("0050", 110.0, 110.0, 110.0, 110.0, vol=9000),
+            },
+        }
+        _, bench_ret, bench_daily = run_backtest.build_market_regime_and_benchmark(dates, mkt)
+        self.assertEqual(bench_daily[1], 0.0)
+        self.assertEqual(bench_ret[dates[1]], 0.0)
+
+    def test_v43_all_14_strategies_exclude_etf_and_reject_over_10_5_pct_jump_and_rank_by_value(self) -> None:
+        """v4.3: 全 14 組策略必排除 00* ETF、攔截 >10.5% 異常跳空，且籌碼策略依法人買超金額排序。"""
+        dates = make_dates(25)
+        mkt: dict[str, dict[str, dict]] = {}
+        for i, dt in enumerate(dates):
+            day_d = {}
+            for code, base in (("0050", 100.0), ("2301", 12.0), ("2330", 100.0), ("6423", 50.0)):
+                b = make_bar(code, base, base + 0.2, base - 0.2, base, vol=1000)
+                b.update({"f": 100, "t": 100, "d": 20, "inst": 220, "mb_chg": 0})
+                if i == 22:
+                    if code == "6423":
+                        # 模擬毒資料 +25% 假暴漲，必須被 abs(pct) > 10.5 攔截
+                        b = make_bar(code, 60.0, 63.0, 59.0, 62.5, vol=5000)
+                        b.update({"f": 2000, "t": 500, "d": 200, "inst": 2700, "mb_chg": -500})
+                    elif code == "2301":
+                        # 低價大張數：12 元 × 1,000 張 = 12,000
+                        b = make_bar(code, 12.0, 12.7, 12.0, 12.6, vol=5000)
+                        b.update({"f": 800, "t": 200, "d": 100, "inst": 1100, "mb_chg": -200})
+                    elif code == "2330":
+                        # 高價少張數：105 元 × 510 張 = 53,550（金額遠大於 2301，且 f+t > 500）
+                        b = make_bar(code, 100.0, 106.0, 100.0, 105.0, vol=3000)
+                        b.update({"f": 410, "t": 100, "d": 50, "inst": 560, "mb_chg": -200})
+                    elif code == "0050":
+                        # ETF 全條件滿足，仍必須全部排除
+                        b = make_bar(code, 100.0, 106.0, 100.0, 105.0, vol=8000)
+                        b.update({"f": 5000, "t": 1000, "d": 500, "inst": 6500, "mb_chg": -500})
+                day_d[code] = b
+            mkt[dt] = day_d
+
+        sigs, _ = run_backtest.precompute_signals_and_sandbox(dates, mkt, self.cfg)
+        self.assertEqual(len(sigs), 14)
+        for sid, by_dt in sigs.items():
+            for dt, arr in by_dt.items():
+                codes = [c for c, _ in arr]
+                self.assertNotIn("0050", codes, f"ETF leaked into {sid} on {dt}")
+                self.assertNotIn("6423", codes, f">10.5% jump leaked into {sid} on {dt}")
+
+        # 法人同步突破：2330 (買超金額 53,550) 必排在 2301 (買超金額 12,600) 前面
+        inst_codes = [c for c, _ in sigs["inst_sync_breakout"][dates[22]]]
+        self.assertEqual(inst_codes[:2], ["2330", "2301"])
+
+    def test_v43_t1_open_impact_cap_uses_prev_day_turnover(self) -> None:
+        """v4.3: T+1 開盤進場的 3% 流動性衝擊上限須採前一日成交額，避免偷看當日收盤成交量。"""
+        dates = make_dates(4)
+        mkt = {
+            dates[0]: {"2317": make_bar("2317", 50.0, 50.5, 49.5, 50.0, vol=400)},   # 前日成交額 = 2,000 萬 → 3% 上限 60 萬
+            dates[1]: {"2317": make_bar("2317", 50.0, 51.0, 49.5, 50.5, vol=4000)},  # 當日爆量 2 億（不得拿來放寬上限）
+            dates[2]: {"2317": make_bar("2317", 50.5, 51.5, 50.0, 51.0, vol=4000)},
+            dates[3]: {"2317": make_bar("2317", 51.0, 52.0, 50.5, 51.5, vol=4000)},
+        }
+        cfg10 = {**self.cfg, "initial_capital": 10_000_000}
+        res = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            {dates[0]: [("2317", 100.0)]}, horizon=2, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=cfg10, sizing_mode="whole_lot_10m",
+        )
+        self.assertEqual(res["impact_capped"], 1)
+        self.assertEqual(res["trades"], 1)
+        self.assertLessEqual(res["recent_trades"][0]["shares"], 11000)
+
+    def test_v43_precomputed_ma5_table_matches_r7105_results_exactly(self) -> None:
+        """v4.3: 全域預計算 ma5_table 須與逐筆回溯計算的 r7105 回測結果完全一致。"""
+        dates = make_dates(16)
+        prices = [100, 101, 102, 103, 104, 105, 100, 99, 102, 105, 107, 101, 98, 97, 99, 100]
+        mkt = {
+            dates[i]: {"2454": make_bar("2454", float(p), float(p + 1.5), float(p - 1.5), float(p), vol=5000)}
+            for i, p in enumerate(prices)
+        }
+        sigs = {dates[5]: [("2454", 100.0)], dates[9]: [("2454", 100.0)]}
+        regime = {d: "多頭" for d in dates}
+        bench_ret = {d: 0.0 for d in dates}
+        ma5_table = run_backtest.precompute_ma5_table(dates, mkt)
+
+        res_local = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench_ret, sigs, horizon=10, stop_loss_pct=-7.0, take_profit_pct=10.0,
+            cfg=self.cfg, sizing_mode="whole_lot", exit_mode="r7105", ma5_table=None,
+        )
+        res_fast = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench_ret, sigs, horizon=10, stop_loss_pct=-7.0, take_profit_pct=10.0,
+            cfg=self.cfg, sizing_mode="whole_lot", exit_mode="r7105", ma5_table=ma5_table,
+        )
+        for k in ("total_ret_pct", "trades", "mdd_pct", "final_cash", "recent_trades"):
+            self.assertEqual(res_local[k], res_fast[k])
+
+    def test_v43_yearly_stats_structure_and_metrics(self) -> None:
+        """v4.3: yearly_stats 須過濾不足 20 日的零星年份（如 2021-12）並輸出完整年度對照欄位。"""
+        d21 = [(date(2021, 12, 27) + timedelta(days=i)).isoformat() for i in range(5)]
+        d22 = [(date(2022, 1, 3) + timedelta(days=i)).isoformat() for i in range(25)]
+        d23 = [(date(2023, 1, 3) + timedelta(days=i)).isoformat() for i in range(25)]
+        dates = d21 + d22 + d23
+        mkt = {
+            dt: {"2330": make_bar("2330", 100.0 + i * 0.2, 101.0 + i * 0.2, 99.0 + i * 0.2, 100.5 + i * 0.2, vol=5000)}
+            for i, dt in enumerate(dates)
+        }
+        sigs = {d22[0]: [("2330", 100.0)], d23[0]: [("2330", 100.0)]}
+        bench_daily = [0.1 if d in d23 else -0.2 for d in dates]
+        b_eq = 100.0
+        bench_ret = {}
+        for d, r in zip(dates, bench_daily):
+            b_eq *= 1.0 + r / 100.0
+            bench_ret[d] = round(b_eq - 100.0, 2)
+        res = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, bench_ret, sigs,
+            horizon=5, stop_loss_pct=-7.0, take_profit_pct=15.0, cfg=self.cfg,
+            bench_daily=bench_daily,
+        )
+        ys = res["yearly_stats"]
+        self.assertEqual([y["year"] for y in ys], ["2022", "2023"])
+        for row in ys:
+            for k in ("year", "ret_pct", "bench_ret_pct", "mdd_pct", "trades", "win_rate_pct"):
+                self.assertIn(k, row)
+        self.assertLess(ys[0]["bench_ret_pct"], 0.0)
+        self.assertGreater(ys[1]["bench_ret_pct"], 0.0)
+
+    def test_v43_sync_archive_hyphenated_swing_branch_and_locked_limit_up(self) -> None:
+        """v4.3: 軌道 B 鎖漲停對照須相容連字號分點名稱（凱基-信義）並排除盤中開板未鎖死股。"""
+        all_dates = make_dates(5)
+        merged_prices = {
+            all_dates[0]: {"2301": ["A", 50, 50, 50, 50, 1000], "2302": ["B", 50, 50, 50, 50, 1000]},
+            all_dates[1]: {
+                "2301": ["A", 51, 55, 51, 55, 5000],     # 實質鎖漲停 (+10%, c==h)
+                "2302": ["B", 51, 58, 51, 54.9, 5000],   # 雖漲 +9.8% 但收盤遠低於高點（未鎖死，必排除）
+            },
+            all_dates[2]: {"2301": ["A", 57, 59, 56, 58, 4000], "2302": ["B", 55, 56, 52, 53, 4000]},
+            all_dates[3]: {"2301": ["A", 58, 60, 57, 59, 3000], "2302": ["B", 53, 54, 51, 52, 3000]},
+            all_dates[4]: {"2301": ["A", 59, 61, 58, 60, 3000], "2302": ["B", 52, 53, 50, 51, 3000]},
+        }
+        merged_broker_days = {
+            all_dates[1]: {
+                "branches": [
+                    {"name": "凱基-信義", "buy": [["2301", "光寶科", 800]]},
+                    {"name": "凱基-三多", "buy": [["2302", "未鎖死", 800]]},
+                ]
+            }
+        }
+        res = sync_archive.compute_limit_up_broker_compare(
+            [all_dates[1]], merged_broker_days, all_dates, merged_prices
+        )
+        by_key = {x["key"]: x for x in res}
+        self.assertEqual(by_key["swing_foreign_only"]["samples"], 1)
+        self.assertEqual(sum(x["samples"] for x in res), 1)
+
+    def test_v43_backfill_mode_heals_incomplete_dates_older_than_lookback(self) -> None:
+        """v4.3: backfill 模式須將超過 lookback 視窗（如 2021-12-21）的既有殘缺/污染日納入自癒佇列。"""
+        import gzip
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            hdir = tmp / "history"
+            hdir.mkdir(parents=True)
+            status_file = tmp / "added.txt"
+            tw_rows = [
+                [f"{1100 + i}", "上市測試", "TWSE", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 50, 5.0]
+                for i in range(600)
+            ]
+            tp_bad = [
+                [f"{3100 + i}", "上櫃測試", "TPEx", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 0, 0, 50, 5.0]
+                for i in range(520)
+            ]
+            tp_good = [
+                [f"{3100 + i}", "上櫃測試", "TPEx", 50, 51, 49, 50, 1000, 10, 5, 2, 17, 3, 0, 50, 5.0]
+                for i in range(520)
+            ]
+            with gzip.open(hdir / "2021-12.json.gz", "wt", encoding="utf-8") as fp:
+                json.dump({"ym": "2021-12", "days": {"2021-12-21": tw_rows + tp_bad}}, fp, ensure_ascii=False)
+
+            called_dates: list[str] = []
+
+            def fake_collect(_session, dt, with_extra=True):
+                called_dates.append(dt.isoformat())
+                return (tw_rows + tp_good, "ok")
+
+            with patch.object(backfill_history, "HISTORY_DIR", hdir), \
+                 patch.object(backfill_history, "HOLIDAYS_FILE", hdir / "holidays.json"), \
+                 patch.object(backfill_history, "FAILED_FILE", hdir / "failed_dates.json"), \
+                 patch.object(backfill_history, "collect_one_day", side_effect=fake_collect), \
+                 patch.object(sys, "argv", [
+                     "backfill_history.py", "--mode", "backfill", "--lookback-days", "30",
+                     "--max-days", "1", "--with-extra", "--write-status-file", str(status_file),
+                 ]):
+                backfill_history.main()
+
+            self.assertEqual(called_dates, ["2021-12-21"])
+            self.assertEqual(status_file.read_text(encoding="utf-8").strip(), "1")
+            with gzip.open(hdir / "2021-12.json.gz", "rt", encoding="utf-8") as fp:
+                healed = json.load(fp)["days"]["2021-12-21"]
+            self.assertFalse(backfill_history.is_day_incomplete(healed, require_extra=True)[0])
+
 
 if __name__ == "__main__":
     unittest.main()
