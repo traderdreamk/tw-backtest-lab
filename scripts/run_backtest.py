@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.1 多因子零前視波段＋ATR 動態停損敏感度＋基金級熱力圖）：寫實台股策略回測引擎
-v5.1 關鍵升級：
-  1. 新增 2 組對標姊妹主站 v7.8 之多因子零前視交集策略（rs_trust_combo、rs_chip_clean），
-     總計 18 組策略（1,620 組合），維持盤後籌碼前視隔離規則與 18×18 策略相關係數矩陣。
-  2. 預計算零前視 14 日真實波幅 atr14（官方除權息／減資前向還原防跳空污染），為全 18 組策略輸出
-     6 組風控敏感度對照（含 ATR 2.0× / 2.5× 動態停損）至 details/<sid>.json（不膨脹首頁索引）。
-  3. 90 天緊湊沙盒升級 compact_v51：內建策略觸發位元遮罩（sm）、RS 評級（rs）與當日多空環境（date_regimes），
-     支援前端多條件 AND 疊加篩選。
-  4. 輕量唯讀 API（data/api/strategy_scorecard_api.json，< 50 KB）自動涵蓋全部 18 組策略並 100% 向下相容主站 v7.8。
+軌道 A（v5.2 8 年長週期 2019–2026・動態年數支援＋多因子波段＋ATR 動態停損敏感度）：寫實台股策略回測引擎
+v5.2 關鍵升級：
+  1. 支援 2019 疫情前起算之 8 年長週期（target_days=1940，自動計算實測年數 span_years），
+     完全向下相容既有 5 年資料集並隨回補進度自動擴展。
+  2. strategy_scorecard_api.json 保留 benchmark_5y_pct（100% 向下相容姊妹主站 v7.8），
+     同步新增 span_years 與 benchmark_total_pct。
+  3. 維持全部 18 組策略（1,620 組合）、盤後籌碼前視隔離、ATR14 除權息減資還原、
+     6 組風控敏感度對照與 compact_v51 90 日沙盒。
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "5.1"
+ENGINE_VERSION = "5.2"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -2274,11 +2273,27 @@ def evaluate_current_regime_fit(
     return "neutral"
 
 
+def compute_span_years(date_range: list[str] | tuple[str, ...] | None, days_count: int = 0) -> float:
+    """依起迄日曆天數計算實測回測年數（四捨五入至小數點後 1 位）；無日期時以交易日數 ÷ 243 估算。"""
+    if date_range and len(date_range) >= 2 and date_range[0] and date_range[-1]:
+        try:
+            d0 = datetime.strptime(str(date_range[0])[:10], "%Y-%m-%d").date()
+            d1 = datetime.strptime(str(date_range[-1])[:10], "%Y-%m-%d").date()
+            if d1 >= d0:
+                return round(((d1 - d0).days + 1) / 365.25, 1)
+        except ValueError:
+            pass
+    if days_count and days_count > 0:
+        return round(float(days_count) / 243.0, 1)
+    return 0.0
+
+
 def build_strategy_scorecard_api(out_full: dict[str, Any]) -> dict[str, Any]:
     """
-    v5.1 產出輕量唯讀 API（data/api/strategy_scorecard_api.json，< 50 KB）供姊妹主站 v7.8 直接 fetch：
+    v5.2 產出輕量唯讀 API（data/api/strategy_scorecard_api.json，< 50 KB）供姊妹主站 v7.8 直接 fetch：
       - 自動涵蓋全部 18 組策略（Schema 100% 向下相容）
-      - 頂層含 current_regime（bull/sideways/bear）與 benchmark_5y_pct
+      - 頂層保留 benchmark_5y_pct（全區間基準報酬），同步新增 span_years 與 benchmark_total_pct
+      - 頂層含 current_regime（bull/sideways/bear）
       - 每組策略除保留原有扁平指標與 strict_baseline（whole_lot/fixed/T+5）外，
         含 best_verified（排除樣本不足與盤後籌碼前視組合之最佳實戰組合）與 current_regime_fit
     """
@@ -2433,18 +2448,23 @@ def build_strategy_scorecard_api(out_full: dict[str, Any]) -> dict[str, Any]:
             "best_horizon_sharpe": round(best_sh, 2) if best_sh > -900 else None,
         }
 
-    bench_5y = out_full.get("benchmark_total_ret", 0.0)
+    bench_total = out_full.get("benchmark_total_ret", 0.0)
+    span_years = out_full.get("span_years")
+    if span_years is None:
+        span_years = compute_span_years(out_full.get("date_range"), int(out_full.get("days_count") or 0))
     return {
         "schema_version": ENGINE_VERSION,
         "engine_version": out_full.get("engine_version", ENGINE_VERSION),
         "data_version": out_full.get("data_version", DATA_VERSION),
         "generated_at": out_full.get("generated_at", ""),
         "days_count": out_full.get("days_count", 0),
+        "span_years": span_years,
         "date_range": out_full.get("date_range", []),
         "current_regime": current_regime,
         "current_regime_zh": current_regime_zh,
-        "benchmark_5y_pct": bench_5y,
-        "benchmark_total_ret": bench_5y,
+        "benchmark_5y_pct": bench_total,
+        "benchmark_total_pct": bench_total,
+        "benchmark_total_ret": bench_total,
         "default_mode": "whole_lot/fixed/T+5/unfiltered",
         "risk_free_rate_pct": (out_full.get("config") or DEFAULT_CONFIG).get("risk_free_rate_pct", 1.5),
         "strategy_count": len(strategies_api),
@@ -2535,6 +2555,10 @@ def build_split_outputs(
         "is_demo": out_full.get("is_demo", False),
         "ready": out_full.get("ready", True),
         "days_count": out_full.get("days_count", 0),
+        "span_years": out_full.get(
+            "span_years",
+            compute_span_years(out_full.get("date_range"), int(out_full.get("days_count") or 0)),
+        ),
         "date_range": out_full.get("date_range", []),
         "current_regime": out_full.get("current_regime", "sideways"),
         "current_regime_zh": out_full.get("current_regime_zh", "盤整"),
@@ -2685,15 +2709,19 @@ def main() -> None:
     else:
         corp_actions, corp_meta = load_corp_actions(args.corp_actions)
 
-    target_days = 1220
+    target_days = 1940
+    date_range = [dates[0], dates[-1]] if dates else []
+    span_years = compute_span_years(date_range, len(dates))
     data_health = {
         "days_count": len(dates),
         "target_days": target_days,
+        "five_year_target": 1220,
         "two_year_target": 490,
         "one_year_target": 245,
+        "target_start_date": "2019-01-01",
         "progress_pct": min(100, round(len(dates) / target_days * 100, 1)) if target_days else 0,
         "extra_days_count": extra_days,
-        "date_range": [dates[0], dates[-1]] if dates else [],
+        "date_range": date_range,
     }
 
     if len(dates) < 25:
@@ -2705,6 +2733,7 @@ def main() -> None:
             "is_demo": False,
             "ready": False,
             "days_count": len(dates),
+            "span_years": span_years,
             "date_range": data_health["date_range"],
             "data_health": data_health,
             "corp_actions_meta": corp_meta,
@@ -3009,7 +3038,8 @@ def main() -> None:
         "is_demo": False,
         "ready": True,
         "days_count": len(dates),
-        "date_range": [dates[0], dates[-1]],
+        "span_years": span_years,
+        "date_range": date_range,
         "current_regime": latest_regime_en,
         "current_regime_zh": latest_regime_zh,
         "data_health": data_health,

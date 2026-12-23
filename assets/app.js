@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.1 多因子波段＋ATR敏感度＋基金月曆熱力圖＋軌道B產業歸因) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.2 8年長週期動態年數＋多因子波段＋ATR敏感度＋基金月曆熱力圖＋軌道B產業歸因) */
 (function () {
   "use strict";
 
@@ -239,6 +239,7 @@
 
     if (state.trackA.strategies?.length) state.selectedStrategyId = state.trackA.strategies[0].id;
 
+    renderDynamicSpanLabels(loadedA.data);
     renderStatusBanner(loadedA.rawUnready || (loadedA.source === "demo" ? null : loadedA.data));
     renderSizingPills();
     renderRank();
@@ -253,6 +254,69 @@
     } else if (state.activeTab === "sandbox") {
       ensureSandboxData();
     }
+  }
+
+  function computeHistorySpanMeta(dateRange, daysCount = 0, spanYearsHint = null) {
+    let startYear = null;
+    let endYear = null;
+    let spanYears = null;
+    if (Array.isArray(dateRange) && dateRange.length >= 2 && dateRange[0] && dateRange[1]) {
+      const m0 = String(dateRange[0]).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      const m1 = String(dateRange[1]).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m0 && m1) {
+        startYear = Number(m0[1]);
+        endYear = Number(m1[1]);
+        const t0 = Date.UTC(Number(m0[1]), Number(m0[2]) - 1, Number(m0[3]));
+        const t1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+        if (t1 >= t0) {
+          spanYears = +(((t1 - t0) / 86400000 + 1) / 365.25).toFixed(1);
+        }
+      }
+    }
+    if (spanYears === null && typeof spanYearsHint === "number" && Number.isFinite(spanYearsHint) && spanYearsHint > 0) {
+      spanYears = +spanYearsHint.toFixed(1);
+    }
+    if (spanYears === null && Number(daysCount) > 0) {
+      spanYears = +(Number(daysCount) / 243).toFixed(1);
+    }
+    if (spanYears === null || spanYears <= 0) {
+      return {
+        spanYears: null,
+        displayYears: null,
+        shortLabel: "歷史多年度",
+        rangeYearsLabel: "",
+        fullLabel: "歷史多年度",
+        startYear: null,
+        endYear: null,
+      };
+    }
+    const rounded = Math.round(spanYears);
+    const displayYears = Math.abs(spanYears - rounded) < 0.15 ? String(rounded) : spanYears.toFixed(1);
+    const shortLabel = `${displayYears} 年`;
+    const rangeYearsLabel = (startYear && endYear)
+      ? (startYear === endYear ? String(startYear) : `${startYear}–${endYear}`)
+      : "";
+    const fullLabel = rangeYearsLabel ? `${shortLabel}（${rangeYearsLabel}）` : shortLabel;
+    return { spanYears, displayYears, shortLabel, rangeYearsLabel, fullLabel, startYear, endYear };
+  }
+
+  function renderDynamicSpanLabels(trackA) {
+    const a = trackA || state.trackA;
+    if (!a) return;
+    const span = computeHistorySpanMeta(a.date_range, a.data_health?.days_count || a.days_count || 0, a.span_years);
+    const setTxt = (id, txt) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
+    setTxt("headerSpanBadge", span.fullLabel);
+    setTxt("equityChartTitle", `總帳戶淨值報酬（MTM）vs ${span.shortLabel}全市場等權重基準＆回撤曲線`);
+    setTxt("equityBenchLegendLabel", `${span.fullLabel} 全市場等權重基準 (%)`);
+    setTxt("yearlyStatsTitle", `逐年多空成績單（${span.fullLabel} 策略 vs 全市場基準）`);
+    setTxt("monthlyHeatmapTitle", `基金級月度損益日曆熱力圖（${span.fullLabel} × 1～12 月＋全年）`);
+    setTxt("monthlyHeatmapDesc", `標準自營基金 ${span.shortLabel}月報酬矩陣（台灣紅漲綠跌；手機版可橫向捲動且首欄年份固定），空月顯示「—」，全年採月報酬幾何連乘`);
+    setTxt("portChartTitle", `混搭投資組合 vs ${span.shortLabel}全市場等權重基準累計報酬曲線`);
+    setTxt("portBenchLegendLabel", `${span.fullLabel} 全市場等權重基準 (%)`);
+    setTxt("footerSpanLabel", `${span.shortLabel} `);
   }
 
   function renderStatusBanner(realA) {
@@ -270,14 +334,22 @@
       healthEl.innerHTML = "";
     } else {
       banner.className = "rounded-2xl border border-emerald-300/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 px-4 py-3.5 text-xs sm:text-sm space-y-2";
-      const targetDays = a.data_health?.target_days || 1220;
+      const targetDays = a.data_health?.target_days || 1940;
       const daysCount = a.data_health?.days_count || a.days_count || 0;
       const pct = Math.min(100, +(daysCount / targetDays * 100).toFixed(1));
-      const progressNote = daysCount >= 1200
-        ? "（已達 5 年跨多空 2022–2026 基準，每日盤後持續更新）"
-        : (daysCount >= 490
-          ? "（已突破 2 年，持續往 5 年跨多空 2022–2026 回補）"
-          : (daysCount >= 245 ? "（已突破 1 年門檻，持續自動回補）" : "（自動分批回補中）"));
+      const span = computeHistorySpanMeta(a.date_range, daysCount, a.span_years);
+      const targetLabel = targetDays >= 1900 ? "8 年長週期（2019–2026）" : (targetDays >= 1200 ? "5 年跨多空" : "歷史多年度");
+      const progressNote = targetDays >= 1900
+        ? (daysCount >= 1900
+          ? "（已達 8 年無倖存偏差 2019–2026 基準，每日盤後持續更新）"
+          : (daysCount >= 1200
+            ? "（已達 5 年跨多空基準，持續往 2019–2026 共 8 年長週期回補）"
+            : (daysCount >= 490 ? "（已突破 2 年，持續往 2019–2026 回補）" : "（自動分批回補中）")))
+        : (daysCount >= 1200
+          ? `（已達 ${span.fullLabel} 基準，每日盤後持續更新）`
+          : (daysCount >= 490
+            ? "（已突破 2 年，持續往歷史多年度目標回補）"
+            : (daysCount >= 245 ? "（已突破 1 年門檻，持續自動回補）" : "（自動分批回補中）")));
       const extraCnt = a.data_health?.extra_days_count || 0;
       const rng = a.date_range?.length === 2 ? `${a.date_range[0]} ～ ${a.date_range[1]}` : "—";
       const bench = typeof a.benchmark_total_ret === "number" ? ` · 全市場等權重基準 ${fmtPct(a.benchmark_total_ret)}` : "";
@@ -286,16 +358,18 @@
         ? ` · 官方除權息／減資 <strong>${Number(caMeta.events_count || 0).toLocaleString()}</strong> 筆`
         : " · 除權息：±10.5% 安全網模式";
       const srcBadge = state.trackASource === "index" ? " · 輕量按需載入" : "";
-      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span><strong>真實歷史回測</strong>：已累積 ${daysCount} / ${targetDays} 交易日（${esc(rng)}${bench}）</span>`;
+      const milestoneLeft = targetDays >= 1900 ? Math.round((1220 / targetDays) * 100) : 50;
+      const milestoneTitle = targetDays >= 1900 ? "5年里程碑 (1,220交易日)" : "2.5年里程碑 (610交易日)";
+      textEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span><strong>真實歷史回測（${esc(span.fullLabel)}）</strong>：已累積 ${daysCount} / ${targetDays} 交易日（${esc(rng)}${bench}）</span>`;
       metaEl.textContent = `更新時間：${a.generated_at}${srcBadge}`;
       healthEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between text-[11px] opacity-85">
-          <span>5 年跨多空自動回補進度：<strong>${pct}%</strong> ${progressNote}</span>
+          <span>${targetLabel}自動回補進度：<strong>${pct}%</strong> ${progressNote}</span>
           <span>含融資/當沖進階欄位：<strong>${extraCnt}</strong> 天${caBadge}</span>
         </div>
         <div class="relative w-full h-1.5 rounded-full bg-emerald-900/15 dark:bg-emerald-950 overflow-hidden">
           <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pct}%"></div>
-          <div class="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-300/70" style="left:50%" title="2.5年里程碑 (610交易日)"></div>
+          <div class="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-300/70" style="left:${milestoneLeft}%" title="${milestoneTitle}"></div>
         </div>
       `;
     }
@@ -740,18 +814,25 @@
   function renderYearlyStats(yearlyList) {
     const tbody = document.getElementById("yearlyStatsBody");
     if (!tbody) return;
+    const titleEl = document.getElementById("yearlyStatsTitle");
     if (!yearlyList || !yearlyList.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">待下一次 v5.1 回測重算後顯示 2022～2026 逐年多空成績單</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">待下一次 v5.2 回測重算後顯示歷史多年度逐年多空成績單</td></tr>`;
       return;
     }
-    tbody.innerHTML = yearlyList.map((raw) => {
-      const y = normalizeYearlyRow(raw);
+    const normalized = yearlyList.map((raw) => normalizeYearlyRow(raw));
+    if (titleEl && normalized.length) {
+      const yFirst = String(normalized[0].year || "");
+      const yLast = String(normalized[normalized.length - 1].year || "");
+      const yrRange = yFirst === yLast ? yFirst : `${yFirst}–${yLast}`;
+      titleEl.textContent = `逐年多空成績單（${normalized.length} 年：${yrRange} 策略 vs 全市場基準）`;
+    }
+    tbody.innerHTML = normalized.map((y) => {
       const excess = (typeof y.ret_pct === "number" && typeof y.bench_ret_pct === "number")
         ? +(y.ret_pct - y.bench_ret_pct).toFixed(2)
         : null;
       return `
         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition font-mono">
-          <td class="py-2 px-2 font-bold text-slate-800 dark:text-slate-100">${esc(y.year)}</td>
+          <td class="sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200/70 dark:border-slate-800 py-2 px-2 font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">${esc(y.year)}</td>
           <td class="py-2 px-2 text-right font-bold ${twCls(y.ret_pct)}">${fmtPct(y.ret_pct)}</td>
           <td class="py-2 px-2 text-right ${twCls(y.bench_ret_pct)}">${fmtPct(y.bench_ret_pct)}</td>
           <td class="py-2 px-2 text-right font-semibold ${twCls(excess)}">${fmtPct(excess)}</td>
@@ -1210,7 +1291,7 @@
   function renderRiskSensitivityHtml(list, loading = false) {
     const arr = Array.isArray(list) ? list : [];
     if (!arr.length) {
-      return `<div class="text-xs text-slate-400 py-4 text-center">${loading ? "⏳ 載入風控敏感度對照表中..." : "待下一次 v5.1 回測重算後顯示 6 組風控與 ATR 動態停損對照"}</div>`;
+      return `<div class="text-xs text-slate-400 py-4 text-center">${loading ? "⏳ 載入風控敏感度對照表中..." : "待下一次 v5.2 回測重算後顯示 6 組風控與 ATR 動態停損對照"}</div>`;
     }
     const { bestMddKey, bestSharpeKey } = analyzeRiskSensitivity(arr);
     const rowsHtml = arr.map((r) => {
@@ -1846,7 +1927,7 @@
       return;
     }
     if (state.sandboxLoaded && !sbIds) {
-      wrap.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400">目前股池為舊版格式（未含策略位元遮罩），待下次 v5.1 回測重算後啟用多策略交集疊加；仍可使用下方價量／籌碼條件。</span>`;
+      wrap.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400">目前股池為舊版格式（未含策略位元遮罩），待下次 v5.2 回測重算後啟用多策略交集疊加；仍可使用下方價量／籌碼條件。</span>`;
       return;
     }
     const selectable = sbIds
@@ -2495,6 +2576,9 @@
   });
 
   globalThis.__TW_LAB_TEST_API__ = {
+    computeHistorySpanMeta,
+    renderDynamicSpanLabels,
+    renderYearlyStats,
     calcAdjustedTradeRet,
     calcLockStressMetrics,
     getStratHorizonRes,

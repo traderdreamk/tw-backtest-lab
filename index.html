@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v5.1｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v5.2｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -42,9 +42,10 @@
           LAB
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex flex-wrap items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v5.1 法人自營量化研究站</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v5.2 法人自營量化研究站</span>
+            <span id="headerSpanBadge" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300">歷史多年度</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
             TW Chip &amp; Broker Backtest Lab · 100% 免費量化研究站
@@ -245,31 +246,31 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h2 class="text-sm sm:text-base font-bold">總帳戶淨值報酬（MTM）vs 全市場等權重基準＆回撤曲線</h2>
+            <h2 id="equityChartTitle" class="text-sm sm:text-base font-bold">總帳戶淨值報酬（MTM）vs 歷史多年度全市場等權重基準＆回撤曲線</h2>
             <p id="equitySubTitle" class="text-xs text-slate-500 dark:text-slate-400">基準資金 100 萬元 · 嚴格整張最多 5 檔 · T+1 開盤進場 · 官方除權息／減資精準還原（±10.5% 安全網）＆一字跌停延後出場</p>
           </div>
           <div class="flex flex-wrap items-center gap-4 text-xs">
             <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span>策略淨報酬 (%)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span>全市場等權重基準 (%)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span><span id="equityBenchLegendLabel">歷史多年度全市場等權重基準 (%)</span></span>
             <span class="flex items-center gap-1.5"><span class="w-3 h-2 bg-emerald-500/30 border border-emerald-500 inline-block"></span>回撤 MDD (%)</span>
           </div>
         </div>
         <div class="relative h-72 w-full"><canvas id="equityChart"></canvas></div>
       </div>
 
-      <!-- v5.0 2022～2026 逐年多空成績單 -->
+      <!-- v5.2 歷史多年度逐年多空成績單 -->
       <div id="yearlyStatsCard" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm sm:text-base font-bold">逐年多空成績單（2022～2026 策略 vs 全市場基準）</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">以每年底 MTM 淨值與零前視全市場等權重基準（排除 ETF）對照，快速辨識空頭抗跌力與多頭續航力</p>
+            <h2 id="yearlyStatsTitle" class="text-sm sm:text-base font-bold">逐年多空成績單（歷史多年度 策略 vs 全市場基準）</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">以每年底 MTM 淨值與零前視全市場等權重基準（排除 ETF）對照，快速辨識空頭抗跌力與多頭續航力（手機版可橫向捲動且首欄年度固定）</p>
           </div>
         </div>
         <div class="overflow-x-auto scroll-thin">
-          <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[560px]">
+          <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[580px]">
             <thead>
               <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                <th class="py-2 px-2">年度</th>
+                <th class="sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200/70 dark:border-slate-800 py-2 px-2 whitespace-nowrap">年度</th>
                 <th class="py-2 px-2 text-right">策略淨報酬</th>
                 <th class="py-2 px-2 text-right">全市場基準</th>
                 <th class="py-2 px-2 text-right">超額報酬</th>
@@ -310,11 +311,11 @@
         </div>
       </div>
 
-      <!-- v5.1 基金級「年 × 月（1–12月＋全年）」損益日曆熱力圖 -->
+      <!-- v5.2 基金級「年 × 月（1–12月＋全年）」損益日曆熱力圖 -->
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
         <div>
-          <h2 class="text-sm sm:text-base font-bold">基金級月度損益日曆熱力圖（年份 × 1～12 月＋全年）</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">標準自營基金月報酬矩陣（台灣紅漲綠跌；手機版可橫向捲動且首欄年份固定），空月顯示「—」，全年採月報酬幾何連乘</p>
+          <h2 id="monthlyHeatmapTitle" class="text-sm sm:text-base font-bold">基金級月度損益日曆熱力圖（歷史多年度 × 1～12 月＋全年）</h2>
+          <p id="monthlyHeatmapDesc" class="text-xs text-slate-500 dark:text-slate-400">標準自營基金歷史多年度月報酬矩陣（台灣紅漲綠跌；手機版可橫向捲動且首欄年份固定），空月顯示「—」，全年採月報酬幾何連乘</p>
         </div>
         <div id="monthlyGrid" class="overflow-x-auto scroll-thin"></div>
       </div>
@@ -392,12 +393,12 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 class="text-sm sm:text-base font-bold">混搭投資組合 vs 全市場等權重基準累計報酬曲線</h3>
+            <h3 id="portChartTitle" class="text-sm sm:text-base font-bold">混搭投資組合 vs 歷史多年度全市場等權重基準累計報酬曲線</h3>
             <p id="portChartSubTitle" class="text-xs text-slate-500 dark:text-slate-400">每日再平衡模擬（依選定配置權重）</p>
           </div>
           <div class="flex items-center gap-4 text-xs">
             <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500 inline-block"></span>混搭組合 (%)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span>全市場等權重基準 (%)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span><span id="portBenchLegendLabel">歷史多年度全市場等權重基準 (%)</span></span>
           </div>
         </div>
         <div class="relative h-72 w-full"><canvas id="portChart"></canvas></div>
@@ -625,7 +626,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v5.1 法人自營交易室級量化研究站升級至 <strong>18 組策略（含原生 5 年零前視 RS Rating 1–99、2 組 RS 強勢策略與 2 組對標主站 v7.8 之多因子波段交集策略）</strong>，全面導入年化夏普值（無風險利率 1.5%）、Sortino、Calmar、最長水下天數、多空狀態機歸因、固定日曆 OOS 檢定（IS ≤ 2024 / OOS ≥ 2025）、<strong>Benjamini-Hochberg FDR 多重檢定校正</strong>、5 日均成交額 2% 胃納量估算、1.0×／1.5×／2.0× 滑價壓力測試、<strong>基金級「年 × 月」損益日曆熱力圖與 ATR 動態停損敏感度對照表</strong>，並提供 18×18 策略相關性熱力圖、Risk Parity 風險平價投組配置與 90 天沙盒多條件 AND 疊加篩選；軌道 B 同步升級近月產業族群籌碼歸因、零成本承接主站 v7.8 季財報 6 欄（<code>finPeriod</code> / <code>epsYtd</code> / 三率 / <code>threeRatesUp</code>）、分點 T+5 勝率與超額 Alpha、大盤微台／期貨衍生品趨勢與借券日累積追蹤；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，日 K 無法完全還原盤中逐筆成交順序，且 <strong>7-10-5 發動日模式（T 日收盤進場）若套用於須待 15:00 後才公布三大法人／當沖／融資之策略，屬含盤後籌碼前視之理論上限（實戰評估請以 T+1 開盤口徑為主）</strong>；樣本數低於 30 筆（半凱利低於 100 筆）或 FDR 未達顯著之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v5.2 法人自營交易室級量化研究站升級至 <strong>18 組策略（含原生 <span id="footerSpanLabel">歷史多年度</span>零前視 RS Rating 1–99、2 組 RS 強勢策略與 2 組對標主站 v7.8 之多因子波段交集策略）</strong>，全面導入年化夏普值（無風險利率 1.5%）、Sortino、Calmar、最長水下天數、多空狀態機歸因、固定日曆 OOS 檢定（IS ≤ 2024 / OOS ≥ 2025）、<strong>Benjamini-Hochberg FDR 多重檢定校正</strong>、5 日均成交額 2% 胃納量估算、1.0×／1.5×／2.0× 滑價壓力測試、<strong>基金級「年 × 月」損益日曆熱力圖與 ATR 動態停損敏感度對照表</strong>，並提供 18×18 策略相關性熱力圖、Risk Parity 風險平價投組配置與 90 天沙盒多條件 AND 疊加篩選；軌道 B 同步升級近月產業族群籌碼歸因、零成本承接主站 v7.8 季財報 6 欄（<code>finPeriod</code> / <code>epsYtd</code> / 三率 / <code>threeRatesUp</code>）、分點 T+5 勝率與超額 Alpha、大盤微台／期貨衍生品趨勢與借券日累積追蹤；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，日 K 無法完全還原盤中逐筆成交順序，且 <strong>7-10-5 發動日模式（T 日收盤進場）若套用於須待 15:00 後才公布三大法人／當沖／融資之策略，屬含盤後籌碼前視之理論上限（實戰評估請以 T+1 開盤口徑為主）</strong>；樣本數低於 30 筆（半凱利低於 100 筆）或 FDR 未達顯著之統計結果僅供觀察參考。
     </footer>
   </main>
 

@@ -1,8 +1,8 @@
-name: 軌道A 自動衝刺歷史回補 (5年期涵蓋2022–2026)
+name: 軌道A 自動衝刺歷史回補 (8年期涵蓋2019–2026)
 
 on:
   schedule:
-    # 每 3 小時自動衝刺補 18 個交易日，接力補滿近 5 年（涵蓋 2025 全年＋2026）；滿額自動煞車
+    # 每 3 小時自動衝刺補 20 個交易日，接力補滿 2019–2026（8 年無倖存偏差長週期）；滿額自動煞車
     - cron: '15 */3 * * *'
   workflow_dispatch:
     inputs:
@@ -10,10 +10,14 @@ on:
         description: '本次最多回補幾個交易日（建議 15~22 天，約 6~9 分鐘）'
         required: false
         default: '20'
-      lookback_days:
-        description: '往回追溯總天數（1825=近5年涵蓋2022–2026，730=近2年）'
+      start_date:
+        description: '最早回補起始日 YYYY-MM-DD（預設 2019-01-01，填 none 則改用 lookback_days）'
         required: false
-        default: '1825'
+        default: '2019-01-01'
+      lookback_days:
+        description: '往回追溯總天數（僅於 start_date=none 時生效，2925≈8年、1825=5年）'
+        required: false
+        default: '2925'
       include_extra:
         description: '是否同步抓融資融券與當沖比（true=16欄完整，false=12欄較快）'
         required: false
@@ -49,25 +53,30 @@ jobs:
       - name: 安裝套件
         run: pip install -r requirements.txt
 
-      - name: 執行 v5.1 核心回測、資料邏輯與前端自動化測試
+      - name: 執行 v5.2 核心回測、資料邏輯與前端自動化測試
         run: |
           python -m py_compile scripts/*.py tests/*.py
           python -m unittest discover -s tests -v
           node --check assets/app.js
           node tests/test_frontend.mjs
 
-      - name: 執行可續傳分批歷史回補與自癒（目標近 5 年含 2022–2026）
+      - name: 執行可續傳分批歷史回補與自癒（目標 2019–2026 共 8 年長週期）
         id: bf
         run: |
           EXTRA_FLAG=""
           if [ "${{ github.event.inputs.include_extra || 'true' }}" = "true" ]; then
             EXTRA_FLAG="--with-extra"
           fi
+          START_IN="${{ github.event.inputs.start_date || '2019-01-01' }}"
+          RANGE_ARGS="--start-date $START_IN"
+          if [ "$START_IN" = "none" ] || [ "$START_IN" = "" ]; then
+            RANGE_ARGS="--lookback-days ${{ github.event.inputs.lookback_days || '2925' }}"
+          fi
           python scripts/backfill_history.py \
             --mode backfill \
             --max-days "${{ github.event.inputs.max_days || '20' }}" \
             --max-minutes 18 \
-            --lookback-days "${{ github.event.inputs.lookback_days || '1825' }}" \
+            $RANGE_ARGS \
             $EXTRA_FLAG \
             --write-status-file /tmp/bf_added.txt
           echo "added=$(cat /tmp/bf_added.txt 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
@@ -77,7 +86,7 @@ jobs:
         run: |
           python scripts/backfill_history.py \
             --patch-tpex-dt \
-            --max-minutes 15 \
+            --max-minutes 12 \
             --write-status-file /tmp/bf_dt_patched.txt
           echo "patched=$(cat /tmp/bf_dt_patched.txt 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
 
@@ -85,13 +94,39 @@ jobs:
         if: steps.bf.outputs.added != '0' || steps.dt_patch.outputs.patched != '0'
         run: python scripts/sync_archive.py
 
-      - name: 增量更新近 5 年官方上市櫃除權息與減資恢復買賣事件（首次自動補滿 5 年）
-        id: corp
-        if: steps.bf.outputs.added != '0' || steps.dt_patch.outputs.patched != '0' || hashFiles('data/corp_actions.json') == ''
-        run: python scripts/fetch_corp_actions.py --incremental
+      - name: 檢查官方除權息／減資檔案是否已涵蓋 2019 起
+        id: corp_check
+        run: |
+          MODE=$(python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("data/corp_actions.json")
+          if not p.exists():
+              print("full")
+          else:
+              try:
+                  obj = json.loads(p.read_text(encoding="utf-8"))
+                  years = [int(str(ev.get("date", ""))[:4]) for ev in (obj.get("events") or []) if isinstance(ev, dict) and str(ev.get("date", ""))[:4].isdigit()]
+                  print("full" if (not years or min(years) > 2019) else "incremental")
+              except Exception:
+                  print("full")
+          PY
+          )
+          echo "corp_actions mode=$MODE"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
-      - name: 重新計算 v5.1 精準還原 18 策略回測與拆分報表
-        if: steps.bf.outputs.added != '0' || steps.dt_patch.outputs.patched != '0' || hashFiles('data/results/summary_index.json') == '' || hashFiles('data/api/strategy_scorecard_api.json') == ''
+      - name: 更新官方上市櫃除權息與減資恢復買賣事件（缺 2019–2021 自動全量補齊一次）
+        id: corp
+        if: steps.bf.outputs.added != '0' || steps.dt_patch.outputs.patched != '0' || steps.corp_check.outputs.mode == 'full'
+        run: |
+          if [ "${{ steps.corp_check.outputs.mode }}" = "full" ]; then
+            python scripts/fetch_corp_actions.py --start-year 2019
+          else
+            python scripts/fetch_corp_actions.py --start-year 2019 --incremental
+          fi
+
+      - name: 重新計算 v5.2 精準還原 18 策略回測與拆分報表
+        if: steps.bf.outputs.added != '0' || steps.dt_patch.outputs.patched != '0' || steps.corp_check.outputs.mode == 'full' || hashFiles('data/results/summary_index.json') == '' || hashFiles('data/api/strategy_scorecard_api.json') == ''
         run: python scripts/run_backtest.py
 
       - name: 提交更新資料（安全 rebase 防撞推送）
@@ -103,9 +138,9 @@ jobs:
           fi
           git add data/ data/api/ data/corp_actions.json data/results/summary_index.json data/results/details/ data/results/portfolio.json data/results/sandbox_pool.json 2>/dev/null || git add data/
           if git diff --staged --quiet; then
-            echo "已達 5 年目標區間且上櫃當沖已補滿（自動煞車）"
+            echo "已達 2019–2026 8 年目標區間且上櫃當沖已補滿（自動煞車）"
           else
-            git commit -m "data: 軌道A回補自癒 (+${{ steps.bf.outputs.added }}天/補當沖${{ steps.dt_patch.outputs.patched }}天) 並更新 v5.1 報表"
+            git commit -m "data: 軌道A回補自癒 (+${{ steps.bf.outputs.added }}天/補當沖${{ steps.dt_patch.outputs.patched }}天) 並更新 v5.2 報表"
             for i in 1 2 3; do
               git pull --rebase --autostash origin main
               git push && exit 0

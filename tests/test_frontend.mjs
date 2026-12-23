@@ -14,6 +14,10 @@ const robotsTxt = fs.readFileSync(path.join(ROOT, "robots.txt"), "utf8");
 const runBacktestPy = fs.readFileSync(path.join(ROOT, "scripts/run_backtest.py"), "utf8");
 const syncArchivePy = fs.readFileSync(path.join(ROOT, "scripts/sync_archive.py"), "utf8");
 const fetchCorpActionsPy = fs.readFileSync(path.join(ROOT, "scripts/fetch_corp_actions.py"), "utf8");
+const backfillHistoryPy = fs.readFileSync(path.join(ROOT, "scripts/backfill_history.py"), "utf8");
+const backfillYml = fs.readFileSync(path.join(ROOT, ".github/workflows/backfill.yml"), "utf8");
+const dailyLabYml = fs.readFileSync(path.join(ROOT, ".github/workflows/daily_lab.yml"), "utf8");
+const backfillBrokersYml = fs.readFileSync(path.join(ROOT, ".github/workflows/backfill_brokers.yml"), "utf8");
 
 let passed = 0;
 function test(name, fn) {
@@ -123,14 +127,18 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (v5.1)
-test("version 5.1 is synchronized across frontend and backend files", () => {
-  assert.match(indexHtml, /v5\.1/);
-  assert.match(appJs, /v5\.1/);
-  assert.match(demoJs, /engine_version:\s*"5\.1"/);
-  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.1"/);
-  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.1"/);
-  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.1"/);
+// 4. 版本同步檢查 (v5.2)
+test("version 5.2 is synchronized across frontend, backend scripts, and workflows", () => {
+  assert.match(indexHtml, /v5\.2/);
+  assert.match(appJs, /v5\.2/);
+  assert.match(demoJs, /engine_version:\s*"5\.2"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.2"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.2"/);
+  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.2"/);
+  assert.match(backfillHistoryPy, /ENGINE_VERSION\s*=\s*"5\.2"/);
+  assert.match(backfillYml, /v5\.2/);
+  assert.match(dailyLabYml, /v5\.2/);
+  assert.match(backfillBrokersYml, /v5\.2/);
 });
 
 // 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
@@ -296,18 +304,19 @@ test("normalizeYearlyRow expands compact v4.4 tuple with yearly_benchmark", () =
   });
 });
 
-// 8. 離線 demo_bundle.js 完整性 (v5.1)
-test("demo_bundle.js matches v5.1 18-strategy schema with multi-factor strategies, risk_sensitivity, compact_v51 sandbox, correlation_matrix, and Track B sector/financials", () => {
+// 8. 離線 demo_bundle.js 完整性 (v5.2)
+test("demo_bundle.js matches v5.2 8-year 18-strategy schema with multi-factor strategies, risk_sensitivity, compact_v51 sandbox, correlation_matrix, and Track B sector/financials", () => {
   const win = loadDemoBundle();
   const a = win.DEMO_TRACK_A;
-  assert.equal(a.engine_version, "5.1");
+  assert.equal(a.engine_version, "5.2");
+  assert.equal(a.span_years, 8.0);
   assert.equal(a.current_regime, "bear");
   assert.equal(a.strategies.length, 18);
   assert.ok(a.strategies[0].horizons["T+20"], "Missing T+20 in DEMO_TRACK_A");
-  assert.ok(Array.isArray(a.strategies[0].horizons["T+5"].yearly_stats) && a.strategies[0].horizons["T+5"].yearly_stats.length >= 5);
+  assert.ok(Array.isArray(a.strategies[0].horizons["T+5"].yearly_stats) && a.strategies[0].horizons["T+5"].yearly_stats.length === 8);
   assert.ok(a.strategies[0].horizons_r7105["T+5"].recent_trades[0].legs.length === 2);
   assert.equal(a.strategies[0].risk_sensitivity.length, 6);
-  assert.equal(win.DEMO_SANDBOX.engine_version, "5.1");
+  assert.equal(win.DEMO_SANDBOX.engine_version, "5.2");
   assert.equal(win.DEMO_SANDBOX.schema, "compact_v51");
   assert.equal(win.DEMO_SANDBOX.strategy_ids.length, 18);
   assert.equal(win.DEMO_SANDBOX.date_regimes.length, win.DEMO_SANDBOX.dates.length);
@@ -334,7 +343,7 @@ test("demo_bundle.js matches v5.1 18-strategy schema with multi-factor strategie
   assert.equal(byId.rs_leader_breakout.horizons["T+5"].post_close_lookahead, false);
   assert.ok(a.portfolio && a.portfolio.correlation_matrix && a.portfolio.annual_vol);
   assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 18);
-  assert.equal(win.DEMO_TRACK_B.engine_version, "5.1");
+  assert.equal(win.DEMO_TRACK_B.engine_version, "5.2");
   assert.ok(typeof win.DEMO_TRACK_B.brokers_no_etf[0].t5_win_rate === "number");
   assert.ok(win.DEMO_TRACK_B.limit_up_broker_compare.length === 3);
   assert.ok(win.DEMO_TRACK_B.derivatives_env && win.DEMO_TRACK_B.sbl_tracker);
@@ -561,6 +570,72 @@ test("index.html and app.js support v5.1 18-strategy multi-factor group, sandbox
   assert.match(appJs, /多因子波段/);
   assert.match(appJs, /rs_trust_combo/);
   assert.match(appJs, /rs_chip_clean/);
+});
+
+// 12. v5.2 動態年數支援、8 年逐年表與月報酬熱力圖排版、workflow 檢查
+test("computeHistorySpanMeta dynamically formats 5-year, 8-year, fractional, and neutral fallback labels", () => {
+  const m5 = api.computeHistorySpanMeta(["2021-12-21", "2026-12-23"], 1214);
+  assert.equal(m5.shortLabel, "5 年");
+  assert.equal(m5.fullLabel, "5 年（2021–2026）");
+
+  const m8 = api.computeHistorySpanMeta(["2019-01-02", "2026-12-23"], 1937);
+  assert.equal(m8.shortLabel, "8 年");
+  assert.equal(m8.fullLabel, "8 年（2019–2026）");
+
+  const mFrac = api.computeHistorySpanMeta(["2020-06-01", "2026-12-23"], 1600);
+  assert.equal(mFrac.shortLabel, "6.6 年");
+  assert.equal(mFrac.fullLabel, "6.6 年（2020–2026）");
+
+  const mNeutral = api.computeHistorySpanMeta([], 0);
+  assert.equal(mNeutral.shortLabel, "歷史多年度");
+  assert.equal(mNeutral.fullLabel, "歷史多年度");
+});
+
+test("index.html uses neutral 歷史多年度 static defaults and dynamic span label IDs", () => {
+  for (const id of [
+    "headerSpanBadge",
+    "equityChartTitle",
+    "equityBenchLegendLabel",
+    "yearlyStatsTitle",
+    "monthlyHeatmapTitle",
+    "monthlyHeatmapDesc",
+    "portChartTitle",
+    "portBenchLegendLabel",
+    "footerSpanLabel",
+  ]) {
+    assert.match(indexHtml, new RegExp(`id="${id}"`), `Missing dynamic span ID ${id}`);
+  }
+  assert.match(indexHtml, /歷史多年度/);
+  assert.equal(/2022～2026/.test(indexHtml), false, "Hardcoded 2022～2026 should be removed from index.html");
+  assert.equal(/原生 5 年零前視/.test(indexHtml), false, "Hardcoded 原生 5 年零前視 should be removed from index.html");
+});
+
+test("renderMonthlyCalendarHtml renders 8-year (2019-2026) x 12-month sticky matrix cleanly", () => {
+  const sample8y = [];
+  for (let y = 2019; y <= 2026; y++) {
+    sample8y.push({ ym: `${y}-01`, ret_pct: 2.0 });
+    sample8y.push({ ym: `${y}-06`, ret_pct: y === 2022 ? -4.5 : 1.5 });
+  }
+  const mat = api.buildMonthlyCalendarMatrix(sample8y);
+  assert.equal(mat.years.length, 8);
+  assert.equal(mat.years[0].year, "2019");
+  assert.equal(mat.years[7].year, "2026");
+
+  const html = api.renderMonthlyCalendarHtml(sample8y);
+  for (let y = 2019; y <= 2026; y++) {
+    assert.match(html, new RegExp(`>${y}<`), `Missing year row ${y} in heatmap`);
+  }
+  assert.match(html, /sticky left-0/);
+  assert.match(html, /min-w-\[780px\]/);
+});
+
+test("yearlyStats table supports 8-year mobile sticky year column and v5.2 backfill workflow checks", () => {
+  assert.match(appJs, /sticky left-0 z-10[\s\S]{0,220}\$\{esc\(y\.year\)\}/);
+  assert.match(backfillYml, /--start-date/);
+  assert.match(backfillYml, /2019-01-01/);
+  assert.match(backfillYml, /--max-minutes 18/);
+  assert.match(backfillYml, /corp_check/);
+  assert.match(dailyLabYml, /--start-year 2019 --incremental/);
 });
 
 async function runAsyncTests() {

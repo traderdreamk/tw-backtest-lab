@@ -1,4 +1,4 @@
-/* v5.1 離線示範資料包（當真實資料尚未產出時自動啟用預覽；18 策略含多因子波段、ATR 動態停損敏感度、基金級月曆熱力圖、compact_v51 沙盒與軌道 B 產業歸因／v7.8 季財報） */
+/* v5.2 離線示範資料包（當真實資料尚未產出時自動啟用預覽；8 年 2019–2026、18 策略含多因子波段、ATR 動態停損敏感度、基金級月曆熱力圖、compact_v51 沙盒與軌道 B 產業歸因／v7.8 季財報） */
 (function () {
   function makeCurve(points, baseRet, ddFloor) {
     const out = [];
@@ -135,13 +135,22 @@
         verdict: "前後段皆正報酬（相對穩健）",
       },
       yearly_stats: [
-        { year: "2022", ret_pct: filtered ? -3.2 : -11.4, bench_ret_pct: -17.8, mdd_pct: filtered ? -7.8 : -16.2, trades: Math.max(5, Math.round(trades * 0.18)), win_rate_pct: 44.5 },
-        { year: "2023", ret_pct: +(total * 0.35).toFixed(2), bench_ret_pct: 36.0, mdd_pct: -6.4, trades: Math.max(5, Math.round(trades * 0.22)), win_rate_pct: 56.2 },
-        { year: "2024", ret_pct: +(total * 0.28).toFixed(2), bench_ret_pct: 13.1, mdd_pct: -8.1, trades: Math.max(5, Math.round(trades * 0.21)), win_rate_pct: 52.8 },
-        { year: "2025", ret_pct: +(total * 0.18).toFixed(2), bench_ret_pct: 7.1, mdd_pct: -7.5, trades: Math.max(5, Math.round(trades * 0.20)), win_rate_pct: 50.4 },
-        { year: "2026", ret_pct: +(total * 0.22).toFixed(2), bench_ret_pct: 8.9, mdd_pct: -5.9, trades: Math.max(5, Math.round(trades * 0.19)), win_rate_pct: 54.0 },
+        { year: "2019", ret_pct: +(total * 0.14).toFixed(2), bench_ret_pct: 23.3, mdd_pct: -6.1, trades: Math.max(5, Math.round(trades * 0.11)), win_rate_pct: 55.2 },
+        { year: "2020", ret_pct: filtered ? 12.8 : +(total * 0.18).toFixed(2), bench_ret_pct: 22.8, mdd_pct: filtered ? -10.5 : -19.4, trades: Math.max(5, Math.round(trades * 0.13)), win_rate_pct: 53.6 },
+        { year: "2021", ret_pct: +(total * 0.16).toFixed(2), bench_ret_pct: 23.7, mdd_pct: -8.3, trades: Math.max(5, Math.round(trades * 0.12)), win_rate_pct: 54.8 },
+        { year: "2022", ret_pct: filtered ? -3.2 : -11.4, bench_ret_pct: -17.8, mdd_pct: filtered ? -7.8 : -16.2, trades: Math.max(5, Math.round(trades * 0.12)), win_rate_pct: 44.5 },
+        { year: "2023", ret_pct: +(total * 0.18).toFixed(2), bench_ret_pct: 36.0, mdd_pct: -6.4, trades: Math.max(5, Math.round(trades * 0.13)), win_rate_pct: 56.2 },
+        { year: "2024", ret_pct: +(total * 0.14).toFixed(2), bench_ret_pct: 13.1, mdd_pct: -8.1, trades: Math.max(5, Math.round(trades * 0.13)), win_rate_pct: 52.8 },
+        { year: "2025", ret_pct: +(total * 0.10).toFixed(2), bench_ret_pct: 7.1, mdd_pct: -7.5, trades: Math.max(5, Math.round(trades * 0.13)), win_rate_pct: 50.4 },
+        { year: "2026", ret_pct: +(total * 0.12).toFixed(2), bench_ret_pct: 8.9, mdd_pct: -5.9, trades: Math.max(5, Math.round(trades * 0.13)), win_rate_pct: 54.0 },
       ],
       monthly_returns: [
+        { ym: "2019-01", ret_pct: 2.3 }, { ym: "2019-04", ret_pct: 3.1 }, { ym: "2019-08", ret_pct: filtered ? -0.4 : -1.9 }, { ym: "2019-12", ret_pct: 2.8 },
+        { ym: "2020-02", ret_pct: filtered ? -1.2 : -4.5 }, { ym: "2020-03", ret_pct: filtered ? -2.1 : -8.6 }, { ym: "2020-07", ret_pct: 6.4 }, { ym: "2020-11", ret_pct: 4.9 },
+        { ym: "2021-01", ret_pct: 2.7 }, { ym: "2021-05", ret_pct: filtered ? -0.9 : -3.4 }, { ym: "2021-06", ret_pct: 3.8 }, { ym: "2021-12", ret_pct: 2.2 },
+        { ym: "2022-03", ret_pct: filtered ? -0.6 : -3.2 }, { ym: "2022-06", ret_pct: filtered ? -1.1 : -6.4 }, { ym: "2022-11", ret_pct: 5.1 },
+        { ym: "2023-01", ret_pct: 3.4 }, { ym: "2023-06", ret_pct: 4.2 }, { ym: "2023-11", ret_pct: 3.9 },
+        { ym: "2024-02", ret_pct: 3.6 }, { ym: "2024-05", ret_pct: 2.9 }, { ym: "2024-08", ret_pct: filtered ? -0.8 : -2.7 },
         { ym: "2025-01", ret_pct: 1.8 }, { ym: "2025-02", ret_pct: filtered ? -0.4 : -2.1 },
         { ym: "2025-04", ret_pct: 3.4 }, { ym: "2025-06", ret_pct: 2.2 },
         { ym: "2025-08", ret_pct: filtered ? 0.5 : -1.5 }, { ym: "2025-10", ret_pct: 4.5 },
@@ -263,15 +272,16 @@
   });
 
   window.DEMO_TRACK_A = {
-    engine_version: "5.1",
+    engine_version: "5.2",
     data_version: "2.0",
-    generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 1213,
-    date_range: ["2021-12-21", "2026-12-22"],
+    generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 1940,
+    span_years: 8.0,
+    date_range: ["2019-01-02", "2026-12-23"],
     current_regime: "bear",
     current_regime_zh: "空頭",
-    data_health: { days_count: 1213, target_days: 1220, two_year_target: 490, one_year_target: 245, progress_pct: 99.4, extra_days_count: 1213, date_range: ["2021-12-21", "2026-12-22"] },
-    corp_actions_meta: { loaded: true, events_count: 12041, date_range: ["2022-01-03", "2026-12-24"] },
-    benchmark_total_ret: 53.2, config: cfg,
+    data_health: { days_count: 1940, target_days: 1940, five_year_target: 1220, two_year_target: 490, one_year_target: 245, target_start_date: "2019-01-01", progress_pct: 100.0, extra_days_count: 1940, date_range: ["2019-01-02", "2026-12-23"] },
+    corp_actions_meta: { loaded: true, events_count: 17619, date_range: ["2019-01-02", "2026-12-24"] },
+    benchmark_total_ret: 118.4, config: cfg,
     portfolio: {
       horizon: "T+5",
       strategy_ids: sids,
@@ -288,7 +298,7 @@
   };
 
   window.DEMO_SANDBOX = {
-    engine_version: "5.1",
+    engine_version: "5.2",
     data_version: "2.0",
     schema: "compact_v51",
     generated_at: "離線示範", date_range: ["2026-08-11", "2026-12-21"],
@@ -306,7 +316,7 @@
   };
 
   window.DEMO_TRACK_B = {
-    engine_version: "5.1",
+    engine_version: "5.2",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 52,
     archive_days_count: 12, broker_backfill_days: 40, broker_count: 27,

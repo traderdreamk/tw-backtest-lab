@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.1）：官方 5 年上市櫃除權息與減資恢復買賣事件抓取腳本（100% 免費官方 API）
+軌道 A（v5.2）：官方 8 年（2019–2026）上市櫃除權息與減資恢復買賣事件抓取腳本（100% 免費官方 API）
 
 抓取 4 支官方端點（一律逐年抓取避免逾時）：
   1. 證交所除權息結果：GET  https://www.twse.com.tw/rwd/zh/exRight/TWT49U
@@ -9,7 +9,7 @@
   4. 櫃買減資恢復買賣：  POST https://www.tpex.org.tw/www/zh-tw/bulletin/revivt
 
 輸出格式：data/corp_actions.json（可用 --output 指定測試路徑）
-支援 --incremental（既有檔已含 >=3 個年度時僅抓當年與前一年並合併；否則自動補滿 5 年）。
+支援 --incremental（既有檔含 >=3 個年度且最早事件年份 <= start_year 時僅抓當年與前一年並合併；否則自動全量補齊自 start_year 起）。
 網路異常時保留既有檔且不中斷主流程。
 """
 
@@ -28,8 +28,9 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.1"
+ENGINE_VERSION = "5.2"
 SCHEMA_VERSION = "1.0"
+DEFAULT_START_YEAR = 2019
 
 TZ_TW = timezone(timedelta(hours=8))
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -593,28 +594,49 @@ def fetch_corp_actions_range(
     return collected, counts, ok_calls, failed_calls
 
 
+def determine_fetch_years(
+    existing_events: list[dict[str, Any]],
+    start_year: int,
+    end_year: int,
+    incremental: bool,
+) -> tuple[list[int], str]:
+    """判斷本次要抓取的西元年清單與模式標籤。若既有檔最早事件晚於 start_year，自動切回全量補齊。"""
+    existing_years = sorted({
+        int(str(ev.get("date", ""))[:4])
+        for ev in existing_events
+        if isinstance(ev, dict) and str(ev.get("date", ""))[:4].isdigit()
+    })
+    if incremental and len(existing_years) >= 3 and existing_years[0] <= start_year:
+        years = sorted({max(start_year, end_year - 1), end_year})
+        mode_label = f"增量更新 {years[0]}～{years[-1]}"
+    else:
+        years = list(range(start_year, end_year + 1))
+        if incremental and existing_years and existing_years[0] > start_year:
+            mode_label = f"全量補齊 {years[0]}～{years[-1]}（既有最早 {existing_years[0]} 晚於 {start_year}）"
+        else:
+            mode_label = f"全量抓取 {years[0]}～{years[-1]}"
+    return years, mode_label
+
+
 def main() -> None:
     now_tw = datetime.now(TZ_TW)
     default_end = now_tw.year
-    default_start = default_end - 4
+    default_start = DEFAULT_START_YEAR
 
     parser = argparse.ArgumentParser(description=f"抓取官方上市櫃除權息與減資恢復買賣事件 (v{ENGINE_VERSION})")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="輸出 JSON 路徑")
-    parser.add_argument("--start-year", type=int, default=default_start, help="起始西元年（預設當年-4）")
+    parser.add_argument("--start-year", type=int, default=default_start, help=f"起始西元年（預設 {DEFAULT_START_YEAR}）")
     parser.add_argument("--end-year", type=int, default=default_end, help="結束西元年（預設當年）")
-    parser.add_argument("--incremental", action="store_true", help="增量模式：若既有檔已涵蓋 >=3 年度則僅抓前一年與當年並合併")
+    parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="增量模式：若既有檔涵蓋 >=3 年度且最早年份 <= start-year 則僅抓前一年與當年；否則自動全量補齊",
+    )
     args = parser.parse_args()
 
     out_path: Path = args.output
     existing = load_existing_file(out_path)
-    existing_years = {str(ev.get("date", ""))[:4] for ev in existing if ev.get("date")}
-
-    if args.incremental and len(existing_years) >= 3:
-        years = sorted({args.end_year - 1, args.end_year})
-        mode_label = f"增量更新 {years[0]}～{years[-1]}"
-    else:
-        years = list(range(args.start_year, args.end_year + 1))
-        mode_label = f"全量抓取 {years[0]}～{years[-1]}"
+    years, mode_label = determine_fetch_years(existing, args.start_year, args.end_year, args.incremental)
 
     print(f"開始執行 v{ENGINE_VERSION} 官方除權息與減資抓取（{mode_label}）→ {out_path}")
     t0 = time.monotonic()
