@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v5.2｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v5.3｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -44,7 +44,7 @@
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex flex-wrap items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v5.2 法人自營量化研究站</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v5.3 法人自營量化研究站</span>
             <span id="headerSpanBadge" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300">歷史多年度</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
@@ -97,8 +97,8 @@
     <section id="panelRank" class="space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-bold">18 組策略橫向比較排行（6 組主站動能 ＋ 8 組籌碼波段 ＋ 2 組 RS 強勢 ＋ 2 組多因子波段）</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">嚴格整張現金帳本（100萬分5檔、買不起1張跳過）、原生 RS Rating (1–99)、官方除權息減資精準還原、FDR 多重檢定校正與 MTM 淨值全口徑一致；點任一列按需載入深檢</p>
+          <h2 class="text-base font-bold">19 組策略橫向比較排行（6 組主站動能 ＋ 8 組籌碼波段 ＋ 2 組 RS 強勢 ＋ 3 組多因子波段）</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">嚴格整張現金帳本（100萬分5檔、買不起1張跳過）、長波段 T+40/60/90 解鎖、原生 RS Rating (1–99)、官方除權息減資精準還原、FDR 多重檢定校正與 MTM 淨值全口徑一致；點任一列按需載入深檢</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <div id="globalSizingPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1" title="切換 100 萬整張 / 1,000 萬整張（含 3% 成交額上限） / 零股等額研究（1 元低消）三口徑，皆採動態淨值等權重"></div>
@@ -107,7 +107,7 @@
             <input id="globalRegimeFilter" type="checkbox" class="accent-sky-500 w-4 h-4" />
             <span>空手避險濾網（空頭／急殺空手）</span>
           </label>
-          <div id="rankHorizonPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1"></div>
+          <div id="rankHorizonPills" class="inline-flex rounded-xl bg-slate-200/70 dark:bg-slate-900 p-1 gap-1 overflow-x-auto max-w-full scroll-thin whitespace-nowrap"></div>
         </div>
       </div>
 
@@ -154,7 +154,7 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 space-y-4 shadow-sm">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">選擇研究策略（🔥 主站動能 6 組 ＋ 📈 籌碼波段 8 組 ＋ ⚡ RS 強勢 2 組 ＋ 🧬 多因子波段 2 組）</div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">選擇研究策略（🔥 主站動能 6 組 ＋ 📈 籌碼波段 8 組 ＋ ⚡ RS 強勢 2 組 ＋ 🧬 多因子波段 3 組）</div>
             <div id="strategyPills" class="mt-2 flex flex-wrap gap-2"></div>
           </div>
           <div class="flex flex-wrap items-center gap-3 shrink-0">
@@ -164,7 +164,7 @@
               <input id="deepRegimeFilter" type="checkbox" class="accent-sky-500 w-4 h-4" />
               <span>空頭／急殺空手</span>
             </label>
-            <div id="horizonPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1"></div>
+            <div id="horizonPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1 overflow-x-auto max-w-full scroll-thin whitespace-nowrap"></div>
           </div>
         </div>
         <div id="strategyDescBox" class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 px-3.5 py-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2"></div>
@@ -216,14 +216,15 @@
       <!-- v5.0 自營級量化風控列 -->
       <div id="riskStripA" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
 
-      <!-- v5.0 OOS 樣本外檢定 ＋ 執行胃納量 ＋ 滑價壓力測試表 -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- v5.3 OOS 樣本外檢定 ＋ 執行胃納量 ＋ 前 5 股集中度 ＋ 滑價壓力測試表 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div id="oosCheckBox" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5"></div>
         <div id="capacityCardBox" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5"></div>
+        <div id="exTop5CardBox" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5"></div>
         <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5">
           <div>
             <h3 class="text-sm font-bold">滑價壓力測試（1.0× / 1.5× / 2.0×）</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">檢驗滑價翻倍至 0.40% 單邊時策略是否仍具正報酬韌性</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">檢驗滑價翻倍至 0.40% 單邊時策略是否仍具正報酬韌性（風控表與 API 含精確重跑）</p>
           </div>
           <div class="overflow-x-auto scroll-thin">
             <table class="w-full text-xs text-left border-collapse">
@@ -258,7 +259,7 @@
         <div class="relative h-72 w-full"><canvas id="equityChart"></canvas></div>
       </div>
 
-      <!-- v5.2 歷史多年度逐年多空成績單 -->
+      <!-- v5.3 歷史多年度逐年多空成績單 -->
       <div id="yearlyStatsCard" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -311,7 +312,7 @@
         </div>
       </div>
 
-      <!-- v5.2 基金級「年 × 月（1–12月＋全年）」損益日曆熱力圖 -->
+      <!-- v5.3 基金級「年 × 月（1–12月＋全年）」損益日曆熱力圖 -->
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
         <div>
           <h2 id="monthlyHeatmapTitle" class="text-sm sm:text-base font-bold">基金級月度損益日曆熱力圖（歷史多年度 × 1～12 月＋全年）</h2>
@@ -320,11 +321,11 @@
         <div id="monthlyGrid" class="overflow-x-auto scroll-thin"></div>
       </div>
 
-      <!-- v5.1 風控參數敏感度矩陣（含 ATR 動態停損） -->
+      <!-- v5.3 長波段風控參數敏感度矩陣（7 組對照含無 +15% 封頂、精確 2× 滑價重跑與前 5 股集中度） -->
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
         <div>
-          <h2 class="text-sm sm:text-base font-bold">風控參數敏感度對照表（固定停損 vs 移動停利 vs ATR 動態停損）</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">基準固定為「100萬整張・T+20 波段・T+1 開盤嚴格零前視」；自動標註最抗回撤與最高夏普設定（ATR14 已套用官方除權息／減資前向還原）</p>
+          <h2 class="text-sm sm:text-base font-bold">風控參數敏感度對照表（固定停損 vs 寬幅移動停利 vs ATR 動態停損）</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">whole_lot・T+60 長波段・空手避險開啟・T+1 開盤嚴格零前視（7 組對照含無 +15% 封頂寬幅移動停利、精確 2× 滑價重跑與前 5 股集中度）；自動標註最抗回撤與最高夏普設定（ATR14 已套用官方除權息／減資前向還原）</p>
         </div>
         <div id="riskSensitivityBox" class="overflow-x-auto scroll-thin"></div>
       </div>
@@ -374,8 +375,8 @@
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 class="text-base font-bold">多策略混搭與風險平價配置室（18×18 相關性＋自營投組模擬）</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">基準為「固定停損利 T+5・無空手濾網」；可一鍵套用等權重、風險平價（年化波動率倒數配權）或低相關精選包（&lt; 0.35 最高夏普 3～5 組）</p>
+            <h2 class="text-base font-bold">多策略混搭與風險平價配置室（19×19 相關性＋自營投組模擬）</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">基準為「固定停損利 T+5・無空手濾網」；可一鍵套用等權重、靜態風險平價、滾動 60 日風險平價（RP_rolling60，零前視）或低相關精選包（&lt; 0.35 最高夏普 3～5 組）</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <div id="portSizingPills" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-1"></div>
@@ -406,7 +407,7 @@
 
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 shadow-sm space-y-3">
         <div>
-          <h3 class="text-sm sm:text-base font-bold">18×18 策略日報酬相關性熱力圖（Correlation Matrix）</h3>
+          <h3 class="text-sm sm:text-base font-bold">19×19 策略日報酬相關性熱力圖（Correlation Matrix）</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400">藍色標示<strong>低相關 &lt; 0.30</strong>（適合互補降低波動與回撤）；深紅 ≥ 0.65 代表同質性過高，建議避免同時重倉</p>
         </div>
         <div id="corrMatrixWrap" class="overflow-x-auto scroll-thin"></div>
@@ -626,7 +627,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v5.2 法人自營交易室級量化研究站升級至 <strong>18 組策略（含原生 <span id="footerSpanLabel">歷史多年度</span>零前視 RS Rating 1–99、2 組 RS 強勢策略與 2 組對標主站 v7.8 之多因子波段交集策略）</strong>，全面導入年化夏普值（無風險利率 1.5%）、Sortino、Calmar、最長水下天數、多空狀態機歸因、固定日曆 OOS 檢定（IS ≤ 2024 / OOS ≥ 2025）、<strong>Benjamini-Hochberg FDR 多重檢定校正</strong>、5 日均成交額 2% 胃納量估算、1.0×／1.5×／2.0× 滑價壓力測試、<strong>基金級「年 × 月」損益日曆熱力圖與 ATR 動態停損敏感度對照表</strong>，並提供 18×18 策略相關性熱力圖、Risk Parity 風險平價投組配置與 90 天沙盒多條件 AND 疊加篩選；軌道 B 同步升級近月產業族群籌碼歸因、零成本承接主站 v7.8 季財報 6 欄（<code>finPeriod</code> / <code>epsYtd</code> / 三率 / <code>threeRatesUp</code>）、分點 T+5 勝率與超額 Alpha、大盤微台／期貨衍生品趨勢與借券日累積追蹤；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，日 K 無法完全還原盤中逐筆成交順序，且 <strong>7-10-5 發動日模式（T 日收盤進場）若套用於須待 15:00 後才公布三大法人／當沖／融資之策略，屬含盤後籌碼前視之理論上限（實戰評估請以 T+1 開盤口徑為主）</strong>；樣本數低於 30 筆（半凱利低於 100 筆）或 FDR 未達顯著之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v5.3 法人自營交易室級量化研究站升級至 <strong>19 組策略（新增長波段 T+40/60/90 與研究候選「籌碼集中純淨版 chip_squeeze_clean」，含原生 <span id="footerSpanLabel">歷史多年度</span>零前視 RS Rating 1–99、2 組 RS 強勢策略與 3 組多因子波段策略）</strong>，全面導入年化夏普值（無風險利率 1.5%）、Sortino、Calmar、最長水下天數、多空狀態機歸因、固定日曆 OOS 檢定（IS ≤ 2024 / OOS ≥ 2025）、<strong>Benjamini-Hochberg FDR 多重檢定校正</strong>、5 日均成交額 2% 胃納量估算、<strong>ex_top5 前 5 大獲利個股集中度警示與精確 2× 滑價重跑</strong>、<strong>基金級「年 × 月」損益日曆熱力圖與 T+60 長波段 7 組風控敏感度對照表（含無 +15% 封頂寬幅移動停利）</strong>，並提供 19×19 策略相關性熱力圖、<strong>滾動 60 日風險平價（RP_rolling60，零前視）</strong>與 90 天沙盒多條件 AND 疊加篩選；軌道 B 同步升級近月產業族群籌碼歸因、零成本承接主站 v7.8 季財報 6 欄（<code>finPeriod</code> / <code>epsYtd</code> / 三率 / <code>threeRatesUp</code>）、分點 T+5 勝率與超額 Alpha、大盤微台／期貨衍生品趨勢與借券日累積追蹤；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，日 K 無法完全還原盤中逐筆成交順序，且 <strong>7-10-5 發動日模式（T 日收盤進場）若套用於須待 15:00 後才公布三大法人／當沖／融資之策略，屬含盤後籌碼前視之理論上限（實戰評估請以 T+1 開盤口徑為主）</strong>；樣本數低於 30 筆（半凱利低於 100 筆）或 FDR 未達顯著之統計結果僅供觀察參考。
     </footer>
   </main>
 

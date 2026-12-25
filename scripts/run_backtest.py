@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.2 8 年長週期 2019–2026・動態年數支援＋多因子波段＋ATR 動態停損敏感度）：寫實台股策略回測引擎
-v5.2 關鍵升級：
-  1. 支援 2019 疫情前起算之 8 年長週期（target_days=1940，自動計算實測年數 span_years），
-     完全向下相容既有 5 年資料集並隨回補進度自動擴展。
-  2. strategy_scorecard_api.json 保留 benchmark_5y_pct（100% 向下相容姊妹主站 v7.8），
-     同步新增 span_years 與 benchmark_total_pct。
-  3. 維持全部 18 組策略（1,620 組合）、盤後籌碼前視隔離、ATR14 除權息減資還原、
-     6 組風控敏感度對照與 compact_v51 90 日沙盒。
+軌道 A（v5.3 長波段 T+40/60/90 解鎖＋無封頂寬幅移動停利＋去飆股穩健度 ex_top5＋精確 2× 滑價重跑）：寫實台股策略回測引擎
+v5.3 關鍵升級：
+  1. 擴充持有期支援長波段 T+40 / T+60 / T+90（與 T+1/3/5/10/20 並列，共 8 週期）。
+  2. 新增第 19 組研究候選策略 chip_squeeze_clean（籌碼集中純淨版：條件同 chip_squeeze_turn，額外加 dt_ratio < 35%，缺失放行）。
+  3. 升級 risk_sensitivity 為 7 組長波段基準（whole_lot・T+60・avoid_bear=True・T+1開），納入無 +15% 封頂寬幅移動停利與精確 2× 滑價重跑。
+  4. 為 details/<sid>.json 與 strategy_scorecard_api.json 補齊前 5 大獲利個股集中度（ex_top5_stats）與精確 2× 滑價指標。
+  5. 維持 summary_index.json 輕量（< 2.0 MB raw / < 300 KB gzip）與 strategy_scorecard_api.json < 50 KB 向下相容主站 v7.8。
 """
 
 from __future__ import annotations
@@ -16,12 +15,14 @@ import argparse
 import gzip
 import json
 import math
+import multiprocessing as mp
+import os
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "5.2"
+ENGINE_VERSION = "5.3"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -60,13 +61,12 @@ HORIZON_BUCKET_KEYS: tuple[str, ...] = tuple(spec[0] for spec in HORIZON_BUCKET_
 
 REGIME_ZH_TO_EN: dict[str, str] = {"多頭": "bull", "盤整": "sideways", "空頭": "bear"}
 
+# v5.3 精簡首頁索引 KPI（支援 19 策略 × 18 桶 × 8 持有期 = 2,736 組合維持 < 2.0 MB raw / < 300 KB gzip）
 INDEX_KPI_KEYS: tuple[str, ...] = (
     "total_ret_pct", "cagr_pct", "mdd_pct", "calmar_ratio", "sharpe_est",
-    "win_rate_pct", "avg_ret_pct", "profit_factor", "max_losing_streak",
-    "half_kelly_pct", "t_stat", "stat_sig", "annual_alpha_pct", "beta_est",
-    "info_ratio", "trades", "missed_limit_up", "low_sample",
-    "sortino", "max_underwater_days", "exposure_pct", "annual_turnover",
-    "fdr_q", "stat_grade", "oos_cagr", "suggested_max_pos_wan", "slip_2x_pos",
+    "win_rate_pct", "profit_factor", "trades", "missed_limit_up", "low_sample",
+    "max_underwater_days", "fdr_q", "stat_grade", "oos_cagr",
+    "suggested_max_pos_wan", "slip_2x_pos", "high_top5_reliance",
 )
 
 DEFAULT_CONFIG = {
@@ -88,7 +88,7 @@ DEFAULT_CONFIG = {
     "min_price": 10.0,
     "min_turnover_twd": 20_000_000,
     "corp_action_gap_pct": -10.5,
-    "horizons": [1, 3, 5, 10, 20],
+    "horizons": [1, 3, 5, 10, 20, 40, 60, 90],
     "trailing_dd_pct": 10.0,
     "trailing_init_sl_pct": -8.0,
     "r7105_tp_pct": 10.0,
@@ -120,9 +120,10 @@ STRATEGIES_META = [
     # ---- RS 強勢組（2 組，v5.0 新增） ----
     {"id": "rs_leader_breakout", "group": "RS強勢", "name": "RS 90+ 領漲創高", "tag": "RS領漲", "uses_post_close_data": True, "desc": "RS 評級 ≥ 90、收紅創 20 日收盤新高、成交量 ≥ 5 日均量 1.5 倍、三大法人合計買超、有當沖資料時當沖比 < 50%（排除 ETF 與 >10.5% 異常跳空，依法人買超金額排序）"},
     {"id": "rs_pullback_inst", "group": "RS強勢", "name": "RS 85+ 強勢回檔承接", "tag": "RS回檔承接", "uses_post_close_data": True, "desc": "RS 評級 ≥ 85、前 3 日曾拉回整理且守穩 20 日線（未破月線、乖離 ≤ 8%）、當日收紅站穩 20MA 且外資＋投信合計買超（排除 ETF 與 >10.5% 異常跳空，依法人買超金額排序）"},
-    # ---- 多因子波段組（2 組，v5.1 新增，對標姊妹主站 v7.8 複選邏輯） ----
+    # ---- 多因子波段組（3 組，v5.1～v5.3 新增） ----
     {"id": "rs_trust_combo", "group": "多因子波段", "name": "RS 85+ 投信連買共振", "tag": "多因子共振", "limit_up_hindsight": False, "uses_post_close_data": True, "desc": "對標主站 v7.8 多因子交集：RS 評級 ≥ 85、投信連 ≥ 2 日買超且當日投信買超 > 0、收紅站穩 20MA 之上（排除 00* ETF 與 |pct| > 10.5%，按投信買超金額排序）"},
     {"id": "rs_chip_clean", "group": "多因子波段", "name": "RS 85+ 乾淨籌碼動能", "tag": "乾淨籌碼", "limit_up_hindsight": False, "uses_post_close_data": True, "desc": "對標主站 v7.8 多因子交集：RS 評級 ≥ 85、三大法人合計買超、有當沖資料時當沖比 < 40%、收紅且成交量 ≥ 5 日均量（排除 00* ETF 與 |pct| > 10.5%，按法人買超金額排序）"},
+    {"id": "chip_squeeze_clean", "group": "多因子波段", "name": "籌碼集中純淨版", "tag": "潛伏純淨", "limit_up_hindsight": False, "uses_post_close_data": True, "desc": "條件同籌碼集中轉強（近 5 日三大法人累計買超 > 1,000 張、近 5 日振幅 < 6%、當日量 > 5 日均量 1.3 倍且量 ≥ 600 張、收紅站上 5/10 日線），額外加上當沖比 < 35%（當沖資料缺失時優雅放行，依近 5 日法人買超金額排序；2021–2026 研究候選變體，待 8 年補滿後複驗 FDR）"},
 ]
 
 
@@ -873,10 +874,11 @@ def precompute_signals_and_sandbox(
             strat_mask = 0
             rs_val = 0
 
-            # ==== 全 18 組策略統一排除 00* ETF（避免債券 ETF 霸佔籌碼、RS 與多因子策略前 5 名） ====
+            # ==== 全 19 組策略統一排除 00* ETF（避免債券 ETF 霸佔籌碼、RS 與多因子策略前 5 名） ====
             if not code.startswith("00"):
                 dt_ratio_val = float(bar.get("dt_ratio", 0.0) or 0.0)
                 dt_lots_val = int(bar.get("dt_lots", 0) or 0)
+                has_dt_data = (dt_lots_val > 0) or (dt_ratio_val > 0.0)
                 rs_val = rs_table.get(dt, {}).get(code, 0)
 
                 # ---- 主站動能短線組（6 組） ----
@@ -980,6 +982,9 @@ def precompute_signals_and_sandbox(
                 if inst5 > 1000 and amp5 < 6.0 and bar["c"] > bar["o"] and adj_c > ma5 and adj_c > ma10 and vol5 > 0 and bar["vol"] > vol5 * 1.3 and bar["vol"] >= 600:
                     signals["chip_squeeze_turn"][dt].append((code, float(inst5) * bar["c"]))
                     strat_mask |= strat_bit_map["chip_squeeze_turn"]
+                    if (not has_dt_data) or dt_ratio_val < 35.0:
+                        signals["chip_squeeze_clean"][dt].append((code, float(inst5) * bar["c"]))
+                        strat_mask |= strat_bit_map["chip_squeeze_clean"]
                     triggered_any = True
 
                 if bar["f"] > 0 and bar["t"] > 0 and bar["d"] > 0 and bar["inst"] > 800 and bar["c"] > bar["o"] and adj_c > ma20 and bar["vol"] >= 1200:
@@ -1032,7 +1037,7 @@ def precompute_signals_and_sandbox(
                     strat_mask |= strat_bit_map["rs_pullback_inst"]
                     triggered_any = True
 
-                # ---- v5.1 多因子波段組（2 組，對標主站 v7.8 複選邏輯） ----
+                # ---- v5.1 多因子波段組（3 組，對標主站 v7.8 複選與 v5.3 長波段純淨版） ----
                 if (
                     rs_val >= 85
                     and trusts[i] > 0
@@ -1044,7 +1049,6 @@ def precompute_signals_and_sandbox(
                     strat_mask |= strat_bit_map["rs_trust_combo"]
                     triggered_any = True
 
-                has_dt_data = (dt_lots_val > 0) or (dt_ratio_val > 0.0)
                 if (
                     rs_val >= 85
                     and bar["inst"] > 0
@@ -1104,13 +1108,52 @@ def precompute_ma5_table(
     return ma5_table
 
 
+def compute_ex_top5_stats(
+    closed_trades: list[dict[str, Any]], initial_capital: float = 1_000_000.0
+) -> dict[str, Any]:
+    """v5.3 計算剔除前 5 大獲利個股後之剩餘已實現損益與集中度警示（total_realized_pnl <= 0 時占比回傳 null）。"""
+    pnl_by_code: dict[str, float] = defaultdict(float)
+    name_by_code: dict[str, str] = {}
+    for t in closed_trades:
+        code = str(t.get("code") or "")
+        if not code:
+            continue
+        pnl_by_code[code] += float(t.get("pnl_amt", 0.0) or 0.0)
+        if t.get("name"):
+            name_by_code[code] = str(t["name"])
+
+    total_realized_pnl = sum(pnl_by_code.values())
+    top5 = sorted(
+        [(c, p) for c, p in pnl_by_code.items() if p > 0],
+        key=lambda x: (-x[1], x[0]),
+    )[:5]
+    top5_pnl = sum(p for _, p in top5)
+    ex_top5_realized_pnl = round(total_realized_pnl - top5_pnl)
+    ex_top5_realized_pnl_pct = (
+        round((total_realized_pnl - top5_pnl) / initial_capital * 100.0, 2)
+        if initial_capital > 0 else 0.0
+    )
+    top5_pnl_share_pct = (
+        round(top5_pnl / total_realized_pnl * 100.0, 1)
+        if total_realized_pnl > 0 else None
+    )
+    high_top5_reliance = bool(top5_pnl_share_pct is not None and top5_pnl_share_pct >= 90.0)
+    return {
+        "top5_pnl_share_pct": top5_pnl_share_pct,
+        "ex_top5_realized_pnl": ex_top5_realized_pnl,
+        "ex_top5_realized_pnl_pct": ex_top5_realized_pnl_pct,
+        "high_top5_reliance": high_top5_reliance,
+        "top5_stocks": [[c, name_by_code.get(c, ""), round(p)] for c, p in top5],
+    }
+
+
 def _evaluate_exit_on_bar(
     pos: dict[str, Any],
     bar: dict[str, Any],
     prev_bar: dict[str, Any] | None,
     horizon: int,
     stop_loss_pct: float,
-    take_profit_pct: float,
+    take_profit_pct: float | None,
     is_entry_day: bool,
     exit_mode: str = "fixed",
     trailing_dd_pct: float = 10.0,
@@ -1128,9 +1171,10 @@ def _evaluate_exit_on_bar(
     評估單一持倉於當日 bar 是否觸發出場：
     回傳 (exit_px, reason, delayed_by_limit_down)。
       - 優先使用 adj_entry_px（除權息／減資還原後成本基準）判定停損與停利，消除假停損。
-      - exit_mode == "fixed"：固定停損（-7%）／固定停利（+15%）／到期收盤
-      - exit_mode == "trailing"：初始保護停損（-8%）＋不設上限移動停利（自進場後波段高點回落 -10% 出場）／到期收盤
-      - exit_mode == "atr_fixed"：以進場前一日 ATR14 × atr_mult 計算固定動態停損＋固定停利（+15%）／到期收盤
+      - take_profit_pct=None 代表無停利天花板（v5.3 支援無 +15% 封頂長波段對照）。
+      - exit_mode == "fixed"：固定停損（-7%）／固定停利（+15% 或無上限）／到期收盤
+      - exit_mode == "trailing"：初始保護停損（-8%/-10%）＋不設上限移動停利（自波段高點回落 -10%/-15%/-20% 出場）／到期收盤
+      - exit_mode == "atr_fixed"：以進場前一日 ATR14 × atr_mult 計算固定動態停損＋固定停利（+15% 或無上限）／到期收盤
       - exit_mode == "atr_trailing"：以進場前一日 ATR14 × atr_mult 自波段高點動態移動停損／到期收盤
     """
     entry_px = pos.get("adj_entry_px", pos["entry_px"])
@@ -1193,7 +1237,7 @@ def _evaluate_exit_on_bar(
         if bar["l"] <= sl_px:
             exit_px = sl_px if is_entry_day else min(bar["o"], sl_px)
             reason = f"ATR停損({atr_mult:.1f}x)"
-        elif high_pct >= take_profit_pct:
+        elif take_profit_pct is not None and high_pct >= take_profit_pct:
             target_tp = entry_px * (1.0 + take_profit_pct / 100.0)
             exit_px = target_tp if is_entry_day else max(bar["o"], target_tp)
             reason = f"停利(+{take_profit_pct:.0f}%)"
@@ -1218,7 +1262,7 @@ def _evaluate_exit_on_bar(
             target_sl = entry_px * (1.0 + stop_loss_pct / 100.0)
             exit_px = target_sl if is_entry_day else min(bar["o"], target_sl)
             reason = f"停損({stop_loss_pct:.0f}%)"
-        elif high_pct >= take_profit_pct:
+        elif take_profit_pct is not None and high_pct >= take_profit_pct:
             target_tp = entry_px * (1.0 + take_profit_pct / 100.0)
             exit_px = target_tp if is_entry_day else max(bar["o"], target_tp)
             reason = f"停利(+{take_profit_pct:.0f}%)"
@@ -1240,7 +1284,7 @@ def simulate_strategy(
     day_signals: dict[str, list[tuple[str, float]]],
     horizon: int,
     stop_loss_pct: float,
-    take_profit_pct: float,
+    take_profit_pct: float | None,
     cfg: dict[str, Any],
     avoid_bear: bool = False,
     return_daily_rets: bool = False,
@@ -2011,6 +2055,8 @@ def simulate_strategy(
             sampled.append(equity_curve[-1])
         equity_curve = sampled
 
+    ex_top5_stats = compute_ex_top5_stats(closed_trades, initial_capital)
+
     res = {
         "sizing_mode": sizing_mode,
         "exit_mode": exit_mode,
@@ -2072,6 +2118,8 @@ def simulate_strategy(
         "capacity_est": capacity_est,
         "slip_2x_pos": positive_at_2x,
         "slippage_stress": slippage_stress,
+        "ex_top5_stats": ex_top5_stats,
+        "high_top5_reliance": ex_top5_stats["high_top5_reliance"],
         "walk_forward": {
             "split_date": mid_date,
             "first_half": is_p,
@@ -2130,38 +2178,56 @@ def compute_risk_sensitivity(
     turnover5_table: dict[str, dict[str, float]] | None = None,
     atr14_table: dict[str, dict[str, float]] | None = None,
     reused: dict[str, dict[str, Any]] | None = None,
-    horizon: int = 20,
+    horizon: int = 60,
+    avoid_bear: bool = True,
 ) -> list[dict[str, Any]]:
     """
-    v5.1 風控參數敏感度掃描（嚴格零前視 whole_lot / T+20 波段 / T+1 開盤進場基準）：
-      比較 6 組風控設定：固定停損 -5% / -7% / -10%、移動停利 -10%、ATR 2.0× 動態停損、ATR 2.5× 動態移動停損。
+    v5.3 風控參數敏感度掃描（嚴格零前視 whole_lot / T+60 長波段 / avoid_bear=True / T+1 開盤進場基準）：
+      比較 7 組風控設定（含無 +15% 封頂寬幅移動停利／固定停損），並對全部 7 組執行精確 2× 滑價重跑與前 5 股集中度計算。
     """
     reused_map = reused or {}
-    presets: list[tuple[str, str, str, float, float, float]] = [
-        ("fixed_sl5", "固定停損 -5%", "fixed", -5.0, float(cfg["take_profit_pct"]), 2.0),
-        ("fixed_sl7", "固定停損 -7%", "fixed", -7.0, float(cfg["take_profit_pct"]), 2.0),
-        ("fixed_sl10", "固定停損 -10%", "fixed", -10.0, float(cfg["take_profit_pct"]), 2.0),
-        ("trailing_10", "移動停利 -10%", "trailing", float(cfg["stop_loss_pct"]), float(cfg["take_profit_pct"]), 2.0),
-        ("atr_fixed_2x", "ATR 2.0× 動態停損", "atr_fixed", -7.0, float(cfg["take_profit_pct"]), 2.0),
-        ("atr_trailing_2_5x", "ATR 2.5× 動態移動停損", "atr_trailing", -7.0, float(cfg["take_profit_pct"]), 2.5),
+    presets: list[tuple[str, str, str, float, float | None, float, float, float]] = [
+        ("fixed_sl7", "固定停損 -7%", "fixed", -7.0, float(cfg["take_profit_pct"]), 2.0, 10.0, -8.0),
+        ("trailing_10", "移動停利 -10%", "trailing", float(cfg["stop_loss_pct"]), None, 2.0, 10.0, -8.0),
+        ("atr_fixed_2x", "ATR 2.0× 動態停損", "atr_fixed", -7.0, float(cfg["take_profit_pct"]), 2.0, 10.0, -8.0),
+        ("atr_trailing_2_5x", "ATR 2.5× 動態移動停損（台股波段偏緊）", "atr_trailing", -7.0, None, 2.5, 10.0, -8.0),
+        ("trailing_15_uncapped", "寬幅移動停利 -15% / 初始 -8%（無 +15% 封頂）", "trailing", -7.0, None, 2.0, 15.0, -8.0),
+        ("trailing_20_uncapped", "寬幅移動停利 -20% / 初始 -10%（無 +15% 封頂）", "trailing", -7.0, None, 2.0, 20.0, -10.0),
+        ("fixed_sl7_uncapped", "固定停損 -7%（無 +15% 封頂）", "fixed", -7.0, None, 2.0, 10.0, -8.0),
     ]
     out: list[dict[str, Any]] = []
-    for key, label, ex_mode, sl_pct, tp_pct, atr_m in presets:
+    for key, label, ex_mode, sl_pct, tp_pct, atr_m, tr_dd, tr_init in presets:
+        preset_cfg = {**cfg, "trailing_dd_pct": tr_dd, "trailing_init_sl_pct": tr_init}
+        preset_cfg_2x = {**preset_cfg, "slippage": float(cfg.get("slippage", 0.002)) * 2.0}
+        use_atr = atr14_table if ex_mode.startswith("atr_") else None
+
         res = reused_map.get(key)
         if res is None:
             res = simulate_strategy(
                 dates, market_data, regime, bench_ret, day_signals,
-                horizon=horizon, stop_loss_pct=sl_pct, take_profit_pct=tp_pct, cfg=cfg,
-                avoid_bear=False, sizing_mode="whole_lot", exit_mode=ex_mode,
+                horizon=horizon, stop_loss_pct=sl_pct, take_profit_pct=tp_pct, cfg=preset_cfg,
+                avoid_bear=avoid_bear, sizing_mode="whole_lot", exit_mode=ex_mode,
                 bench_daily=bench_daily, corp_actions=corp_actions,
                 turnover5_table=turnover5_table,
-                atr14_table=atr14_table if ex_mode.startswith("atr_") else None,
+                atr14_table=use_atr,
                 atr_mult=atr_m,
             )
+
+        res_2x = simulate_strategy(
+            dates, market_data, regime, bench_ret, day_signals,
+            horizon=horizon, stop_loss_pct=sl_pct, take_profit_pct=tp_pct, cfg=preset_cfg_2x,
+            avoid_bear=avoid_bear, sizing_mode="whole_lot", exit_mode=ex_mode,
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+            atr14_table=use_atr,
+            atr_mult=atr_m,
+        )
+
         eb = res.get("exit_breakdown") or {}
         tr = int(res.get("trades") or 0)
         stop_cnt = int(eb.get("stop_loss") or 0) + int(eb.get("trailing_stop") or 0)
         stop_rate = round(stop_cnt / tr * 100.0, 1) if tr > 0 else 0.0
+        ex5 = res.get("ex_top5_stats") or {}
         out.append({
             "key": key,
             "label": label,
@@ -2171,6 +2237,10 @@ def compute_risk_sensitivity(
             "win_rate": res["win_rate_pct"],
             "stop_rate": stop_rate,
             "trades": tr,
+            "exact_2x_cagr": res_2x["cagr_pct"],
+            "exact_2x_positive": bool(res_2x["total_ret_pct"] > 0),
+            "top5_pnl_share_pct": ex5.get("top5_pnl_share_pct"),
+            "high_top5_reliance": bool(ex5.get("high_top5_reliance", res.get("high_top5_reliance", False))),
         })
     return out
 
@@ -2178,7 +2248,7 @@ def compute_risk_sensitivity(
 def compute_correlation_matrix_and_vol(
     strategy_ids: list[str], daily_rets_map: dict[str, list[float]]
 ) -> tuple[dict[str, dict[str, float]], dict[str, float]]:
-    """v5.1 計算 18×18 策略日報酬皮爾森相關係數矩陣（對稱、對角線嚴格為 1.0）與年化波動率 (%)。"""
+    """v5.3 計算 19×19 策略日報酬皮爾森相關係數矩陣（對稱、對角線嚴格為 1.0）與年化波動率 (%)。"""
     annual_vol: dict[str, float] = {}
     stats_cache: dict[str, tuple[list[float], float, float]] = {}
 
@@ -2288,14 +2358,17 @@ def compute_span_years(date_range: list[str] | tuple[str, ...] | None, days_coun
     return 0.0
 
 
-def build_strategy_scorecard_api(out_full: dict[str, Any]) -> dict[str, Any]:
+def build_strategy_scorecard_api(
+    out_full: dict[str, Any],
+    exact_2x_runner: Any = None,
+) -> dict[str, Any]:
     """
-    v5.2 產出輕量唯讀 API（data/api/strategy_scorecard_api.json，< 50 KB）供姊妹主站 v7.8 直接 fetch：
-      - 自動涵蓋全部 18 組策略（Schema 100% 向下相容）
+    v5.3 產出輕量唯讀 API（data/api/strategy_scorecard_api.json，< 50 KB）供姊妹主站 v7.8 直接 fetch：
+      - 自動涵蓋全部 19 組策略（Schema 100% 向下相容）
       - 頂層保留 benchmark_5y_pct（全區間基準報酬），同步新增 span_years 與 benchmark_total_pct
       - 頂層含 current_regime（bull/sideways/bear）
       - 每組策略除保留原有扁平指標與 strict_baseline（whole_lot/fixed/T+5）外，
-        含 best_verified（排除樣本不足與盤後籌碼前視組合之最佳實戰組合）與 current_regime_fit
+        含 best_verified（排除樣本不足與盤後籌碼前視組合之最佳實戰組合、精確 2× 滑價重跑與前 5 股集中度）與 current_regime_fit
     """
     raw_regime = str(out_full.get("current_regime") or "sideways")
     current_regime = REGIME_ZH_TO_EN.get(raw_regime, raw_regime if raw_regime in ("bull", "sideways", "bear") else "sideways")
@@ -2357,6 +2430,28 @@ def build_strategy_scorecard_api(out_full: dict[str, Any]) -> dict[str, Any]:
         bv_oos = bv_obj.get("oos_check") or {}
         bv_cap = bv_obj.get("capacity_est") or {}
         bv_slip = bv_obj.get("slippage_stress") or {}
+        bv_ex5 = bv_obj.get("ex_top5_stats") or {}
+
+        exact_2x_cagr: float | None = bv_obj.get("exact_2x_cagr")
+        exact_2x_pos: bool | None = bv_obj.get("exact_2x_positive")
+        if callable(exact_2x_runner):
+            try:
+                h_int = int(str(bv_hk).replace("T+", ""))
+            except ValueError:
+                h_int = 5
+            res_2x = exact_2x_runner(sid, bv_sz, bv_em, bv_ab, h_int)
+            if isinstance(res_2x, dict):
+                exact_2x_cagr = res_2x.get("cagr_pct")
+                exact_2x_pos = bool(float(res_2x.get("total_ret_pct", 0.0) or 0.0) > 0)
+        if exact_2x_cagr is None:
+            for sc in (bv_slip.get("scenarios") or []):
+                if isinstance(sc, dict) and float(sc.get("mult", sc.get("slippage_mult", 0.0)) or 0.0) == 2.0:
+                    exact_2x_cagr = sc.get("cagr_pct")
+                    break
+        if exact_2x_pos is None:
+            exact_2x_pos = bool(bv_slip.get("positive_at_2x", bv_obj.get("slip_2x_pos", False)))
+        exact_2x_pos_bool = bool(exact_2x_pos)
+
         best_verified = {
             "sizing_mode": bv_sz,
             "mode": bv_em,
@@ -2372,7 +2467,12 @@ def build_strategy_scorecard_api(out_full: dict[str, Any]) -> dict[str, Any]:
             "stat_grade": bv_obj.get("stat_grade", "noise"),
             "trades": bv_obj.get("trades"),
             "suggested_max_pos_wan": bv_cap.get("suggested_max_pos_wan", bv_obj.get("suggested_max_pos_wan")),
-            "slippage_2x_positive": bool(bv_slip.get("positive_at_2x", bv_obj.get("slip_2x_pos", False))),
+            "slippage_2x_positive": exact_2x_pos_bool,
+            "exact_2x_positive": exact_2x_pos_bool,
+            "exact_2x_cagr": exact_2x_cagr,
+            "top5_pnl_share_pct": bv_ex5.get("top5_pnl_share_pct"),
+            "ex_top5_realized_pnl": bv_ex5.get("ex_top5_realized_pnl"),
+            "high_top5_reliance": bool(bv_ex5.get("high_top5_reliance", bv_obj.get("high_top5_reliance", False))),
         }
 
         rg = d.get("regime_stats") or {}
@@ -2476,11 +2576,11 @@ def build_split_outputs(
     out_full: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]], dict[str, Any]]:
     """
-    v5.1 報表拆分純函式：
-      - summary_index.json：首頁輕量索引（保留全站 meta、核心精簡 KPI、wf_verdict 與緊湊 yearly_stats）
-      - details/<strategy_id>.json：各策略深度體檢完整資料（equity_curve、monthly_returns、recent_trades、
-        oos_check、capacity_est、slippage_stress、heatmap、risk_sensitivity 等）
-      - portfolio.json：多策略組合模擬器專用日報酬／月報酬、18×18 相關性矩陣與年化波動率
+    v5.3 報表拆分純函式：
+      - summary_index.json：首頁極致輕量索引（19×18×8 仍維持 < 2.0 MB raw / < 300 KB gzip；僅含核心 KPI 與 high_top5_reliance）
+      - details/<strategy_id>.json：各策略深度體檢完整資料（含 wf_verdict、緊湊 yearly_stats、ex_top5_stats、
+        equity_curve、monthly_returns、recent_trades、oos_check、capacity_est、slippage_stress、heatmap、7 組 risk_sensitivity）
+      - portfolio.json：多策略組合模擬器專用日報酬／月報酬、19×19 相關性矩陣與年化波動率
     """
     strategies = out_full.get("strategies") or []
     yearly_benchmark: dict[str, float] = {}
@@ -2526,16 +2626,17 @@ def build_split_outputs(
                 if not isinstance(hv, dict):
                     continue
                 idx_entry = {fk: hv[fk] for fk in INDEX_KPI_KEYS if fk in hv}
+                b_idx[hk] = idx_entry
+                det_entry = {fk: fv for fk, fv in hv.items() if fk not in INDEX_KPI_KEYS}
                 wf = hv.get("walk_forward")
-                idx_entry["wf_verdict"] = wf.get("verdict", "—") if isinstance(wf, dict) else hv.get("wf_verdict", "—")
+                det_entry["wf_verdict"] = wf.get("verdict", "—") if isinstance(wf, dict) else hv.get("wf_verdict", "—")
                 ys_raw = hv.get("yearly_stats") or []
-                idx_entry["yearly_stats"] = [
+                det_entry["yearly_stats"] = [
                     [y["year"], y["ret_pct"], y["mdd_pct"], y["trades"], y["win_rate_pct"]]
                     if isinstance(y, dict) else y
                     for y in ys_raw
                 ]
-                b_idx[hk] = idx_entry
-                b_det[hk] = {fk: fv for fk, fv in hv.items() if fk not in INDEX_KPI_KEYS}
+                b_det[hk] = det_entry
             s_idx[b_key] = b_idx
             s_det[b_key] = b_det
 
@@ -2678,6 +2779,274 @@ def build_compact_sandbox_payload(
     return payload
 
 
+_RUN_CTX: dict[str, Any] = {}
+
+
+def _compute_single_strategy_bundle(
+    meta: dict[str, Any],
+) -> tuple[dict[str, Any], list[float], list[float], list[float]]:
+    """計算單一策略在全 18 桶 × 8 持有期、2D 熱力圖與 7 組 T+60 風控敏感度（供單進程或 fork 多進程共用）。"""
+    ctx = _RUN_CTX
+    dates = ctx["dates"]
+    market_data = ctx["market_data"]
+    regime = ctx["regime"]
+    bench_ret = ctx["bench_ret"]
+    bench_daily = ctx["bench_daily"]
+    signals = ctx["signals"]
+    corp_actions = ctx["corp_actions"]
+    turnover5_table = ctx["turnover5_table"]
+    atr14_table = ctx["atr14_table"]
+    ma5_table = ctx["ma5_table"]
+    sl_grid = ctx["sl_grid"]
+    h_grid = ctx["h_grid"]
+    base_cfg = ctx["base_cfg"]
+    cfg_10m = ctx["cfg_10m"]
+
+    sid = meta["id"]
+    p_wl: list[float] = []
+    p_10m: list[float] = []
+    p_re: list[float] = []
+
+    horizons_res = {}
+    horizons_filtered = {}
+    horizons_10m = {}
+    horizons_10m_filtered = {}
+    horizons_research = {}
+    horizons_research_filtered = {}
+    horizons_trailing = {}
+    horizons_trailing_filtered = {}
+    horizons_trailing_10m = {}
+    horizons_trailing_10m_filtered = {}
+    horizons_trailing_research = {}
+    horizons_trailing_research_filtered = {}
+    horizons_r7105 = {}
+    horizons_r7105_filtered = {}
+    horizons_r7105_10m = {}
+    horizons_r7105_10m_filtered = {}
+    horizons_r7105_research = {}
+    horizons_r7105_research_filtered = {}
+
+    uses_pc_flag = bool(meta.get("uses_post_close_data", False))
+    for h in h_grid:
+        res_raw = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=base_cfg,
+            avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="whole_lot",
+            exit_mode="fixed", bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        if h == 5 and "_daily_rets" in res_raw:
+            p_wl = res_raw.pop("_daily_rets")
+        horizons_res[f"T+{h}"] = res_raw
+
+        horizons_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=base_cfg,
+            avoid_bear=True, sizing_mode="whole_lot", exit_mode="fixed",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+
+        res_10m = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=cfg_10m,
+            avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="whole_lot_10m",
+            exit_mode="fixed", bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        if h == 5 and "_daily_rets" in res_10m:
+            p_10m = res_10m.pop("_daily_rets")
+        horizons_10m[f"T+{h}"] = res_10m
+
+        horizons_10m_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=cfg_10m,
+            avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="fixed",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+
+        res_research = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=base_cfg,
+            avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="research_equal",
+            exit_mode="fixed", bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        if h == 5 and "_daily_rets" in res_research:
+            p_re = res_research.pop("_daily_rets")
+        horizons_research[f"T+{h}"] = res_research
+
+        horizons_research_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=base_cfg,
+            avoid_bear=True, sizing_mode="research_equal", exit_mode="fixed",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+
+        # v4.0 移動停利模式（初始保護 -8%、自波段高點回落 -10% 出場、無獲利天花板）
+        horizons_trailing[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=base_cfg,
+            avoid_bear=False, sizing_mode="whole_lot", exit_mode="trailing",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_trailing_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=base_cfg,
+            avoid_bear=True, sizing_mode="whole_lot", exit_mode="trailing",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_trailing_10m[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=cfg_10m,
+            avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="trailing",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_trailing_10m_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=cfg_10m,
+            avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="trailing",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_trailing_research[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=base_cfg,
+            avoid_bear=False, sizing_mode="research_equal", exit_mode="trailing",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_trailing_research_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["stop_loss_pct"],
+            take_profit_pct=base_cfg["take_profit_pct"], cfg=base_cfg,
+            avoid_bear=True, sizing_mode="research_equal", exit_mode="trailing",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+
+        # v5.0.1 7-10-5 發動日模式（含預計算 ma5_table 加速＋同倉分批合併統計＋含／不含空手避險濾網全聯動＋盤後籌碼前視標記）
+        horizons_r7105[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["r7105_hard_sl_pct"],
+            take_profit_pct=base_cfg["r7105_tp_pct"], cfg=base_cfg,
+            avoid_bear=False, sizing_mode="whole_lot", exit_mode="r7105", bench_daily=bench_daily,
+            ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+            uses_post_close_data=uses_pc_flag,
+        )
+        horizons_r7105_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["r7105_hard_sl_pct"],
+            take_profit_pct=base_cfg["r7105_tp_pct"], cfg=base_cfg,
+            avoid_bear=True, sizing_mode="whole_lot", exit_mode="r7105", bench_daily=bench_daily,
+            ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+            uses_post_close_data=uses_pc_flag,
+        )
+        horizons_r7105_10m[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["r7105_hard_sl_pct"],
+            take_profit_pct=base_cfg["r7105_tp_pct"], cfg=cfg_10m,
+            avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="r7105", bench_daily=bench_daily,
+            ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+            uses_post_close_data=uses_pc_flag,
+        )
+        horizons_r7105_10m_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["r7105_hard_sl_pct"],
+            take_profit_pct=base_cfg["r7105_tp_pct"], cfg=cfg_10m,
+            avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="r7105", bench_daily=bench_daily,
+            ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+            uses_post_close_data=uses_pc_flag,
+        )
+        horizons_r7105_research[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["r7105_hard_sl_pct"],
+            take_profit_pct=base_cfg["r7105_tp_pct"], cfg=base_cfg,
+            avoid_bear=False, sizing_mode="research_equal", exit_mode="r7105", bench_daily=bench_daily,
+            ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+            uses_post_close_data=uses_pc_flag,
+        )
+        horizons_r7105_research_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=base_cfg["r7105_hard_sl_pct"],
+            take_profit_pct=base_cfg["r7105_tp_pct"], cfg=base_cfg,
+            avoid_bear=True, sizing_mode="research_equal", exit_mode="r7105", bench_daily=bench_daily,
+            ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
+            uses_post_close_data=uses_pc_flag,
+        )
+
+    heatmap_rows = []
+    for sl in sl_grid:
+        row_vals = []
+        for h in h_grid:
+            if sl == base_cfg["stop_loss_pct"]:
+                r = horizons_res[f"T+{h}"]
+            else:
+                r = simulate_strategy(
+                    dates, market_data, regime, bench_ret, signals[sid],
+                    horizon=h, stop_loss_pct=sl,
+                    take_profit_pct=base_cfg["take_profit_pct"], cfg=base_cfg,
+                    sizing_mode="whole_lot", exit_mode="fixed", bench_daily=bench_daily,
+                    corp_actions=corp_actions, turnover5_table=turnover5_table,
+                )
+            row_vals.append({"ret": r["total_ret_pct"], "mdd": r["mdd_pct"], "trades": r["trades"]})
+        heatmap_rows.append({"stop_loss": sl, "cells": row_vals})
+
+    # v5.3 風控參數敏感度矩陣（T+60・avoid_bear=True・7 組對照含無 +15% 封頂與精確 2× 滑價重跑，僅寫入 details/<sid>.json）
+    risk_sensitivity = compute_risk_sensitivity(
+        dates, market_data, regime, bench_ret, signals[sid], base_cfg,
+        bench_daily=bench_daily, corp_actions=corp_actions,
+        turnover5_table=turnover5_table, atr14_table=atr14_table,
+        reused={
+            "fixed_sl7": horizons_filtered.get("T+60"),
+            "trailing_10": horizons_trailing_filtered.get("T+60"),
+        },
+        horizon=60,
+        avoid_bear=True,
+    )
+
+    strat_out = {
+        **meta,
+        "horizons": horizons_res,
+        "horizons_filtered": horizons_filtered,
+        "horizons_10m": horizons_10m,
+        "horizons_10m_filtered": horizons_10m_filtered,
+        "horizons_research": horizons_research,
+        "horizons_research_filtered": horizons_research_filtered,
+        "horizons_trailing": horizons_trailing,
+        "horizons_trailing_filtered": horizons_trailing_filtered,
+        "horizons_trailing_10m": horizons_trailing_10m,
+        "horizons_trailing_10m_filtered": horizons_trailing_10m_filtered,
+        "horizons_trailing_research": horizons_trailing_research,
+        "horizons_trailing_research_filtered": horizons_trailing_research_filtered,
+        "horizons_r7105": horizons_r7105,
+        "horizons_r7105_filtered": horizons_r7105_filtered,
+        "horizons_r7105_10m": horizons_r7105_10m,
+        "horizons_r7105_10m_filtered": horizons_r7105_10m_filtered,
+        "horizons_r7105_research": horizons_r7105_research,
+        "horizons_r7105_research_filtered": horizons_r7105_research_filtered,
+        "heatmap": {"x_labels": [f"T+{h}" for h in h_grid], "rows": heatmap_rows},
+        "risk_sensitivity": risk_sensitivity,
+    }
+    return strat_out, p_wl, p_10m, p_re
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=f"台股籌碼與分點回測引擎 (v{ENGINE_VERSION})")
     parser.add_argument("--history-dir", type=Path, default=HISTORY_DIR, help="歷史行情目錄")
@@ -2685,6 +3054,7 @@ def main() -> None:
     parser.add_argument("--api-dir", type=Path, default=None, help="唯讀 API JSON 輸出目錄")
     parser.add_argument("--corp-actions", type=Path, default=CORP_ACTIONS_FILE, help="官方除權息減資 JSON 路徑")
     parser.add_argument("--no-corp-actions", action="store_true", help="停用除權息減資事件（僅供前後對照實測）")
+    parser.add_argument("--workers", type=int, default=0, help="平行進程數（0=POSIX 長歷史自動最多 4 核心）")
     args = parser.parse_args()
 
     out_dir: Path = args.output_dir
@@ -2759,256 +3129,60 @@ def main() -> None:
     sl_grid = [-4.0, -7.0, -10.0, -15.0]
     h_grid = DEFAULT_CONFIG["horizons"]
     cfg_10m = {**DEFAULT_CONFIG, "initial_capital": int(DEFAULT_CONFIG.get("capital_10m", 10_000_000))}
+    meta_by_id = {m["id"]: m for m in STRATEGIES_META}
+
+    if args.workers > 0:
+        workers = args.workers
+    elif os.name == "posix" and len(dates) >= 200:
+        workers = min(4, os.cpu_count() or 1)
+    else:
+        workers = 1
+
+    _RUN_CTX.clear()
+    _RUN_CTX.update({
+        "dates": dates,
+        "market_data": market_data,
+        "regime": regime,
+        "bench_ret": bench_ret,
+        "bench_daily": bench_daily,
+        "signals": signals,
+        "corp_actions": corp_actions,
+        "turnover5_table": turnover5_table,
+        "atr14_table": atr14_table,
+        "ma5_table": ma5_table,
+        "sl_grid": sl_grid,
+        "h_grid": h_grid,
+        "base_cfg": DEFAULT_CONFIG,
+        "cfg_10m": cfg_10m,
+    })
 
     strategies_out = []
     portfolio_series: dict[str, list[float]] = {}
     portfolio_series_10m: dict[str, list[float]] = {}
     portfolio_series_research: dict[str, list[float]] = {}
 
-    for meta in STRATEGIES_META:
-        sid = meta["id"]
-        horizons_res = {}
-        horizons_filtered = {}
-        horizons_10m = {}
-        horizons_10m_filtered = {}
-        horizons_research = {}
-        horizons_research_filtered = {}
-        horizons_trailing = {}
-        horizons_trailing_filtered = {}
-        horizons_trailing_10m = {}
-        horizons_trailing_10m_filtered = {}
-        horizons_trailing_research = {}
-        horizons_trailing_research_filtered = {}
-        horizons_r7105 = {}
-        horizons_r7105_filtered = {}
-        horizons_r7105_10m = {}
-        horizons_r7105_10m_filtered = {}
-        horizons_r7105_research = {}
-        horizons_r7105_research_filtered = {}
+    try:
+        if workers > 1 and os.name == "posix":
+            print(f"啟用 fork 多進程平行模擬（workers={workers}）...")
+            mp_ctx = mp.get_context("fork")
+            with mp_ctx.Pool(processes=workers) as pool:
+                bundles = pool.map(_compute_single_strategy_bundle, STRATEGIES_META)
+        else:
+            bundles = [_compute_single_strategy_bundle(meta) for meta in STRATEGIES_META]
+    finally:
+        _RUN_CTX.clear()
 
-        for h in h_grid:
-            res_raw = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="whole_lot",
-                exit_mode="fixed", bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-            if h == 5 and "_daily_rets" in res_raw:
-                portfolio_series[sid] = res_raw.pop("_daily_rets")
-            horizons_res[f"T+{h}"] = res_raw
+    for strat_out, p_wl, p_10m, p_re in bundles:
+        sid = strat_out["id"]
+        strategies_out.append(strat_out)
+        if p_wl:
+            portfolio_series[sid] = p_wl
+        if p_10m:
+            portfolio_series_10m[sid] = p_10m
+        if p_re:
+            portfolio_series_research[sid] = p_re
 
-            horizons_filtered[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=True, sizing_mode="whole_lot", exit_mode="fixed",
-                bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-
-            res_10m = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
-                avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="whole_lot_10m",
-                exit_mode="fixed", bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-            if h == 5 and "_daily_rets" in res_10m:
-                portfolio_series_10m[sid] = res_10m.pop("_daily_rets")
-            horizons_10m[f"T+{h}"] = res_10m
-
-            horizons_10m_filtered[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
-                avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="fixed",
-                bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-
-            res_research = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=False, return_daily_rets=(h == 5), sizing_mode="research_equal",
-                exit_mode="fixed", bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-            if h == 5 and "_daily_rets" in res_research:
-                portfolio_series_research[sid] = res_research.pop("_daily_rets")
-            horizons_research[f"T+{h}"] = res_research
-
-            horizons_research_filtered[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=True, sizing_mode="research_equal", exit_mode="fixed",
-                bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-
-            # v4.0 移動停利模式（初始保護 -8%、自波段高點回落 -10% 出場、無獲利天花板）
-            horizons_trailing[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=False, sizing_mode="whole_lot", exit_mode="trailing",
-                bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-            horizons_trailing_filtered[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=True, sizing_mode="whole_lot", exit_mode="trailing",
-                bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-            horizons_trailing_10m[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
-                avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="trailing",
-                bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-            horizons_trailing_10m_filtered[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=cfg_10m,
-                avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="trailing",
-                bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-            horizons_trailing_research[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=False, sizing_mode="research_equal", exit_mode="trailing",
-                bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-            horizons_trailing_research_filtered[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["stop_loss_pct"],
-                take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=True, sizing_mode="research_equal", exit_mode="trailing",
-                bench_daily=bench_daily, corp_actions=corp_actions,
-                turnover5_table=turnover5_table,
-            )
-
-            # v5.0.1 7-10-5 發動日模式（含預計算 ma5_table 加速＋同倉分批合併統計＋含／不含空手避險濾網全聯動＋盤後籌碼前視標記）
-            uses_pc_flag = bool(meta.get("uses_post_close_data", False))
-            horizons_r7105[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
-                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=False, sizing_mode="whole_lot", exit_mode="r7105", bench_daily=bench_daily,
-                ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
-                uses_post_close_data=uses_pc_flag,
-            )
-            horizons_r7105_filtered[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
-                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=True, sizing_mode="whole_lot", exit_mode="r7105", bench_daily=bench_daily,
-                ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
-                uses_post_close_data=uses_pc_flag,
-            )
-            horizons_r7105_10m[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
-                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=cfg_10m,
-                avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="r7105", bench_daily=bench_daily,
-                ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
-                uses_post_close_data=uses_pc_flag,
-            )
-            horizons_r7105_10m_filtered[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
-                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=cfg_10m,
-                avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="r7105", bench_daily=bench_daily,
-                ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
-                uses_post_close_data=uses_pc_flag,
-            )
-            horizons_r7105_research[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
-                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=False, sizing_mode="research_equal", exit_mode="r7105", bench_daily=bench_daily,
-                ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
-                uses_post_close_data=uses_pc_flag,
-            )
-            horizons_r7105_research_filtered[f"T+{h}"] = simulate_strategy(
-                dates, market_data, regime, bench_ret, signals[sid],
-                horizon=h, stop_loss_pct=DEFAULT_CONFIG["r7105_hard_sl_pct"],
-                take_profit_pct=DEFAULT_CONFIG["r7105_tp_pct"], cfg=DEFAULT_CONFIG,
-                avoid_bear=True, sizing_mode="research_equal", exit_mode="r7105", bench_daily=bench_daily,
-                ma5_table=ma5_table, corp_actions=corp_actions, turnover5_table=turnover5_table,
-                uses_post_close_data=uses_pc_flag,
-            )
-
-        heatmap_rows = []
-        res_sl10_h20 = None
-        for sl in sl_grid:
-            row_vals = []
-            for h in h_grid:
-                if sl == DEFAULT_CONFIG["stop_loss_pct"]:
-                    r = horizons_res[f"T+{h}"]
-                else:
-                    r = simulate_strategy(
-                        dates, market_data, regime, bench_ret, signals[sid],
-                        horizon=h, stop_loss_pct=sl,
-                        take_profit_pct=DEFAULT_CONFIG["take_profit_pct"], cfg=DEFAULT_CONFIG,
-                        sizing_mode="whole_lot", exit_mode="fixed", bench_daily=bench_daily,
-                        corp_actions=corp_actions, turnover5_table=turnover5_table,
-                    )
-                    if sl == -10.0 and h == 20:
-                        res_sl10_h20 = r
-                row_vals.append({"ret": r["total_ret_pct"], "mdd": r["mdd_pct"], "trades": r["trades"]})
-            heatmap_rows.append({"stop_loss": sl, "cells": row_vals})
-
-        # v5.1 風控參數敏感度矩陣（含 ATR 2.0× / 2.5× 動態停損，僅寫入 details/<sid>.json）
-        risk_sensitivity = compute_risk_sensitivity(
-            dates, market_data, regime, bench_ret, signals[sid], DEFAULT_CONFIG,
-            bench_daily=bench_daily, corp_actions=corp_actions,
-            turnover5_table=turnover5_table, atr14_table=atr14_table,
-            reused={
-                "fixed_sl7": horizons_res.get("T+20"),
-                "fixed_sl10": res_sl10_h20,
-                "trailing_10": horizons_trailing.get("T+20"),
-            },
-            horizon=20,
-        )
-
-        strategies_out.append({
-            **meta,
-            "horizons": horizons_res,
-            "horizons_filtered": horizons_filtered,
-            "horizons_10m": horizons_10m,
-            "horizons_10m_filtered": horizons_10m_filtered,
-            "horizons_research": horizons_research,
-            "horizons_research_filtered": horizons_research_filtered,
-            "horizons_trailing": horizons_trailing,
-            "horizons_trailing_filtered": horizons_trailing_filtered,
-            "horizons_trailing_10m": horizons_trailing_10m,
-            "horizons_trailing_10m_filtered": horizons_trailing_10m_filtered,
-            "horizons_trailing_research": horizons_trailing_research,
-            "horizons_trailing_research_filtered": horizons_trailing_research_filtered,
-            "horizons_r7105": horizons_r7105,
-            "horizons_r7105_filtered": horizons_r7105_filtered,
-            "horizons_r7105_10m": horizons_r7105_10m,
-            "horizons_r7105_10m_filtered": horizons_r7105_10m_filtered,
-            "horizons_r7105_research": horizons_r7105_research,
-            "horizons_r7105_research_filtered": horizons_r7105_research_filtered,
-            "heatmap": {"x_labels": [f"T+{h}" for h in h_grid], "rows": heatmap_rows},
-            "risk_sensitivity": risk_sensitivity,
-        })
-
-    # v5.1 跨全 18 策略 × 5 持有期執行 Benjamini-Hochberg FDR 多重檢定校正
+    # v5.3 跨全 19 策略 × 8 持有期執行 Benjamini-Hochberg FDR 多重檢定校正
     apply_fdr_correction(strategies_out)
 
     # v4.0 精準 1-to-1 走勢圖對齊與瘦身：從降採樣曲線抽出共享 chart_dates 與 benchmark_curve
@@ -3075,7 +3249,7 @@ def main() -> None:
         "strategies": strategies_out,
     }
 
-    # v5.0 拆分寫出（不再產出 14 MB 舊 summary.json）＋ 產出輕量 API
+    # v5.3 拆分寫出（不再產出 14 MB 舊 summary.json）＋ 產出含精確 2× 滑價與前 5 股集中度之輕量 API
     summary_index, details_map, portfolio_doc = build_split_outputs(out_full)
     index_file.write_text(json.dumps(summary_index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     details_dir.mkdir(parents=True, exist_ok=True)
@@ -3085,7 +3259,25 @@ def main() -> None:
         )
     portfolio_file.write_text(json.dumps(portfolio_doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
-    scorecard_api = build_strategy_scorecard_api(out_full)
+    def _exact_2x_runner(
+        sid: str, sizing_mode: str, exit_mode: str, avoid_bear: bool, horizon_int: int
+    ) -> dict[str, Any]:
+        base_cfg = cfg_10m if sizing_mode == "whole_lot_10m" else DEFAULT_CONFIG
+        cfg_2x = {**base_cfg, "slippage": float(base_cfg.get("slippage", 0.002)) * 2.0}
+        sl_val = DEFAULT_CONFIG["r7105_hard_sl_pct"] if exit_mode == "r7105" else DEFAULT_CONFIG["stop_loss_pct"]
+        tp_val = DEFAULT_CONFIG["r7105_tp_pct"] if exit_mode == "r7105" else DEFAULT_CONFIG["take_profit_pct"]
+        uses_pc = bool(meta_by_id.get(sid, {}).get("uses_post_close_data", False))
+        return simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=horizon_int, stop_loss_pct=sl_val, take_profit_pct=tp_val, cfg=cfg_2x,
+            avoid_bear=avoid_bear, sizing_mode=sizing_mode, exit_mode=exit_mode,
+            bench_daily=bench_daily, ma5_table=ma5_table if exit_mode == "r7105" else None,
+            corp_actions=corp_actions, turnover5_table=turnover5_table,
+            atr14_table=atr14_table if exit_mode.startswith("atr_") else None,
+            uses_post_close_data=uses_pc,
+        )
+
+    scorecard_api = build_strategy_scorecard_api(out_full, exact_2x_runner=_exact_2x_runner)
     scorecard_api_file.write_text(
         json.dumps(scorecard_api, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )

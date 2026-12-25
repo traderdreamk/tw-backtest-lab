@@ -1,4 +1,4 @@
-/* v5.2 離線示範資料包（當真實資料尚未產出時自動啟用預覽；8 年 2019–2026、18 策略含多因子波段、ATR 動態停損敏感度、基金級月曆熱力圖、compact_v51 沙盒與軌道 B 產業歸因／v7.8 季財報） */
+/* v5.3 離線示範資料包（當真實資料尚未產出時自動啟用預覽；8 年 2019–2026、19 策略含 chip_squeeze_clean、8 持有期 T+1..T+90、7 組 T+60 風控含無封頂寬幅移動停利與精確 2×／ex_top5、75 日 RP_rolling60 序列） */
 (function () {
   function makeCurve(points, baseRet, ddFloor) {
     const out = [];
@@ -19,23 +19,23 @@
     fee_rate: 0.001425, fee_discount: 0.28, min_fee: 20, min_fee_odd: 1, min_odd_order_twd: 5000,
     max_participation_pct: 0.03, capital_10m: 10000000, tax_stock: 0.003, tax_etf: 0.001, slippage: 0.002,
     stop_loss_pct: -7.0, take_profit_pct: 15.0, min_price: 10.0, min_turnover_twd: 20000000,
-    corp_action_gap_pct: -10.5, horizons: [1, 3, 5, 10, 20],
+    corp_action_gap_pct: -10.5, horizons: [1, 3, 5, 10, 20, 40, 60, 90],
     trailing_dd_pct: 10.0, trailing_init_sl_pct: -8.0,
     r7105_tp_pct: 10.0, r7105_trail_dd_pct: 5.0, r7105_hard_sl_pct: -7.0,
     risk_free_rate_pct: 1.5, is_end_date: "2024-12-31", oos_start_date: "2025-01-01", capacity_participation_pct: 0.02,
   };
 
-  const horizonsList = [1, 3, 5, 10, 20];
+  const horizonsList = [1, 3, 5, 10, 20, 40, 60, 90];
 
   function makeHorizon(base, h, idx, filtered, sizingMode, exitMode, usesPostCloseData = false) {
-    const mult = [0.42, 0.82, 1.0, 1.22, 1.45][idx] * (filtered ? 0.92 : 1.0);
+    const mult = [0.42, 0.82, 1.0, 1.22, 1.45, 1.62, 1.85, 2.05][idx] * (filtered ? 0.92 : 1.0);
     const total = +(base.ret * mult).toFixed(2);
-    const mdd = +(base.mdd * (0.65 + idx * 0.12) * (filtered ? 0.72 : 1.0)).toFixed(2);
-    const trades = Math.max(15, Math.round(base.trades * (1.25 - idx * 0.1) * (filtered ? 0.82 : 1.0)));
+    const mdd = +(base.mdd * (0.65 + Math.min(idx, 5) * 0.12) * (filtered ? 0.72 : 1.0)).toFixed(2);
+    const trades = Math.max(15, Math.round(base.trades * (1.25 - idx * 0.08) * (filtered ? 0.82 : 1.0)));
     const cagr = +(total * 0.25).toFixed(2);
     const calmar = mdd < -0.1 ? +(cagr / Math.abs(mdd)).toFixed(2) : 0;
     const avgRet = +(total / trades * 4.5).toFixed(2);
-    const sharpe = +(1.05 + idx * 0.12 + (filtered ? 0.22 : 0)).toFixed(2);
+    const sharpe = +(1.05 + idx * 0.09 + (filtered ? 0.22 : 0)).toFixed(2);
     const sortino = +(sharpe * 1.38).toFixed(2);
     const oosCagr = +(cagr * 0.82).toFixed(2);
     const fdrQ = idx >= 2 ? 0.018 : 0.085;
@@ -46,6 +46,10 @@
     const bearObj = { label: "空頭", trades: filtered ? 0 : Math.round(trades * 0.18), win_rate: filtered ? null : +(base.wr - 11.0).toFixed(1), avg_ret: filtered ? null : +(-1.3 - idx * 0.2).toFixed(2), total_pnl_amt: filtered ? 0 : -Math.round(total * 1300), pnl_contrib_pct: filtered ? 0 : -(+(total * 0.13).toFixed(2)) };
     const ret15 = +(total - trades * 0.08).toFixed(2);
     const ret20 = +(total - trades * 0.16).toFixed(2);
+    const top5Share = total > 0 ? (idx >= 6 ? 62.4 : 48.5) : null;
+    const highTop5 = Boolean(top5Share !== null && top5Share >= 90);
+    const realizedAmt = Math.round(total * 10000);
+    const exTop5Amt = top5Share !== null ? Math.round(realizedAmt * (1 - top5Share / 100)) : realizedAmt;
     return {
       sizing_mode: sizingMode,
       exit_mode: exitMode,
@@ -61,20 +65,20 @@
       mdd_pct: mdd,
       calmar_ratio: calmar,
       calmar: calmar,
-      win_rate_pct: +(base.wr + (idx - 2) * 1.4 + (filtered ? 2.1 : 0)).toFixed(1),
+      win_rate_pct: +(base.wr + (idx - 2) * 1.1 + (filtered ? 2.1 : 0)).toFixed(1),
       avg_ret_pct: avgRet,
       expectancy_pct: avgRet,
       raw_avg_ret_pct: +(avgRet + 0.78).toFixed(2),
       avg_win_pct: 4.8,
       avg_loss_pct: -3.1,
-      profit_factor: +(base.pf + (idx - 2) * 0.06 + (filtered ? 0.14 : 0)).toFixed(2),
+      profit_factor: +(base.pf + (idx - 2) * 0.05 + (filtered ? 0.14 : 0)).toFixed(2),
       sharpe_est: sharpe,
       sharpe: sharpe,
       sortino: sortino,
       max_underwater_days: Math.max(12, Math.round(Math.abs(mdd) * 6.5)),
-      exposure_pct: +(42.5 + idx * 4.2).toFixed(1),
-      annual_turnover: +(28.0 - idx * 3.8).toFixed(1),
-      t_stat: +(1.4 + idx * 0.25).toFixed(2),
+      exposure_pct: +(42.5 + idx * 3.2).toFixed(1),
+      annual_turnover: +(28.0 - idx * 2.5).toFixed(1),
+      t_stat: +(1.4 + idx * 0.2).toFixed(2),
       p_value: fdrQ,
       fdr_q: fdrQ,
       stat_grade: statGrade,
@@ -128,6 +132,20 @@
           { mult: 2.0, label: "2.0x", slippage_pct: 0.4, total_ret_pct: ret20, cagr_pct: +(ret20 * 0.25).toFixed(2), avg_ret_pct: +(avgRet - 0.4).toFixed(2) },
         ],
       },
+      ex_top5_stats: {
+        top5_pnl_share_pct: top5Share,
+        ex_top5_realized_pnl: exTop5Amt,
+        ex_top5_realized_pnl_pct: +(exTop5Amt / 10000).toFixed(2),
+        high_top5_reliance: highTop5,
+        top5_stocks: [
+          ["2330", "台積電（示範）", Math.round(realizedAmt * 0.16)],
+          ["2454", "聯發科（示範）", Math.round(realizedAmt * 0.13)],
+          ["3231", "緯創（示範）", Math.round(realizedAmt * 0.10)],
+          ["2382", "廣達（示範）", Math.round(realizedAmt * 0.06)],
+          ["2317", "鴻海（示範）", Math.round(realizedAmt * 0.04)],
+        ],
+      },
+      high_top5_reliance: highTop5,
       walk_forward: {
         split_date: "2024-06-20",
         first_half: { trades: Math.round(trades / 2), win_rate: +(base.wr + 1.0).toFixed(1), avg_ret: 1.25 },
@@ -213,28 +231,29 @@
       horizons_r7105: makeHorizonSet(base, false, "whole_lot", "r7105", usesPostCloseData),
       horizons_r7105_filtered: makeHorizonSet(base, true, "whole_lot", "r7105", usesPostCloseData),
       heatmap: {
-        x_labels: ["T+1", "T+3", "T+5", "T+10", "T+20"],
+        x_labels: ["T+1", "T+3", "T+5", "T+10", "T+20", "T+40", "T+60", "T+90"],
         rows: [-4, -7, -10, -15].map((sl, rIdx) => ({
           stop_loss: sl,
           cells: horizonsList.map((h, cIdx) => ({
-            ret: +(base.ret * (0.42 + cIdx * 0.24) * (0.85 + rIdx * 0.08)).toFixed(2),
+            ret: +(base.ret * (0.42 + cIdx * 0.2) * (0.85 + rIdx * 0.08)).toFixed(2),
             mdd: +(base.mdd * (0.7 + rIdx * 0.12)).toFixed(2),
-            trades: Math.max(15, Math.round(base.trades * (1.25 - cIdx * 0.1))),
+            trades: Math.max(15, Math.round(base.trades * (1.25 - cIdx * 0.08))),
           })),
         })),
       },
       risk_sensitivity: [
-        { key: "fixed_sl5", label: "固定停損 -5%", cagr: +(base.ret * 0.24).toFixed(2), mdd: +(base.mdd * 0.85).toFixed(2), sharpe: 0.92, win_rate: +(base.wr - 2.0).toFixed(1), stop_rate: 44.5, trades: base.trades },
-        { key: "fixed_sl7", label: "固定停損 -7%", cagr: +(base.ret * 0.27).toFixed(2), mdd: +(base.mdd * 0.95).toFixed(2), sharpe: 1.04, win_rate: +(base.wr).toFixed(1), stop_rate: 32.1, trades: base.trades },
-        { key: "fixed_sl10", label: "固定停損 -10%", cagr: +(base.ret * 0.29).toFixed(2), mdd: +(base.mdd * 1.08).toFixed(2), sharpe: 1.08, win_rate: +(base.wr + 2.1).toFixed(1), stop_rate: 21.4, trades: Math.max(15, base.trades - 4) },
-        { key: "trailing_10", label: "移動停利 -10%", cagr: +(base.ret * 0.31).toFixed(2), mdd: +(base.mdd * 0.92).toFixed(2), sharpe: 1.15, win_rate: +(base.wr - 1.2).toFixed(1), stop_rate: 48.0, trades: Math.max(15, base.trades - 2) },
-        { key: "atr_fixed_2x", label: "ATR 2.0× 動態停損", cagr: +(base.ret * 0.30).toFixed(2), mdd: +(base.mdd * 0.82).toFixed(2), sharpe: 1.21, win_rate: +(base.wr + 1.4).toFixed(1), stop_rate: 29.8, trades: base.trades },
-        { key: "atr_trailing_2_5x", label: "ATR 2.5× 動態移動停損", cagr: +(base.ret * 0.33).toFixed(2), mdd: +(base.mdd * 0.78).toFixed(2), sharpe: 1.28, win_rate: +(base.wr + 0.8).toFixed(1), stop_rate: 41.2, trades: Math.max(15, base.trades - 3) },
+        { key: "fixed_sl7", label: "固定停損 -7%", cagr: +(base.ret * 0.32).toFixed(2), mdd: +(base.mdd * 0.95).toFixed(2), sharpe: 0.88, win_rate: +(base.wr).toFixed(1), stop_rate: 36.2, trades: base.trades, exact_2x_cagr: +(base.ret * 0.28).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 54.0, high_top5_reliance: false },
+        { key: "trailing_10", label: "移動停利 -10%", cagr: +(base.ret * 0.41).toFixed(2), mdd: +(base.mdd * 0.92).toFixed(2), sharpe: 1.05, win_rate: +(base.wr - 1.5).toFixed(1), stop_rate: 52.0, trades: Math.max(15, base.trades - 4), exact_2x_cagr: +(base.ret * 0.36).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 61.5, high_top5_reliance: false },
+        { key: "atr_fixed_2x", label: "ATR 2.0× 動態停損", cagr: +(base.ret * 0.35).toFixed(2), mdd: +(base.mdd * 0.84).toFixed(2), sharpe: 0.97, win_rate: +(base.wr + 1.2).toFixed(1), stop_rate: 33.4, trades: base.trades, exact_2x_cagr: +(base.ret * 0.31).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 49.2, high_top5_reliance: false },
+        { key: "atr_trailing_2_5x", label: "ATR 2.5× 動態移動停損（台股波段偏緊）", cagr: +(base.ret * 0.38).toFixed(2), mdd: +(base.mdd * 0.80).toFixed(2), sharpe: 1.02, win_rate: +(base.wr + 0.5).toFixed(1), stop_rate: 47.8, trades: Math.max(15, base.trades - 3), exact_2x_cagr: +(base.ret * 0.33).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 58.1, high_top5_reliance: false },
+        { key: "trailing_15_uncapped", label: "寬幅移動停利 -15% / 初始 -8%（無 +15% 封頂）", cagr: +(base.ret * 0.58).toFixed(2), mdd: +(base.mdd * 0.88).toFixed(2), sharpe: 1.24, win_rate: +(base.wr - 0.8).toFixed(1), stop_rate: 34.5, trades: Math.max(15, base.trades - 8), exact_2x_cagr: +(base.ret * 0.52).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 66.8, high_top5_reliance: false },
+        { key: "trailing_20_uncapped", label: "寬幅移動停利 -20% / 初始 -10%（無 +15% 封頂）", cagr: +(base.ret * 0.55).toFixed(2), mdd: +(base.mdd * 1.02).toFixed(2), sharpe: 1.18, win_rate: +(base.wr + 0.4).toFixed(1), stop_rate: 26.2, trades: Math.max(15, base.trades - 10), exact_2x_cagr: +(base.ret * 0.49).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 71.2, high_top5_reliance: false },
+        { key: "fixed_sl7_uncapped", label: "固定停損 -7%（無 +15% 封頂）", cagr: +(base.ret * 0.51).toFixed(2), mdd: +(base.mdd * 0.96).toFixed(2), sharpe: 1.12, win_rate: +(base.wr - 2.2).toFixed(1), stop_rate: 42.1, trades: Math.max(15, base.trades - 6), exact_2x_cagr: +(base.ret * 0.45).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 68.4, high_top5_reliance: false },
       ],
     };
   }
 
-  const demoDates = Array.from({ length: 40 }, (_, i) => new Date(new Date("2026-10-15").getTime() + i * 86400000).toISOString().slice(0, 10));
+  const demoDates = Array.from({ length: 75 }, (_, i) => new Date(new Date("2026-09-10").getTime() + i * 86400000).toISOString().slice(0, 10));
   const stratDefs = [
     ["main_first_limit", "主站動能", "底部放量首根漲停", "主站動能", "對齊主站 first_limit：底部首根漲停＋量比放大", { ret: 21.5, mdd: -12.4, wr: 52.0, pf: 1.54, trades: 58 }, true, false],
     ["main_all_limit", "主站動能", "高人氣鎖漲停", "主站動能", "對齊主站 all_limit：成交值 ≥ 1 億收盤鎖漲停", { ret: 15.6, mdd: -14.2, wr: 49.5, pf: 1.32, trades: 72 }, true, false],
@@ -254,6 +273,7 @@
     ["rs_pullback_inst", "RS強勢", "RS 85+ 強勢回檔承接", "RS回檔承接", "RS 評級 ≥ 85、拉回守穩 20MA 且乖離 ≤ 8%、外資＋投信買超", { ret: 19.6, mdd: -7.9, wr: 58.1, pf: 1.66, trades: 49 }, false, true],
     ["rs_trust_combo", "多因子波段", "RS 85+ 投信連買共振", "多因子共振", "對標主站 v7.8：RS ≥ 85、投信連 ≥ 2 日買超且當日買超 > 0、收紅站穩 20MA", { ret: 20.4, mdd: -8.6, wr: 57.2, pf: 1.69, trades: 48 }, false, true],
     ["rs_chip_clean", "多因子波段", "RS 85+ 乾淨籌碼動能", "乾淨籌碼", "對標主站 v7.8：RS ≥ 85、三大法人買超、當沖比 < 40%、收紅且量 ≥ 5 日均量", { ret: 18.9, mdd: -9.1, wr: 55.8, pf: 1.62, trades: 53 }, false, true],
+    ["chip_squeeze_clean", "多因子波段", "籌碼集中純淨版", "潛伏純淨", "條件同籌碼集中轉強，額外加當沖比 < 35%（缺失放行；2021–2026 研究候選變體，待 8 年補滿後複驗 FDR）", { ret: 19.7, mdd: -7.1, wr: 58.4, pf: 1.74, trades: 36 }, false, true],
   ];
 
   const stratDaily = {};
@@ -272,7 +292,7 @@
   });
 
   window.DEMO_TRACK_A = {
-    engine_version: "5.2",
+    engine_version: "5.3",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 1940,
     span_years: 8.0,
@@ -298,7 +318,7 @@
   };
 
   window.DEMO_SANDBOX = {
-    engine_version: "5.2",
+    engine_version: "5.3",
     data_version: "2.0",
     schema: "compact_v51",
     generated_at: "離線示範", date_range: ["2026-08-11", "2026-12-21"],
@@ -316,7 +336,7 @@
   };
 
   window.DEMO_TRACK_B = {
-    engine_version: "5.2",
+    engine_version: "5.3",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 52,
     archive_days_count: 12, broker_backfill_days: 40, broker_count: 27,

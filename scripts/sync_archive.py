@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-軌道 B（v5.2 產業歸因＋零成本承接主站 v7.8 季財報 6 欄）：
+軌道 B（v5.3 產業歸因＋零成本承接主站 v7.8 季財報 6 欄；與軌道 A v5.3 版本同步）：
   1. 唯讀同步主站壓縮冷備份與每週集保（TDCC），保留主站進階個股欄位
      （sector、revYoy、big400Pct、big1000Pct、vipCnt、vipNet）與大盤衍生品環境
      （taiex、otc、txForeignOiNet、mtxRetailRatio、tmfRetailRatio、top10SpecNearNet），舊檔缺欄優雅降級為 None。
@@ -24,7 +24,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.2"
+ENGINE_VERSION = "5.3"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))

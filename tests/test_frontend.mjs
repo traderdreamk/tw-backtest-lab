@@ -127,18 +127,18 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (v5.2)
-test("version 5.2 is synchronized across frontend, backend scripts, and workflows", () => {
-  assert.match(indexHtml, /v5\.2/);
-  assert.match(appJs, /v5\.2/);
-  assert.match(demoJs, /engine_version:\s*"5\.2"/);
-  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.2"/);
-  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.2"/);
-  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.2"/);
-  assert.match(backfillHistoryPy, /ENGINE_VERSION\s*=\s*"5\.2"/);
-  assert.match(backfillYml, /v5\.2/);
-  assert.match(dailyLabYml, /v5\.2/);
-  assert.match(backfillBrokersYml, /v5\.2/);
+// 4. 版本同步檢查 (v5.3)
+test("version 5.3 is synchronized across frontend, backend scripts, and workflows", () => {
+  assert.match(indexHtml, /v5\.3/);
+  assert.match(appJs, /v5\.3/);
+  assert.match(demoJs, /engine_version:\s*"5\.3"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.3"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.3"/);
+  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.3"/);
+  assert.match(backfillHistoryPy, /ENGINE_VERSION\s*=\s*"5\.3"/);
+  assert.match(backfillYml, /v5\.3/);
+  assert.match(dailyLabYml, /v5\.3/);
+  assert.match(backfillBrokersYml, /v5\.3/);
 });
 
 // 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
@@ -304,21 +304,28 @@ test("normalizeYearlyRow expands compact v4.4 tuple with yearly_benchmark", () =
   });
 });
 
-// 8. 離線 demo_bundle.js 完整性 (v5.2)
-test("demo_bundle.js matches v5.2 8-year 18-strategy schema with multi-factor strategies, risk_sensitivity, compact_v51 sandbox, correlation_matrix, and Track B sector/financials", () => {
+// 8. 離線 demo_bundle.js 完整性 (v5.3)
+test("demo_bundle.js matches v5.3 8-year 19-strategy schema with long-swing horizons, chip_squeeze_clean, 7-preset risk_sensitivity, compact_v51 sandbox, 19x19 correlation_matrix, and Track B sector/financials", () => {
   const win = loadDemoBundle();
   const a = win.DEMO_TRACK_A;
-  assert.equal(a.engine_version, "5.2");
+  assert.equal(a.engine_version, "5.3");
   assert.equal(a.span_years, 8.0);
   assert.equal(a.current_regime, "bear");
-  assert.equal(a.strategies.length, 18);
-  assert.ok(a.strategies[0].horizons["T+20"], "Missing T+20 in DEMO_TRACK_A");
+  assert.equal(a.strategies.length, 19);
+  for (const h of ["T+1", "T+3", "T+5", "T+10", "T+20", "T+40", "T+60", "T+90"]) {
+    assert.ok(a.strategies[0].horizons[h], `Missing ${h} in DEMO_TRACK_A`);
+  }
+  assert.ok(a.strategies[0].horizons["T+60"].ex_top5_stats, "Missing ex_top5_stats in DEMO_TRACK_A");
   assert.ok(Array.isArray(a.strategies[0].horizons["T+5"].yearly_stats) && a.strategies[0].horizons["T+5"].yearly_stats.length === 8);
   assert.ok(a.strategies[0].horizons_r7105["T+5"].recent_trades[0].legs.length === 2);
-  assert.equal(a.strategies[0].risk_sensitivity.length, 6);
-  assert.equal(win.DEMO_SANDBOX.engine_version, "5.2");
+  assert.equal(a.strategies[0].risk_sensitivity.length, 7);
+  assert.ok(typeof a.strategies[0].risk_sensitivity[0].exact_2x_cagr === "number");
+  assert.ok(typeof a.strategies[0].risk_sensitivity[0].exact_2x_positive === "boolean");
+  assert.ok("top5_pnl_share_pct" in a.strategies[0].risk_sensitivity[0]);
+  assert.ok(typeof a.strategies[0].risk_sensitivity[0].high_top5_reliance === "boolean");
+  assert.equal(win.DEMO_SANDBOX.engine_version, "5.3");
   assert.equal(win.DEMO_SANDBOX.schema, "compact_v51");
-  assert.equal(win.DEMO_SANDBOX.strategy_ids.length, 18);
+  assert.equal(win.DEMO_SANDBOX.strategy_ids.length, 19);
   assert.equal(win.DEMO_SANDBOX.date_regimes.length, win.DEMO_SANDBOX.dates.length);
   assert.equal(win.DEMO_SANDBOX.trading_days, 90);
   const byId = Object.fromEntries(a.strategies.map((s) => [s.id, s]));
@@ -326,12 +333,17 @@ test("demo_bundle.js matches v5.2 8-year 18-strategy schema with multi-factor st
   assert.ok(byId.rs_pullback_inst, "Missing rs_pullback_inst in DEMO_TRACK_A");
   assert.ok(byId.rs_trust_combo, "Missing rs_trust_combo in DEMO_TRACK_A");
   assert.ok(byId.rs_chip_clean, "Missing rs_chip_clean in DEMO_TRACK_A");
+  assert.ok(byId.chip_squeeze_clean, "Missing chip_squeeze_clean in DEMO_TRACK_A");
   assert.equal(byId.rs_trust_combo.group, "多因子波段");
   assert.equal(byId.rs_chip_clean.group, "多因子波段");
+  assert.equal(byId.chip_squeeze_clean.group, "多因子波段");
   assert.equal(byId.rs_trust_combo.limit_up_hindsight, false);
   assert.equal(byId.rs_chip_clean.limit_up_hindsight, false);
+  assert.equal(byId.chip_squeeze_clean.limit_up_hindsight, false);
   assert.equal(byId.rs_trust_combo.uses_post_close_data, true);
   assert.equal(byId.rs_chip_clean.uses_post_close_data, true);
+  assert.equal(byId.chip_squeeze_clean.uses_post_close_data, true);
+  assert.equal(byId.chip_squeeze_clean.horizons_r7105["T+5"].post_close_lookahead, true);
   assert.equal(byId.rs_trust_combo.horizons_r7105["T+5"].post_close_lookahead, true);
   assert.equal(byId.rs_chip_clean.horizons["T+5"].post_close_lookahead, false);
   assert.equal(byId.main_first_limit.limit_up_hindsight, true);
@@ -342,8 +354,9 @@ test("demo_bundle.js matches v5.2 8-year 18-strategy schema with multi-factor st
   assert.equal(byId.rs_leader_breakout.horizons_r7105["T+5"].post_close_lookahead, true);
   assert.equal(byId.rs_leader_breakout.horizons["T+5"].post_close_lookahead, false);
   assert.ok(a.portfolio && a.portfolio.correlation_matrix && a.portfolio.annual_vol);
-  assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 18);
-  assert.equal(win.DEMO_TRACK_B.engine_version, "5.2");
+  assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 19);
+  assert.ok(a.portfolio.dates.length >= 75, "DEMO_TRACK_A should have >=75 days for RP_rolling60");
+  assert.equal(win.DEMO_TRACK_B.engine_version, "5.3");
   assert.ok(typeof win.DEMO_TRACK_B.brokers_no_etf[0].t5_win_rate === "number");
   assert.ok(win.DEMO_TRACK_B.limit_up_broker_compare.length === 3);
   assert.ok(win.DEMO_TRACK_B.derivatives_env && win.DEMO_TRACK_B.sbl_tracker);
@@ -560,9 +573,10 @@ test("renderSectorAttributionHtml displays sector stats, XSS escaping, and small
   assert.equal(html.includes("<script>"), false, "Sector name must be HTML escaped");
 });
 
-test("index.html and app.js support v5.1 18-strategy multi-factor group, sandbox AND UI, and 18x18 matrix", () => {
-  assert.match(indexHtml, /18 組策略/);
-  assert.match(indexHtml, /18×18/);
+test("index.html and app.js support v5.3 19-strategy multi-factor group, sandbox AND UI, and 19x19 matrix", () => {
+  assert.match(indexHtml, /19 組策略/);
+  assert.match(indexHtml, /19×19/);
+  assert.match(indexHtml, /id="exTop5CardBox"/);
   assert.match(indexHtml, /id="riskSensitivityBox"/);
   assert.match(indexHtml, /id="sectorAttributionBox"/);
   assert.match(indexHtml, /id="sbNonBearOnly"/);
@@ -570,6 +584,8 @@ test("index.html and app.js support v5.1 18-strategy multi-factor group, sandbox
   assert.match(appJs, /多因子波段/);
   assert.match(appJs, /rs_trust_combo/);
   assert.match(appJs, /rs_chip_clean/);
+  assert.match(appJs, /chip_squeeze_clean/);
+  assert.match(appJs, /rp_rolling60/);
 });
 
 // 12. v5.2 動態年數支援、8 年逐年表與月報酬熱力圖排版、workflow 檢查
@@ -629,13 +645,111 @@ test("renderMonthlyCalendarHtml renders 8-year (2019-2026) x 12-month sticky mat
   assert.match(html, /min-w-\[780px\]/);
 });
 
-test("yearlyStats table supports 8-year mobile sticky year column and v5.2 backfill workflow checks", () => {
+test("yearlyStats table supports 8-year mobile sticky year column and v5.3 backfill workflow checks", () => {
   assert.match(appJs, /sticky left-0 z-10[\s\S]{0,220}\$\{esc\(y\.year\)\}/);
   assert.match(backfillYml, /--start-date/);
   assert.match(backfillYml, /2019-01-01/);
   assert.match(backfillYml, /--max-minutes 18/);
   assert.match(backfillYml, /corp_check/);
   assert.match(dailyLabYml, /--start-year 2019 --incremental/);
+});
+
+// 13. v5.3 長波段持有期、RP_rolling60 嚴格零前視、ex_top5 集中度與 7 組風控表
+test("HORIZON_LIST includes T+40/60/90 and index.html pills are horizontally scrollable", () => {
+  assert.deepEqual([...api.HORIZON_LIST], ["T+1", "T+3", "T+5", "T+10", "T+20", "T+40", "T+60", "T+90"]);
+  assert.match(indexHtml, /id="rankHorizonPills"[^>]*overflow-x-auto/);
+  assert.match(indexHtml, /id="horizonPills"[^>]*overflow-x-auto/);
+});
+
+test("computeRolling60WeightsSeries is strictly zero-lookahead, sums to 100%, and handles warmup/zero-vol/NaN", () => {
+  const sids = ["low_vol", "high_vol"];
+  const n = 75;
+  const lowArr = Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 0.5 : -0.5));
+  const highArr = Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 2.0 : -2.0));
+  const baseMap = { low_vol: lowArr, high_vol: highArr };
+  const rp = api.computeRolling60WeightsSeries(sids, baseMap, 60);
+  assert.equal(rp.dailyWeights.length, n);
+
+  // Warmup days 0..59 must be equal weight
+  for (let i = 0; i < 60; i++) {
+    assert.ok(Math.abs(rp.dailyWeights[i].low_vol - 0.5) < 1e-9, `warmup day ${i} must be EW`);
+    assert.ok(Math.abs(rp.dailyWeights[i].high_vol - 0.5) < 1e-9, `warmup day ${i} must be EW`);
+  }
+  // Every day sums to 1.0, and after warmup low_vol gets ~4x weight of high_vol
+  for (let i = 60; i < n; i++) {
+    const w = rp.dailyWeights[i];
+    assert.ok(Math.abs((w.low_vol + w.high_vol) - 1.0) < 1e-9);
+    assert.ok(w.low_vol > w.high_vol * 3.5, `expected low_vol weight >> high_vol on day ${i}`);
+  }
+
+  // Zero-lookahead proof: mutating day t=65 must NOT alter weights on day t=65, and MUST alter day t=66
+  const mutMap = { low_vol: [...lowArr], high_vol: [...highArr] };
+  mutMap.low_vol[65] = 25.0;
+  const rpMut = api.computeRolling60WeightsSeries(sids, mutMap, 60);
+  assert.deepEqual(rpMut.dailyWeights[65], rp.dailyWeights[65], "day t weight must not peek at day t return");
+  assert.ok(rpMut.dailyWeights[66].low_vol < rp.dailyWeights[66].low_vol, "day t+1 weight must react to day t shock");
+
+  // calcPortfolioStats supports per-day weight array
+  const pStats = api.calcPortfolioStats(sids, rp.dailyWeights, baseMap, Array(n).fill(0), 1.5);
+  assert.equal(pStats.portCurve.length, n);
+  assert.ok(Number.isFinite(pStats.sharpe));
+
+  // Zero-vol and NaN fallback to equal weight
+  const flatStats = api.computeRolling60WeightsSeries(sids, { low_vol: Array(70).fill(0), high_vol: Array(70).fill(Number.NaN) }, 60);
+  assert.ok(Math.abs(flatStats.dailyWeights[65].low_vol - 0.5) < 1e-9);
+  assert.ok(Math.abs(flatStats.dailyWeights[65].high_vol - 0.5) < 1e-9);
+});
+
+test("renderExTop5CardHtml handles normal, high reliance warning, null non-positive, and XSS escaping", () => {
+  const normal = api.renderExTop5CardHtml({
+    top5_pnl_share_pct: 62.5,
+    ex_top5_realized_pnl: 185000,
+    high_top5_reliance: false,
+    top5_stocks: [["2330", "台積電", 120000]],
+  });
+  assert.match(normal, /62\.5%/);
+  assert.match(normal, /\+185,000 元/);
+  assert.match(normal, /分散度相對健康/);
+
+  const warn = api.renderExTop5CardHtml({
+    top5_pnl_share_pct: 96.4,
+    ex_top5_realized_pnl: -15000,
+    high_top5_reliance: true,
+    top5_stocks: [["3231", "緯創<img src=x>", 320000]],
+  });
+  assert.match(warn, /高度仰賴少數飆股/);
+  assert.match(warn, /96\.4%/);
+  assert.equal(warn.includes("<img"), false, "stock name must be escaped");
+
+  const nonPos = api.renderExTop5CardHtml({
+    top5_pnl_share_pct: null,
+    ex_top5_realized_pnl: -80000,
+    high_top5_reliance: false,
+    top5_stocks: [],
+  });
+  assert.match(nonPos, /淨損益 ≤ 0/);
+});
+
+test("renderRiskSensitivityHtml renders 7 T+60 presets, exact 2x CAGR, and high top-5 reliance warning badge", () => {
+  const rows = [
+    { key: "fixed_sl7", label: "固定停損 -7%", cagr: 8.1, mdd: -22.0, sharpe: 0.65, win_rate: 45.0, stop_rate: 38.0, trades: 90, exact_2x_cagr: -1.2, exact_2x_positive: false, top5_pnl_share_pct: 94.5, high_top5_reliance: true },
+    { key: "trailing_10", label: "移動停利 -10%", cagr: 12.2, mdd: -21.0, sharpe: 0.85, win_rate: 42.0, stop_rate: 52.0, trades: 85, exact_2x_cagr: 10.1, exact_2x_positive: true, top5_pnl_share_pct: 61.0, high_top5_reliance: false },
+    { key: "atr_fixed_2x", label: "ATR 2.0× 動態停損", cagr: 9.4, mdd: -19.5, sharpe: 0.72, win_rate: 47.0, stop_rate: 34.0, trades: 88, exact_2x_cagr: 7.5, exact_2x_positive: true, top5_pnl_share_pct: 55.0, high_top5_reliance: false },
+    { key: "atr_trailing_2_5x", label: "ATR 2.5× 動態移動停損（台股波段偏緊）", cagr: 10.0, mdd: -18.0, sharpe: 0.78, win_rate: 46.0, stop_rate: 49.0, trades: 86, exact_2x_cagr: 8.0, exact_2x_positive: true, top5_pnl_share_pct: 58.2, high_top5_reliance: false },
+    { key: "trailing_15_uncapped", label: "寬幅移動停利 -15% / 初始 -8%（無 +15% 封頂）", cagr: 24.3, mdd: -29.7, sharpe: 1.26, win_rate: 41.5, stop_rate: 33.2, trades: 64, exact_2x_cagr: 22.7, exact_2x_positive: true, top5_pnl_share_pct: 65.5, high_top5_reliance: false },
+    { key: "trailing_20_uncapped", label: "寬幅移動停利 -20% / 初始 -10%（無 +15% 封頂）", cagr: 21.8, mdd: -31.0, sharpe: 1.11, win_rate: 43.0, stop_rate: 25.0, trades: 58, exact_2x_cagr: 20.1, exact_2x_positive: true, top5_pnl_share_pct: 69.0, high_top5_reliance: false },
+    { key: "fixed_sl7_uncapped", label: "固定停損 -7%（無 +15% 封頂）", cagr: 19.5, mdd: -25.4, sharpe: 1.04, win_rate: 39.8, stop_rate: 41.0, trades: 70, exact_2x_cagr: 17.6, exact_2x_positive: true, top5_pnl_share_pct: 64.2, high_top5_reliance: false },
+  ];
+  const html = api.renderRiskSensitivityHtml(rows);
+  assert.match(html, /T\+60・空手避險/);
+  assert.match(html, /精確 2× CAGR/);
+  assert.match(html, /前 5 股集中度/);
+  assert.match(html, /寬幅移動停利 -15%/);
+  assert.match(html, /高度仰賴少數飆股/);
+  assert.match(html, /轉負/);
+  assert.match(html, /存活/);
+  assert.match(html, /最抗回撤/);
+  assert.match(html, /最高夏普/);
 });
 
 async function runAsyncTests() {
