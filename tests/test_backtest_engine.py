@@ -952,7 +952,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             mkt[dt] = day_d
 
         sigs, _ = run_backtest.precompute_signals_and_sandbox(dates, mkt, self.cfg)
-        self.assertEqual(len(sigs), 18)
+        self.assertEqual(len(sigs), 19)
         for sid, by_dt in sigs.items():
             for dt, arr in by_dt.items():
                 codes = [c for c, _ in arr]
@@ -1382,13 +1382,13 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertNotIn("portfolio", idx_doc)
         self.assertEqual(idx_doc["yearly_benchmark"], {"2024": 8.0})
         idx_h = idx_doc["strategies"][0]["horizons"]["T+5"]
-        for gone in ("equity_curve", "monthly_returns", "recent_trades"):
+        for gone in ("equity_curve", "monthly_returns", "recent_trades", "wf_verdict", "yearly_stats"):
             self.assertNotIn(gone, idx_h)
-        self.assertEqual(idx_h["wf_verdict"], "前後段皆正報酬（相對穩健）")
-        self.assertEqual(idx_h["yearly_stats"], [["2024", 12.5, -6.3, 10, 54.0]])
         det_h = det_map["s1"]["horizons"]["T+5"]
-        for kept in ("equity_curve", "monthly_returns", "recent_trades", "walk_forward", "exit_breakdown"):
+        for kept in ("equity_curve", "monthly_returns", "recent_trades", "walk_forward", "exit_breakdown", "wf_verdict", "yearly_stats"):
             self.assertIn(kept, det_h)
+        self.assertEqual(det_h["wf_verdict"], "前後段皆正報酬（相對穩健）")
+        self.assertEqual(det_h["yearly_stats"], [["2024", 12.5, -6.3, 10, 54.0]])
         self.assertIn("strategy_monthly_rets_by_mode", port_doc)
         self.assertEqual(port_doc["strategy_daily_rets_by_mode"]["whole_lot"]["s1"], [0.2, 0.3])
 
@@ -1640,7 +1640,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             }],
         }
         api_doc = run_backtest.build_strategy_scorecard_api(fake_full)
-        self.assertEqual(api_doc["schema_version"], "5.2")
+        self.assertEqual(api_doc["schema_version"], "5.3")
         self.assertEqual(api_doc["strategy_count"], 1)
         st = api_doc["strategies"]["rs_leader_breakout"]
         for k in (
@@ -1713,7 +1713,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "brokers_no_etf": brokers,
         }
         b_api = sync_archive.build_broker_dna_api(report)
-        self.assertEqual(b_api["schema_version"], "5.2")
+        self.assertEqual(b_api["schema_version"], "5.3")
         b_entry = b_api["brokers"]["摩根大通"]
         for k in ("style_tag", "samples", "t5_win_rate", "t5_avg_ret", "t5_alpha_pct", "alpha_pct", "beat_market_rate"):
             self.assertIn(k, b_entry)
@@ -1721,9 +1721,9 @@ class TestBacktestEngineV40(unittest.TestCase):
     # ==================== v5.0.1 自營交易室級深度體檢與跨站 API 對齊 ====================
 
     def test_v501_uses_post_close_data_metadata_and_r7105_lookahead_flag(self) -> None:
-        """v5.0.1/v5.1: 全 18 策略明確標記 uses_post_close_data，r7105 套用於盤後籌碼策略必標 post_close_lookahead=True。"""
+        """v5.0.1/v5.3: 全 19 策略明確標記 uses_post_close_data，r7105 套用於盤後籌碼策略必標 post_close_lookahead=True。"""
         pure_pv_ids = {"main_first_limit", "main_all_limit", "main_vol_attack", "main_jin_bao_yin", "road_vol_ma5"}
-        self.assertEqual(len(run_backtest.STRATEGIES_META), 18)
+        self.assertEqual(len(run_backtest.STRATEGIES_META), 19)
         for m in run_backtest.STRATEGIES_META:
             self.assertIn("uses_post_close_data", m)
             expected_pc = m["id"] not in pure_pv_ids
@@ -2071,18 +2071,17 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(atr_mut[dates[16]], atr_tbl[dates[16]])
 
     def test_v51_risk_sensitivity_six_presets_and_details_only_split(self) -> None:
-        """v5.1: risk_sensitivity 輸出 6 組對照（含 ATR 2.0× / 2.5×），且僅寫入 details/<sid>.json 不進 summary_index.json。"""
-        dates = make_dates(45)
+        """v5.3: risk_sensitivity 輸出 7 組 T+60 對照（含無 +15% 封頂與精確 2× 滑價重跑），且僅寫入 details/<sid>.json 不進 summary_index.json。"""
+        dates = make_dates(75)
         mkt: dict[str, dict[str, dict]] = {}
         sigs: dict[str, list[tuple[str, float]]] = {}
         for i, dt in enumerate(dates):
-            # 製造漲升後急跌的走勢以觸發固定停損與 ATR 動態移動停損
             if i < 20:
                 px = 100.0 + i * 0.5
-            elif i < 28:
+            elif i < 38:
                 px = 110.0 + (i - 20) * 1.5
             else:
-                px = 122.0 - (i - 28) * 1.8
+                px = 137.0 - (i - 38) * 1.4
             mkt[dt] = {"2330": make_bar("2330", px, px + 1.5, px - 1.5, px, vol=5000)}
             if i in (15, 22):
                 sigs[dt] = [("2330", 100.0)]
@@ -2092,50 +2091,58 @@ class TestBacktestEngineV40(unittest.TestCase):
 
         # 驗證 ATR 模式下 cash >= 0 與 exit_breakdown 分類
         atr_res = run_backtest.simulate_strategy(
-            dates, mkt, regime, bench, sigs, horizon=20, stop_loss_pct=-7.0, take_profit_pct=15.0,
-            cfg=self.cfg, sizing_mode="whole_lot", exit_mode="atr_trailing", atr14_table=atr_tbl, atr_mult=2.5,
+            dates, mkt, regime, bench, sigs, horizon=60, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="atr_trailing", atr14_table=atr_tbl, atr_mult=2.5,
         )
         self.assertGreaterEqual(atr_res["final_cash"], 0.0)
         self.assertGreaterEqual(atr_res["trades"], 1)
 
         rs_list = run_backtest.compute_risk_sensitivity(
             dates, mkt, regime, bench, sigs, self.cfg,
-            atr14_table=atr_tbl, horizon=20,
+            atr14_table=atr_tbl, horizon=60, avoid_bear=True,
         )
-        self.assertEqual(len(rs_list), 6)
+        self.assertEqual(len(rs_list), 7)
         self.assertEqual(
             [x["key"] for x in rs_list],
-            ["fixed_sl5", "fixed_sl7", "fixed_sl10", "trailing_10", "atr_fixed_2x", "atr_trailing_2_5x"],
+            [
+                "fixed_sl7",
+                "trailing_10",
+                "atr_fixed_2x",
+                "atr_trailing_2_5x",
+                "trailing_15_uncapped",
+                "trailing_20_uncapped",
+                "fixed_sl7_uncapped",
+            ],
         )
         for item in rs_list:
-            for k in ("label", "cagr", "mdd", "sharpe", "win_rate", "stop_rate", "trades"):
+            for k in ("label", "cagr", "mdd", "sharpe", "win_rate", "stop_rate", "trades", "exact_2x_cagr", "exact_2x_positive", "top5_pnl_share_pct", "high_top5_reliance"):
                 self.assertIn(k, item)
 
         fake_full = {
-            "engine_version": "5.1", "data_version": "2.0", "generated_at": "2026-12-23 12:00",
-            "days_count": 45, "date_range": [dates[0], dates[-1]], "benchmark_total_ret": 0.0,
+            "engine_version": "5.3", "data_version": "2.0", "generated_at": "2026-12-23 12:00",
+            "days_count": 75, "date_range": [dates[0], dates[-1]], "benchmark_total_ret": 0.0,
             "config": self.cfg,
             "strategies": [{
                 "id": "rs_trust_combo", "name": "RS 85+ 投信連買共振", "group": "多因子波段", "tag": "t",
-                "heatmap": {"x_labels": ["T+20"], "rows": []},
+                "heatmap": {"x_labels": ["T+60"], "rows": []},
                 "risk_sensitivity": rs_list,
                 "horizons": {"T+5": atr_res},
             }],
         }
         idx_doc, det_map, _ = run_backtest.build_split_outputs(fake_full)
         self.assertNotIn("risk_sensitivity", idx_doc["strategies"][0])
-        self.assertEqual(len(det_map["rs_trust_combo"]["risk_sensitivity"]), 6)
+        self.assertEqual(len(det_map["rs_trust_combo"]["risk_sensitivity"]), 7)
 
     def test_v51_18x18_correlation_matrix_and_compact_sandbox_v51(self) -> None:
-        """v5.1: 18×18 策略相關矩陣嚴格對稱，且 compact_v51 沙盒輸出 sm/rs/date_regimes/strategy_ids。"""
+        """v5.3: 19×19 策略相關矩陣嚴格對稱，且 compact_v51 沙盒輸出 sm/rs/date_regimes/strategy_ids。"""
         sids = [m["id"] for m in run_backtest.STRATEGIES_META]
-        self.assertEqual(len(sids), 18)
+        self.assertEqual(len(sids), 19)
         drets = {
             sid: [round(0.4 * ((i + idx) % 5 - 2) + 0.1 * idx, 3) for i in range(25)]
             for idx, sid in enumerate(sids)
         }
         mat, vols = run_backtest.compute_correlation_matrix_and_vol(sids, drets)
-        self.assertEqual(len(mat), 18)
+        self.assertEqual(len(mat), 19)
         for a in sids:
             self.assertEqual(mat[a][a], 1.0)
             self.assertGreaterEqual(vols[a], 0.0)
@@ -2407,8 +2414,8 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(q_bad, {})
 
     def test_v52_fetch_corp_actions_2019_default_and_auto_full_vs_incremental(self) -> None:
-        """v5.2: fetch_corp_actions 預設 2019 起算，且既有最早年份 > 2019 時自動切回全量補齊。"""
-        self.assertEqual(fetch_corp_actions.ENGINE_VERSION, "5.2")
+        """v5.3: fetch_corp_actions 預設 2019 起算，且既有最早年份 > 2019 時自動切回全量補齊。"""
+        self.assertEqual(fetch_corp_actions.ENGINE_VERSION, "5.3")
         self.assertEqual(fetch_corp_actions.DEFAULT_START_YEAR, 2019)
 
         existing_5y = [{"date": f"{y}-07-01"} for y in (2022, 2023, 2024, 2025, 2026)]
@@ -2425,13 +2432,13 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(yrs_empty, [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026])
 
     def test_v52_scorecard_api_span_years_and_backward_compat_keys(self) -> None:
-        """v5.2: compute_span_years 正確計算 5.0 / 8.0 年，scorecard API 保留 benchmark_5y_pct 並新增 span_years / benchmark_total_pct。"""
-        self.assertEqual(run_backtest.ENGINE_VERSION, "5.2")
+        """v5.3: compute_span_years 正確計算 5.0 / 8.0 年，scorecard API 保留 benchmark_5y_pct 並新增 span_years / benchmark_total_pct。"""
+        self.assertEqual(run_backtest.ENGINE_VERSION, "5.3")
         self.assertEqual(run_backtest.compute_span_years(["2021-12-21", "2026-12-23"], 1214), 5.0)
         self.assertEqual(run_backtest.compute_span_years(["2019-01-02", "2026-12-23"], 1937), 8.0)
 
         fake_8y = {
-            "engine_version": "5.2",
+            "engine_version": "5.3",
             "data_version": "2.0",
             "generated_at": "2026-12-23 22:50",
             "days_count": 1937,
@@ -2443,7 +2450,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "strategies": [],
         }
         api_8y = run_backtest.build_strategy_scorecard_api(fake_8y)
-        self.assertEqual(api_8y["schema_version"], "5.2")
+        self.assertEqual(api_8y["schema_version"], "5.3")
         self.assertEqual(api_8y["span_years"], 8.0)
         self.assertEqual(api_8y["benchmark_5y_pct"], 118.4)
         self.assertEqual(api_8y["benchmark_total_pct"], 118.4)
@@ -2451,6 +2458,238 @@ class TestBacktestEngineV40(unittest.TestCase):
 
         idx_doc, _, _ = run_backtest.build_split_outputs(fake_8y)
         self.assertEqual(idx_doc["span_years"], 8.0)
+
+    # ==================== v5.3 長波段 T+40/60/90、chip_squeeze_clean、ex_top5 與精確 2× 滑價 ====================
+
+    def test_v53_long_swing_horizons_and_uncapped_trailing(self) -> None:
+        """v5.3: 支援 T+40/60/90 長波段、無 +15% 封頂固定停損與寬幅移動停利 -15%/-20%。"""
+        self.assertEqual(run_backtest.DEFAULT_CONFIG["horizons"], [1, 3, 5, 10, 20, 40, 60, 90])
+        dates = make_dates(100)
+        mkt: dict[str, dict[str, dict]] = {}
+        # 第 1 日開盤 100 進場，漲到 130 後回檔 -12%（114.4）再拉到 150
+        for i, dt in enumerate(dates):
+            if i == 0:
+                px = 100.0
+            elif i <= 20:
+                px = 100.0 + i * 1.5  # 最高 130
+            elif i <= 28:
+                px = 130.0 - (i - 20) * 1.95  # 最低 114.4（自高點回落 12.0%）
+            else:
+                px = 114.4 + min(35.6, (i - 28) * 1.2)  # 一路漲到 150
+            mkt[dt] = {"2330": make_bar("2330", px, px + 0.2, px - 0.2, px, vol=5000)}
+        regime = {dt: "多頭" for dt in dates}
+        bench = {dt: 0.0 for dt in dates}
+        sigs = {dates[0]: [("2330", 100.0)]}
+
+        capped = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=60, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="fixed",
+        )
+        uncapped = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=60, stop_loss_pct=-7.0, take_profit_pct=None,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="fixed",
+        )
+        self.assertGreater(uncapped["total_ret_pct"], capped["total_ret_pct"])
+        self.assertEqual(uncapped["recent_trades"][0]["reason"], "T+60收盤")
+
+        tr10 = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=90, stop_loss_pct=-7.0, take_profit_pct=None,
+            cfg={**self.cfg, "trailing_dd_pct": 10.0, "trailing_init_sl_pct": -8.0},
+            avoid_bear=True, sizing_mode="whole_lot", exit_mode="trailing",
+        )
+        tr15 = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=90, stop_loss_pct=-7.0, take_profit_pct=None,
+            cfg={**self.cfg, "trailing_dd_pct": 15.0, "trailing_init_sl_pct": -8.0},
+            avoid_bear=True, sizing_mode="whole_lot", exit_mode="trailing",
+        )
+        tr20 = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=90, stop_loss_pct=-7.0, take_profit_pct=None,
+            cfg={**self.cfg, "trailing_dd_pct": 20.0, "trailing_init_sl_pct": -10.0},
+            avoid_bear=True, sizing_mode="whole_lot", exit_mode="trailing",
+        )
+        self.assertIn("移動停利(-10%)", tr10["recent_trades"][0]["reason"])
+        self.assertEqual(tr15["recent_trades"][0]["reason"], "T+90收盤")
+        self.assertEqual(tr20["recent_trades"][0]["reason"], "T+90收盤")
+        self.assertGreater(tr15["total_ret_pct"], tr10["total_ret_pct"])
+        self.assertGreaterEqual(tr20["final_cash"], 0.0)
+
+    def test_v53_chip_squeeze_clean_filter_and_missing_dt_graceful(self) -> None:
+        """v5.3: chip_squeeze_clean 僅比 chip_squeeze_turn 多 dt_ratio < 35%（缺失優雅放行，排除 00* ETF，標記盤後前視）。"""
+        meta = {m["id"]: m for m in run_backtest.STRATEGIES_META}["chip_squeeze_clean"]
+        self.assertEqual(meta["group"], "多因子波段")
+        self.assertTrue(meta["uses_post_close_data"])
+        self.assertFalse(meta["limit_up_hindsight"])
+        self.assertIn("2021–2026", meta["desc"])
+        self.assertIn("FDR", meta["desc"])
+
+        dates = make_dates(25)
+        mkt: dict[str, dict[str, dict]] = {}
+        for i, dt in enumerate(dates):
+            is_last = i == len(dates) - 1
+            base_px = 50.0
+            c_px = 51.0 if is_last else 50.0
+            vol_v = 2000 if is_last else 1000
+            inst_v = 300
+            def _b(code: str, dt_lots: int, dt_ratio: float) -> dict:
+                bar = make_bar(code, base_px, c_px + 0.3, base_px - 0.3, c_px, vol=vol_v)
+                bar.update({"f": 200, "t": 100, "d": 0, "inst": inst_v, "dt_lots": dt_lots, "dt_ratio": dt_ratio})
+                return bar
+
+            mkt[dt] = {
+                "2301": _b("2301", 400, 20.0),
+                "2302": _b("2302", 900, 50.0),
+                "2303": _b("2303", 0, 0.0),
+                "0050": _b("0050", 200, 10.0),
+            }
+        signals, _ = run_backtest.precompute_signals_and_sandbox(dates, mkt, self.cfg)
+        sig_dt = dates[-1]
+        turn_codes = {c for c, _ in signals["chip_squeeze_turn"].get(sig_dt, [])}
+        clean_codes = {c for c, _ in signals["chip_squeeze_clean"].get(sig_dt, [])}
+        self.assertEqual(turn_codes, {"2301", "2302", "2303"})
+        self.assertEqual(clean_codes, {"2301", "2303"})
+
+        r7 = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            signals["chip_squeeze_clean"], horizon=5, stop_loss_pct=-7.0, take_profit_pct=10.0,
+            cfg=self.cfg, exit_mode="r7105", uses_post_close_data=True,
+        )
+        self.assertTrue(r7["post_close_lookahead"])
+
+    def test_v53_ex_top5_stats_diversified_high_reliance_and_non_positive(self) -> None:
+        """v5.3: compute_ex_top5_stats 正確區分分散、高度仰賴少數飆股 (>=90%) 與總淨損益 <= 0 (null)。"""
+        div_trades = [{"code": f"230{i}", "name": f"股{i}", "pnl_amt": 100_000.0} for i in range(6)]
+        s_div = run_backtest.compute_ex_top5_stats(div_trades, 1_000_000.0)
+        self.assertEqual(s_div["top5_pnl_share_pct"], 83.3)
+        self.assertEqual(s_div["ex_top5_realized_pnl"], 100_000)
+        self.assertFalse(s_div["high_top5_reliance"])
+
+        spike_trades = [{"code": "2330", "name": "飆股", "pnl_amt": 950_000.0}] + [
+            {"code": f"240{i}", "name": f"賠{i}", "pnl_amt": -10_000.0} for i in range(5)
+        ]
+        s_spike = run_backtest.compute_ex_top5_stats(spike_trades, 1_000_000.0)
+        self.assertEqual(s_spike["top5_pnl_share_pct"], 105.6)
+        self.assertEqual(s_spike["ex_top5_realized_pnl"], -50_000)
+        self.assertTrue(s_spike["high_top5_reliance"])
+
+        loss_trades = [
+            {"code": "2301", "name": "小賺", "pnl_amt": 20_000.0},
+            {"code": "2302", "name": "大賠", "pnl_amt": -80_000.0},
+        ]
+        s_loss = run_backtest.compute_ex_top5_stats(loss_trades, 1_000_000.0)
+        self.assertIsNone(s_loss["top5_pnl_share_pct"])
+        self.assertEqual(s_loss["ex_top5_realized_pnl"], -80_000)
+        self.assertFalse(s_loss["high_top5_reliance"])
+
+    def test_v53_risk_sensitivity_exact_2x_slippage_and_scorecard_api_runner(self) -> None:
+        """v5.3: risk_sensitivity 全部 7 組與 scorecard API best_verified 之 exact_2x 指標須等於實際 slippage×2 重跑結果。"""
+        dates = make_dates(80)
+        mkt: dict[str, dict[str, dict]] = {}
+        sigs: dict[str, list[tuple[str, float]]] = {}
+        for i, dt in enumerate(dates):
+            px = 100.0 + i * 0.6 if i < 40 else 124.0 - (i - 40) * 0.5
+            mkt[dt] = {"2330": make_bar("2330", px, px + 1.2, px - 1.2, px, vol=5000)}
+            if i in (15, 25):
+                sigs[dt] = [("2330", 100.0)]
+        regime = {dt: "多頭" for dt in dates}
+        bench = {dt: 0.0 for dt in dates}
+        atr_tbl = run_backtest.precompute_atr14_table(dates, mkt)
+
+        rs_list = run_backtest.compute_risk_sensitivity(
+            dates, mkt, regime, bench, sigs, self.cfg,
+            atr14_table=atr_tbl, horizon=60, avoid_bear=True,
+        )
+        preset_specs = {
+            "fixed_sl7": ("fixed", -7.0, float(self.cfg["take_profit_pct"]), 2.0, 10.0, -8.0),
+            "trailing_10": ("trailing", float(self.cfg["stop_loss_pct"]), None, 2.0, 10.0, -8.0),
+            "atr_fixed_2x": ("atr_fixed", -7.0, float(self.cfg["take_profit_pct"]), 2.0, 10.0, -8.0),
+            "atr_trailing_2_5x": ("atr_trailing", -7.0, None, 2.5, 10.0, -8.0),
+            "trailing_15_uncapped": ("trailing", -7.0, None, 2.0, 15.0, -8.0),
+            "trailing_20_uncapped": ("trailing", -7.0, None, 2.0, 20.0, -10.0),
+            "fixed_sl7_uncapped": ("fixed", -7.0, None, 2.0, 10.0, -8.0),
+        }
+        for row in rs_list:
+            ex_mode, sl_p, tp_p, atr_m, tr_dd, tr_init = preset_specs[row["key"]]
+            cfg_2x = {**self.cfg, "trailing_dd_pct": tr_dd, "trailing_init_sl_pct": tr_init, "slippage": 0.004}
+            literal_2x = run_backtest.simulate_strategy(
+                dates, mkt, regime, bench, sigs,
+                horizon=60, stop_loss_pct=sl_p, take_profit_pct=tp_p, cfg=cfg_2x,
+                avoid_bear=True, sizing_mode="whole_lot", exit_mode=ex_mode,
+                atr14_table=atr_tbl if ex_mode.startswith("atr_") else None, atr_mult=atr_m,
+            )
+            self.assertEqual(row["exact_2x_cagr"], literal_2x["cagr_pct"], f"exact_2x_cagr mismatch for {row['key']}")
+            self.assertEqual(row["exact_2x_positive"], literal_2x["total_ret_pct"] > 0, f"exact_2x_positive mismatch for {row['key']}")
+
+        base_res = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=60, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="fixed",
+        )
+        called = []
+
+        def fake_runner(sid, sz_m, ex_m, av_b, h_i):
+            called.append((sid, sz_m, ex_m, av_b, h_i))
+            return run_backtest.simulate_strategy(
+                dates, mkt, regime, bench, sigs, horizon=h_i, stop_loss_pct=-7.0, take_profit_pct=15.0,
+                cfg={**self.cfg, "slippage": 0.004}, avoid_bear=av_b, sizing_mode=sz_m, exit_mode=ex_m,
+            )
+
+        fake_full = {
+            "engine_version": "5.3", "data_version": "2.0", "generated_at": "2026-12-25 15:00",
+            "days_count": 80, "date_range": [dates[0], dates[-1]], "benchmark_total_ret": 0.0,
+            "current_regime": "bull", "current_regime_zh": "多頭", "config": self.cfg,
+            "strategies": [{
+                "id": "chip_squeeze_clean", "name": "籌碼集中純淨版", "group": "多因子波段", "tag": "潛伏純淨",
+                "limit_up_hindsight": False, "uses_post_close_data": True,
+                "horizons": {"T+5": base_res},
+                "horizons_filtered": {"T+60": base_res},
+            }],
+        }
+        api_doc = run_backtest.build_strategy_scorecard_api(fake_full, exact_2x_runner=fake_runner)
+        self.assertEqual(len(called), 1)
+        bv = api_doc["strategies"]["chip_squeeze_clean"]["best_verified"]
+        for k in ("exact_2x_positive", "exact_2x_cagr", "slippage_2x_positive", "top5_pnl_share_pct", "ex_top5_realized_pnl", "high_top5_reliance"):
+            self.assertIn(k, bv)
+        self.assertEqual(bv["slippage_2x_positive"], bv["exact_2x_positive"])
+        self.assertIn("benchmark_5y_pct", api_doc)
+        self.assertIn("benchmark_total_pct", api_doc)
+        self.assertIn("span_years", api_doc)
+
+    def test_v53_portfolio_19x19_symmetry_and_zero_negative_cash(self) -> None:
+        """v5.3: build_split_outputs 產生對稱 19×19 相關性矩陣，且 T+90 長波段模擬零負現金。"""
+        sids = [m["id"] for m in run_backtest.STRATEGIES_META]
+        self.assertEqual(len(sids), 19)
+        dates = make_dates(95)
+        drets = {sid: [round(((i + idx * 3) % 7 - 3) * 0.35, 3) for i in range(40)] for idx, sid in enumerate(sids)}
+        fake_full = {
+            "engine_version": "5.3", "data_version": "2.0", "generated_at": "2026-12-25 15:00",
+            "days_count": 95, "date_range": [dates[0], dates[-1]], "benchmark_total_ret": 0.0,
+            "config": self.cfg,
+            "portfolio": {
+                "horizon": "T+5", "strategy_ids": sids, "dates": dates[:40],
+                "benchmark_daily_rets": [0.0] * 40,
+                "strategy_daily_rets_by_mode": {"whole_lot": drets, "whole_lot_10m": drets, "research_equal": drets},
+            },
+            "strategies": [{"id": sid, "name": sid, "group": "g", "tag": "t", "horizons": {}} for sid in sids],
+        }
+        _, _, port_doc = run_backtest.build_split_outputs(fake_full)
+        cm = port_doc["correlation_matrix"]
+        self.assertEqual(len(cm), 19)
+        for a in sids:
+            self.assertEqual(cm[a][a], 1.0)
+            for b in sids:
+                self.assertAlmostEqual(cm[a][b], cm[b][a], places=6)
+
+        mkt = {
+            dt: {f"230{k}": make_bar(f"230{k}", 100.0 + i * 0.2, 101.0 + i * 0.2, 99.0 + i * 0.2, 100.5 + i * 0.2, vol=3000) for k in range(6)}
+            for i, dt in enumerate(dates)
+        }
+        sigs = {dates[0]: [(f"230{k}", 100.0) for k in range(6)]}
+        res_90 = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            sigs, horizon=90, stop_loss_pct=-7.0, take_profit_pct=None,
+            cfg=self.cfg, sizing_mode="whole_lot", exit_mode="trailing",
+        )
+        self.assertGreaterEqual(res_90["final_cash"], 0.0)
+        self.assertLessEqual(res_90["trades"] + res_90["open_positions_count"], 5)
 
 
 if __name__ == "__main__":
