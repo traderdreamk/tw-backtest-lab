@@ -2,7 +2,7 @@
   "engine_version": "5.2",
   "data_version": "2.0",
   "broker_scope_note": "每日公開買賣超前 15 名",
-  "generated_at": "2026-12-25 15:34",
+  "generated_at": "2026-12-25 18:13",
   "sync_ok": true,
   "days_count": 54,
   "archive_days_count": 14,
@@ -4274,9 +4274,9 @@
       "taiexPct": 2.06,
       "otc": 290.22,
       "otcPct": 0.1,
-      "txForeignOiNet": -98603.0,
-      "mtxRetailRatio": 11.69,
-      "tmfRetailRatio": 31.62,
+      "txForeignOiNet": -99484.0,
+      "mtxRetailRatio": 20.96,
+      "tmfRetailRatio": 19.16,
       "top10SpecNearNet": 13007.0
     },
     "trend_20d": [
@@ -4429,9 +4429,9 @@
         "taiexPct": 2.06,
         "otc": 290.22,
         "otcPct": 0.1,
-        "txForeignOiNet": -98603.0,
-        "mtxRetailRatio": 11.69,
-        "tmfRetailRatio": 31.62,
+        "txForeignOiNet": -99484.0,
+        "mtxRetailRatio": 20.96,
+        "tmfRetailRatio": 19.16,
         "top10SpecNearNet": 13007.0
       }
     ],
@@ -4654,7 +4654,7 @@
   "events": {
     "notice": {
       "label": "注意股",
-      "count": 397,
+      "count": 383,
       "t1_samples": 363,
       "t1_avg_ret": 0.39,
       "t3_avg_ret": 3.28,
@@ -4663,7 +4663,7 @@
     },
     "disposal": {
       "label": "處置股",
-      "count": 202,
+      "count": 201,
       "t1_samples": 191,
       "t1_avg_ret": 0.88,
       "t3_avg_ret": 2.94,
@@ -4681,7 +4681,7 @@
     },
     "mops_buyback": {
       "label": "MOPS 庫藏股",
-      "count": 4,
+      "count": 5,
       "t1_samples": 4,
       "t1_avg_ret": 2.21,
       "t3_avg_ret": 1.99,
@@ -4690,7 +4690,7 @@
     },
     "mops_investor_conf": {
       "label": "MOPS 法說會",
-      "count": 42,
+      "count": 54,
       "t1_samples": 39,
       "t1_avg_ret": 1.1,
       "t3_avg_ret": -0.42,
@@ -4699,7 +4699,7 @@
     },
     "mops_capital": {
       "label": "MOPS 增減資/股利",
-      "count": 8,
+      "count": 13,
       "t1_samples": 7,
       "t1_avg_ret": 1.12,
       "t3_avg_ret": 0.66,
@@ -4713,6 +4713,12 @@
       "name": "元大US高息特別股",
       "nav": 14.78,
       "premium_pct": -2.17
+    },
+    {
+      "code": "00887",
+      "name": "永豐中國科技50大",
+      "nav": 11.98,
+      "premium_pct": 2.0
     },
     {
       "code": "009825",
@@ -4773,141 +4779,135 @@
       "name": "富邦臺灣優質高息",
       "nav": 26.62,
       "premium_pct": -0.83
-    },
-    {
-      "code": "00655L",
-      "name": "國泰中國A50正2",
-      "nav": 26.8,
-      "premium_pct": -0.82
     }
   ],
   "tdcc": {
-    "weeks_count": 3,
-    "latest_week": "20261218",
-    "prev_week": "20261211",
+    "weeks_count": 4,
+    "latest_week": "20261224",
+    "prev_week": "20261218",
     "ready": true,
     "top_accumulating": [
       {
-        "code": "6141",
-        "big1000_chg": 59.52,
-        "holders_chg": -16860,
+        "code": "6870",
+        "big1000_chg": 45.7,
+        "holders_chg": -2697,
         "big1000_pct": 100.0
       },
       {
-        "code": "00657",
-        "big1000_chg": 16.25,
-        "holders_chg": -4,
-        "big1000_pct": 16.25
+        "code": "00852L",
+        "big1000_chg": 29.39,
+        "holders_chg": -23,
+        "big1000_pct": 48.23
       },
       {
-        "code": "5246",
-        "big1000_chg": 11.29,
-        "holders_chg": -39,
-        "big1000_pct": 32.25
+        "code": "5388",
+        "big1000_chg": 12.35,
+        "holders_chg": -3586,
+        "big1000_pct": 47.03
       },
       {
-        "code": "00986B",
-        "big1000_chg": 10.82,
+        "code": "00993B",
+        "big1000_chg": 11.74,
         "holders_chg": -19,
-        "big1000_pct": 63.2
+        "big1000_pct": 86.35
       },
       {
-        "code": "00632R",
-        "big1000_chg": 6.6,
-        "holders_chg": -3051,
-        "big1000_pct": 44.34
+        "code": "00715L",
+        "big1000_chg": 10.01,
+        "holders_chg": -611,
+        "big1000_pct": 55.96
       },
       {
-        "code": "00782B",
-        "big1000_chg": 5.49,
-        "holders_chg": -11,
-        "big1000_pct": 19.43
+        "code": "8050",
+        "big1000_chg": 6.09,
+        "holders_chg": -100,
+        "big1000_pct": 42.33
       },
       {
-        "code": "00676R",
-        "big1000_chg": 5.25,
-        "holders_chg": -106,
-        "big1000_pct": 43.23
+        "code": "6285",
+        "big1000_chg": 5.59,
+        "holders_chg": -9602,
+        "big1000_pct": 62.85
       },
       {
-        "code": "00686R",
-        "big1000_chg": 4.69,
-        "holders_chg": -130,
-        "big1000_pct": 61.05
+        "code": "00897",
+        "big1000_chg": 5.58,
+        "holders_chg": -52,
+        "big1000_pct": 14.77
       },
       {
-        "code": "5878",
-        "big1000_chg": 4.41,
-        "holders_chg": -3,
-        "big1000_pct": 58.67
+        "code": "00675L",
+        "big1000_chg": 4.81,
+        "holders_chg": -194,
+        "big1000_pct": 25.51
       },
       {
-        "code": "7929",
-        "big1000_chg": 3.92,
-        "holders_chg": -3,
-        "big1000_pct": 56.52
+        "code": "00420A",
+        "big1000_chg": 4.66,
+        "holders_chg": -104,
+        "big1000_pct": 44.44
       }
     ],
     "top_distributing": [
       {
-        "code": "3117",
-        "big1000_chg": -75.17,
-        "holders_chg": 1537,
-        "big1000_pct": 24.83
+        "code": "6141",
+        "big1000_chg": -67.23,
+        "holders_chg": 12110,
+        "big1000_pct": 32.77
       },
       {
-        "code": "2431",
-        "big1000_chg": -66.06,
-        "holders_chg": 14886,
-        "big1000_pct": 33.94
+        "code": "7953",
+        "big1000_chg": -14.02,
+        "holders_chg": 15,
+        "big1000_pct": 74.41
       },
       {
-        "code": "7978",
-        "big1000_chg": -26.29,
-        "holders_chg": 391,
-        "big1000_pct": 72.08
+        "code": "00782B",
+        "big1000_chg": -13.13,
+        "holders_chg": 3,
+        "big1000_pct": 6.3
       },
       {
-        "code": "00993B",
-        "big1000_chg": -25.39,
-        "holders_chg": 733,
-        "big1000_pct": 74.61
+        "code": "5246",
+        "big1000_chg": -12.37,
+        "holders_chg": 300,
+        "big1000_pct": 19.88
       },
       {
-        "code": "009830",
-        "big1000_chg": -14.84,
-        "holders_chg": 92,
-        "big1000_pct": 70.92
+        "code": "7986",
+        "big1000_chg": -12.04,
+        "holders_chg": 65,
+        "big1000_pct": 87.96
       },
       {
-        "code": "00668",
-        "big1000_chg": -12.8,
-        "holders_chg": 8,
-        "big1000_pct": 23.04
+        "code": "7874",
+        "big1000_chg": -10.95,
+        "holders_chg": 1134,
+        "big1000_pct": 55.07
       },
       {
-        "code": "00852L",
-        "big1000_chg": -10.59,
-        "holders_chg": 32,
-        "big1000_pct": 18.84
+        "code": "00632R",
+        "big1000_chg": -7.3,
+        "holders_chg": 2661,
+        "big1000_pct": 37.04
       },
       {
-        "code": "7872",
-        "big1000_chg": -9.88,
-        "holders_chg": 742,
-        "big1000_pct": 32.36
+        "code": "6416",
+        "big1000_chg": -7.05,
+        "holders_chg": 501,
+        "big1000_pct": 36.17
       },
       {
-        "code": "6884",
-        "big1000_chg": -8.67,
-        "holders_chg": 108,
-        "big1000_pct": 60.51
+        "code": "7868",
+        "big1000_chg": -6.37,
+        "holders_chg": 3,
+        "big1000_pct": 33.72
       },
       {
-        "code": "7801",
-        "big1000_chg": -7.83,
-        "holders_chg": 615,
-        "big1000_pct": 58.75
+        "code": "6108",
+        "big1000_chg": -5.75,
+        "holders_chg": 573,
+        "big1000_pct": 42.01
       }
     ]
   }
