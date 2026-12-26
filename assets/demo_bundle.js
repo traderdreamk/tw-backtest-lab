@@ -1,4 +1,4 @@
-/* v5.3 離線示範資料包（當真實資料尚未產出時自動啟用預覽；8 年 2019–2026、19 策略含 chip_squeeze_clean、8 持有期 T+1..T+90、7 組 T+60 風控含無封頂寬幅移動停利與精確 2×／ex_top5、75 日 RP_rolling60 序列） */
+/* v5.4 離線示範資料包（當真實資料尚未產出時自動啟用預覽；8 年 2019–2026、19 策略含 chip_squeeze_clean、8 持有期 T+1..T+90、7 組 T+60 風控含無封頂寬幅移動停利與精確 2×／ex_top5、75 日 RP_rolling60 序列） */
 (function () {
   function makeCurve(points, baseRet, ddFloor) {
     const out = [];
@@ -292,7 +292,7 @@
   });
 
   window.DEMO_TRACK_A = {
-    engine_version: "5.3",
+    engine_version: "5.4",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 1940,
     span_years: 8.0,
@@ -318,7 +318,7 @@
   };
 
   window.DEMO_SANDBOX = {
-    engine_version: "5.3",
+    engine_version: "5.4",
     data_version: "2.0",
     schema: "compact_v51",
     generated_at: "離線示範", date_range: ["2026-08-11", "2026-12-21"],
@@ -336,7 +336,7 @@
   };
 
   window.DEMO_TRACK_B = {
-    engine_version: "5.3",
+    engine_version: "5.4",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 52,
     archive_days_count: 12, broker_backfill_days: 40, broker_count: 27,

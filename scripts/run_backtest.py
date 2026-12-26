@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "5.3"
+ENGINE_VERSION = "5.4"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))

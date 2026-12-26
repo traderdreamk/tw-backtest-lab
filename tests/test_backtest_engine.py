@@ -1640,7 +1640,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             }],
         }
         api_doc = run_backtest.build_strategy_scorecard_api(fake_full)
-        self.assertEqual(api_doc["schema_version"], "5.3")
+        self.assertEqual(api_doc["schema_version"], "5.4")
         self.assertEqual(api_doc["strategy_count"], 1)
         st = api_doc["strategies"]["rs_leader_breakout"]
         for k in (
@@ -1713,7 +1713,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "brokers_no_etf": brokers,
         }
         b_api = sync_archive.build_broker_dna_api(report)
-        self.assertEqual(b_api["schema_version"], "5.3")
+        self.assertEqual(b_api["schema_version"], "5.4")
         b_entry = b_api["brokers"]["摩根大通"]
         for k in ("style_tag", "samples", "t5_win_rate", "t5_avg_ret", "t5_alpha_pct", "alpha_pct", "beat_market_rate"):
             self.assertIn(k, b_entry)
@@ -2415,7 +2415,7 @@ class TestBacktestEngineV40(unittest.TestCase):
 
     def test_v52_fetch_corp_actions_2019_default_and_auto_full_vs_incremental(self) -> None:
         """v5.3: fetch_corp_actions 預設 2019 起算，且既有最早年份 > 2019 時自動切回全量補齊。"""
-        self.assertEqual(fetch_corp_actions.ENGINE_VERSION, "5.3")
+        self.assertEqual(fetch_corp_actions.ENGINE_VERSION, "5.4")
         self.assertEqual(fetch_corp_actions.DEFAULT_START_YEAR, 2019)
 
         existing_5y = [{"date": f"{y}-07-01"} for y in (2022, 2023, 2024, 2025, 2026)]
@@ -2433,7 +2433,7 @@ class TestBacktestEngineV40(unittest.TestCase):
 
     def test_v52_scorecard_api_span_years_and_backward_compat_keys(self) -> None:
         """v5.3: compute_span_years 正確計算 5.0 / 8.0 年，scorecard API 保留 benchmark_5y_pct 並新增 span_years / benchmark_total_pct。"""
-        self.assertEqual(run_backtest.ENGINE_VERSION, "5.3")
+        self.assertEqual(run_backtest.ENGINE_VERSION, "5.4")
         self.assertEqual(run_backtest.compute_span_years(["2021-12-21", "2026-12-23"], 1214), 5.0)
         self.assertEqual(run_backtest.compute_span_years(["2019-01-02", "2026-12-23"], 1937), 8.0)
 
@@ -2450,7 +2450,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "strategies": [],
         }
         api_8y = run_backtest.build_strategy_scorecard_api(fake_8y)
-        self.assertEqual(api_8y["schema_version"], "5.3")
+        self.assertEqual(api_8y["schema_version"], "5.4")
         self.assertEqual(api_8y["span_years"], 8.0)
         self.assertEqual(api_8y["benchmark_5y_pct"], 118.4)
         self.assertEqual(api_8y["benchmark_total_pct"], 118.4)

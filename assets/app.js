@@ -1,14 +1,30 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.3 長波段 T+40/60/90＋無封頂寬幅移動停利＋ex_top5 集中度＋精確 2× 滑價＋RP_rolling60) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.4 三站生態系合體＋唯讀短線動能水溫膠囊＋長波段 T+40/60/90＋ex_top5 集中度＋精確 2× 滑價＋RP_rolling60) */
 (function () {
   "use strict";
 
   const HORIZON_LIST = ["T+1", "T+3", "T+5", "T+10", "T+20", "T+40", "T+60", "T+90"];
+  const MACRO_PULSE_SITE_URL = "https://traderdreamk.github.io/tw-macro-pulse/";
+  const MACRO_PULSE_API_URL = "https://raw.githubusercontent.com/traderdreamk/tw-macro-pulse/main/data/api/market_pulse_api.json";
+  const MACRO_PULSE_TIMEOUT_MS = 5000;
+  const PULSE_STAGE_LABELS = {
+    ice: "🧊 冰點",
+    startup: "🌱 啟動",
+    main_rally: "🔥 主升",
+    climax: "⚡ 高潮分歧",
+    ebb: "🌊 退潮",
+  };
+  const PULSE_MAINLINE_LABELS = {
+    mainline: "🔥 主線明確",
+    dual: "⚖️ 雙軌輪動",
+    fan: "🌀 電風扇亂轉",
+  };
 
   const state = {
     activeTab: "rank", // rank | deep | port | sandbox | trackB
     trackA: null,
     trackASource: "demo", // index | legacy | demo
     trackB: null,
+    marketPulse: null,
     sandbox: null,
     sandboxLoaded: false,
     sandboxPending: null,
@@ -65,7 +81,15 @@
   /* ---------------- 安全工具函式 ---------------- */
   function safeGet(k, fb) { try { const v = localStorage.getItem(k); return v !== null ? v : fb; } catch (_e) { return fb; } }
   function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (_e) {} }
-  function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function escHtml(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  const esc = escHtml;
   function fmtPct(v, plus = true) {
     if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
     const n = Number(v);
@@ -375,6 +399,230 @@
           <div class="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-300/70" style="left:${milestoneLeft}%" title="${milestoneTitle}"></div>
         </div>
       `;
+    }
+  }
+
+  /* ---------------- v5.4 站 #3 短線動能水溫膠囊（非同步唯讀、5000ms 逾時、嚴格正規化與靜默降級） ---------------- */
+  function _toFinitePulseNum(v) {
+    if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function normalizeMarketPulseApi(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const temperature = _toFinitePulseNum(raw.temperature);
+    if (temperature === null || temperature < 0 || temperature > 100) return null;
+
+    const stage = typeof raw.stage === "string" ? raw.stage.trim().slice(0, 32) : "";
+    const rawStageLabel = typeof raw.stage_label === "string" ? raw.stage_label.trim().slice(0, 40) : "";
+    const stageLabel = rawStageLabel || PULSE_STAGE_LABELS[stage] || stage || "觀察中";
+    const bearOverride = raw.bear_override === true;
+    const tradeDate = typeof raw.trade_date === "string" ? raw.trade_date.trim().slice(0, 16) : "";
+    const tempEma3 = _toFinitePulseNum(raw.temp_ema3);
+
+    const sent = raw.sentiment && typeof raw.sentiment === "object" && !Array.isArray(raw.sentiment)
+      ? raw.sentiment
+      : {};
+    const lockRaw = _toFinitePulseNum(sent.lock_rate);
+    const prevRetRaw = _toFinitePulseNum(sent.prev_lu_close_ret);
+    const prevWinRaw = _toFinitePulseNum(sent.prev_lu_win_rate);
+    const luRaw = _toFinitePulseNum(sent.lu);
+    const brokenRaw = _toFinitePulseNum(sent.broken);
+
+    const ml = raw.mainline && typeof raw.mainline === "object" && !Array.isArray(raw.mainline)
+      ? raw.mainline
+      : {};
+    const mainlineMode = typeof ml.mode === "string" ? ml.mode.trim().slice(0, 24) : "";
+    const rawMlLabel = typeof ml.label === "string" ? ml.label.trim().slice(0, 40) : "";
+    const mainlineLabel = rawMlLabel || PULSE_MAINLINE_LABELS[mainlineMode] || "";
+    const top3Sectors = Array.isArray(ml.top3_sectors)
+      ? ml.top3_sectors
+        .slice(0, 3)
+        .map((s) => {
+          if (!s || typeof s !== "object" || Array.isArray(s)) return null;
+          const name = typeof s.name === "string" ? s.name.trim().slice(0, 32) : "";
+          if (!name) return null;
+          const sharePct = _toFinitePulseNum(s.share_pct);
+          return { name, sharePct: sharePct !== null ? +sharePct.toFixed(1) : null };
+        })
+        .filter(Boolean)
+      : [];
+
+    const labRegime = typeof raw.lab_regime === "string" ? raw.lab_regime.trim().slice(0, 24) : "";
+    const labRegimeZh = typeof raw.lab_regime_zh === "string" ? raw.lab_regime_zh.trim().slice(0, 24) : "";
+    const actionAdvice = typeof raw.action_advice === "string" ? raw.action_advice.trim().slice(0, 200) : "";
+
+    return {
+      tradeDate,
+      temperature: +temperature.toFixed(1),
+      tempEma3: tempEma3 !== null ? +tempEma3.toFixed(1) : null,
+      stage,
+      stageLabel,
+      bearOverride,
+      lockRate: lockRaw !== null ? +lockRaw.toFixed(1) : null,
+      prevLuCloseRet: prevRetRaw !== null ? +prevRetRaw.toFixed(2) : null,
+      prevLuWinRate: prevWinRaw !== null ? +prevWinRaw.toFixed(1) : null,
+      lu: luRaw !== null ? Math.round(luRaw) : null,
+      broken: brokenRaw !== null ? Math.round(brokenRaw) : null,
+      mainlineMode,
+      mainlineLabel,
+      top3Sectors,
+      labRegime,
+      labRegimeZh,
+      actionAdvice,
+    };
+  }
+
+  function renderMarketPulsePillHtml(pulse) {
+    if (!pulse) return "";
+    let pillCls = "bg-sky-500/15 border-sky-500/35 text-sky-700 dark:text-sky-200 hover:bg-sky-500/25";
+    if (pulse.bearOverride) {
+      pillCls = "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200 hover:bg-amber-500/25";
+    } else if (pulse.stage === "main_rally" || pulse.stage === "climax" || pulse.temperature >= 60) {
+      pillCls = "bg-rose-500/15 border-rose-500/35 text-rose-700 dark:text-rose-200 hover:bg-rose-500/25";
+    } else if (pulse.stage === "startup" || pulse.temperature >= 40) {
+      pillCls = "bg-amber-500/15 border-amber-500/35 text-amber-700 dark:text-amber-200 hover:bg-amber-500/25";
+    }
+
+    const tempStr = Number(pulse.temperature).toFixed(1);
+    const lockStr = pulse.lockRate !== null ? `${pulse.lockRate.toFixed(1)}%` : "—";
+    const prevRetStr = pulse.prevLuCloseRet !== null ? fmtPct(pulse.prevLuCloseRet) : "—";
+    const prevRetCls = twCls(pulse.prevLuCloseRet);
+    const mainlineTxt = pulse.mainlineLabel || "—";
+    const bearBadge = pulse.bearOverride === true
+      ? ` <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/25 text-amber-900 dark:text-amber-100">空頭反彈</span>`
+      : "";
+
+    const titleParts = [
+      `鎖板率 ${lockStr}`,
+      `昨漲停均報 ${prevRetStr}`,
+      `主線模式 ${mainlineTxt}`,
+    ];
+    if (pulse.tradeDate) titleParts.push(`資料日 ${pulse.tradeDate}`);
+    if (pulse.bearOverride) titleParts.push("空頭結構下之短線反彈警戒");
+    titleParts.push("點擊另開動能水溫與輪動戰情室");
+    const titleAttr = escHtml(titleParts.join("｜"));
+
+    const sectorHtml = pulse.top3Sectors && pulse.top3Sectors.length
+      ? `<div class="text-[11px] text-slate-500 dark:text-slate-400">強勢前 3：${pulse.top3Sectors.map((s) => `${escHtml(s.name)}${s.sharePct !== null ? ` (${escHtml(s.sharePct.toFixed(1))}%)` : ""}`).join(" · ")}</div>`
+      : "";
+    const adviceHtml = pulse.actionAdvice
+      ? `<div class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">${escHtml(pulse.actionAdvice)}</div>`
+      : "";
+
+    return `
+      <div class="relative inline-flex flex-wrap items-center gap-2 group max-w-full">
+        <a href="${MACRO_PULSE_SITE_URL}"
+           target="_blank" rel="noopener noreferrer"
+           title="${titleAttr}"
+           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold transition ${pillCls}">
+          <span>🌡️ 動能水溫 <span class="font-mono tabular-nums">${escHtml(tempStr)}</span> · ${escHtml(pulse.stageLabel)}</span>${bearBadge}<span class="opacity-70 text-[10px]" aria-hidden="true">↗</span>
+        </a>
+        <button type="button" data-pulse-toggle aria-expanded="false"
+                class="text-[11px] font-medium px-2 py-0.5 rounded-full border border-slate-300/70 dark:border-slate-700/80 bg-white/75 dark:bg-slate-900/75 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          明細 ▾
+        </button>
+        <span class="hidden lg:inline text-[11px] opacity-80 font-mono">
+          鎖板率 ${escHtml(lockStr)} · 昨漲停均報 <span class="${prevRetCls} font-semibold">${escHtml(prevRetStr)}</span> · 主線 ${escHtml(mainlineTxt)}
+        </span>
+        <div data-pulse-panel
+             class="hidden group-hover:block group-focus-within:block w-full sm:w-auto sm:min-w-[340px] sm:max-w-md sm:absolute sm:left-0 sm:top-full sm:mt-1.5 sm:z-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-lg p-3 text-xs space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+            <span class="font-bold">站 #3 短線鎖漲情緒週期對照</span>
+            <span class="font-mono text-[11px] text-slate-500 dark:text-slate-400">${escHtml(pulse.tradeDate || "最新")}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center font-mono">
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 px-2 py-1.5">
+              <div class="text-[10px] text-slate-500 dark:text-slate-400 font-sans">鎖板率</div>
+              <div class="font-bold">${escHtml(lockStr)}</div>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 px-2 py-1.5">
+              <div class="text-[10px] text-slate-500 dark:text-slate-400 font-sans">昨漲停均報</div>
+              <div class="font-bold ${prevRetCls}">${escHtml(prevRetStr)}</div>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 px-2 py-1.5">
+              <div class="text-[10px] text-slate-500 dark:text-slate-400 font-sans">主線模式</div>
+              <div class="font-semibold text-[11px] font-sans">${escHtml(mainlineTxt)}</div>
+            </div>
+          </div>
+          ${sectorHtml}
+          ${adviceHtml}
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
+            對照說明：可併讀本站「中長線多空狀態機」與站 #3「短線鎖漲情緒週期」${pulse.labRegimeZh ? `（同步狀態：${escHtml(pulse.labRegimeZh)}）` : ""}。
+          </div>
+        </div>
+      </div>
+    `.trim();
+  }
+
+  function renderMarketPulsePill(pulse) {
+    const slot = document.getElementById("marketPulseSlot");
+    if (!slot) return;
+    if (!pulse) {
+      slot.innerHTML = "";
+      slot.classList.add("hidden");
+      return;
+    }
+    slot.innerHTML = renderMarketPulsePillHtml(pulse);
+    slot.classList.remove("hidden");
+    const toggleBtn = slot.querySelector?.("[data-pulse-toggle]");
+    const panel = slot.querySelector?.("[data-pulse-panel]");
+    if (toggleBtn && panel) {
+      toggleBtn.addEventListener("click", () => {
+        const isOpen = toggleBtn.getAttribute("aria-expanded") === "true";
+        const nextOpen = !isOpen;
+        toggleBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+        toggleBtn.textContent = nextOpen ? "收合 ▴" : "明細 ▾";
+        if (nextOpen) {
+          panel.classList.remove("hidden");
+          panel.classList.add("block");
+        } else {
+          panel.classList.remove("block");
+          panel.classList.add("hidden");
+        }
+      });
+    }
+  }
+
+  async function fetchMarketPulseApi(fetchImpl = globalThis.fetch, timeoutMs = MACRO_PULSE_TIMEOUT_MS) {
+    if (typeof fetchImpl !== "function") return null;
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    let timer = null;
+    try {
+      const url = `${MACRO_PULSE_API_URL}?t=${Date.now()}`;
+      const fetchOpts = { cache: "no-store" };
+      if (ctrl) fetchOpts.signal = ctrl.signal;
+      const timeoutPromise = new Promise((_resolve, reject) => {
+        timer = setTimeout(() => {
+          if (ctrl) ctrl.abort();
+          reject(new Error("timeout"));
+        }, timeoutMs);
+      });
+      const resp = await Promise.race([
+        Promise.resolve().then(() => fetchImpl(url, fetchOpts)),
+        timeoutPromise,
+      ]);
+      if (!resp || !resp.ok) return null;
+      const data = await resp.json();
+      return normalizeMarketPulseApi(data);
+    } catch (_e) {
+      return null;
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
+  }
+
+  async function loadMarketPulseInBackground(fetchImpl) {
+    try {
+      const pulse = await fetchMarketPulseApi(fetchImpl);
+      state.marketPulse = pulse;
+      renderMarketPulsePill(pulse);
+      return pulse;
+    } catch (_e) {
+      state.marketPulse = null;
+      renderMarketPulsePill(null);
+      return null;
     }
   }
 
@@ -824,7 +1072,7 @@
     if (!yearlyList || !yearlyList.length) {
       const msg = loading
         ? "⏳ 載入逐年成績單中..."
-        : "待下一次 v5.3 回測重算後顯示歷史多年度逐年多空成績單";
+        : "待下一次 v5.4 回測重算後顯示歷史多年度逐年多空成績單";
       tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">${msg}</td></tr>`;
       return;
     }
@@ -1361,7 +1609,7 @@
   function renderRiskSensitivityHtml(list, loading = false) {
     const arr = Array.isArray(list) ? list : [];
     if (!arr.length) {
-      return `<div class="text-xs text-slate-400 py-4 text-center">${loading ? "⏳ 載入風控敏感度對照表中..." : "待下一次 v5.3 回測重算後顯示 7 組 T+60 長波段風控與精確 2× 滑價對照"}</div>`;
+      return `<div class="text-xs text-slate-400 py-4 text-center">${loading ? "⏳ 載入風控敏感度對照表中..." : "待下一次 v5.4 回測重算後顯示 7 組 T+60 長波段風控與精確 2× 滑價對照"}</div>`;
     }
     const { bestMddKey, bestSharpeKey } = analyzeRiskSensitivity(arr);
     const rowsHtml = arr.map((r) => {
@@ -1539,7 +1787,7 @@
     URL.revokeObjectURL(url);
   }
 
-  /* ---------------- 分頁 3：多策略混搭室（v5.3 19×19 相關性＋靜態／滾動 60 日風險平價 RP_rolling60） ---------------- */
+  /* ---------------- 分頁 3：多策略混搭室（v5.4 19×19 相關性＋靜態／滾動 60 日風險平價 RP_rolling60） ---------------- */
   function pearsonCorr(a, b) {
     const n = Math.min(a.length, b.length);
     if (n < 5) return 0;
@@ -2119,7 +2367,7 @@
       return;
     }
     if (state.sandboxLoaded && !sbIds) {
-      wrap.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400">目前股池為舊版格式（未含策略位元遮罩），待下次 v5.3 回測重算後啟用多策略交集疊加；仍可使用下方價量／籌碼條件。</span>`;
+      wrap.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400">目前股池為舊版格式（未含策略位元遮罩），待下次 v5.4 回測重算後啟用多策略交集疊加；仍可使用下方價量／籌碼條件。</span>`;
       return;
     }
     const selectable = sbIds
@@ -2764,11 +3012,20 @@
     });
 
     setTab("rank");
-    initData();
+    initData().finally(() => {
+      loadMarketPulseInBackground();
+    });
   });
 
   globalThis.__TW_LAB_TEST_API__ = {
     HORIZON_LIST,
+    MACRO_PULSE_API_URL,
+    MACRO_PULSE_TIMEOUT_MS,
+    escHtml,
+    normalizeMarketPulseApi,
+    renderMarketPulsePillHtml,
+    fetchMarketPulseApi,
+    loadMarketPulseInBackground,
     computeHistorySpanMeta,
     renderDynamicSpanLabels,
     renderYearlyStats,

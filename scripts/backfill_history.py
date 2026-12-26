@@ -21,7 +21,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.3"
+ENGINE_VERSION = "5.4"
 TZ_TW = timezone(timedelta(hours=8))
 ROOT_DIR = Path(__file__).resolve().parent.parent
 HISTORY_DIR = ROOT_DIR / "data" / "history"

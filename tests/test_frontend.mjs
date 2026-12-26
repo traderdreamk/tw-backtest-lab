@@ -32,7 +32,7 @@ function test(name, fn) {
   }
 }
 
-function loadAppTestApi() {
+function loadAppTestApi(customGetElementById = null) {
   const noop = () => {};
   const makeEl = () => ({
     className: "",
@@ -42,13 +42,15 @@ function loadAppTestApi() {
     checked: false,
     classList: { add: noop, remove: noop, contains: () => false },
     addEventListener: noop,
+    querySelector: () => null,
     querySelectorAll: () => [],
     getAttribute: () => "",
+    setAttribute: noop,
     getContext: () => ({}),
   });
   const doc = {
     documentElement: { classList: { add: noop, remove: noop, contains: () => true } },
-    getElementById: () => makeEl(),
+    getElementById: (id) => (customGetElementById ? (customGetElementById(id) || makeEl()) : makeEl()),
     addEventListener: noop,
     createElement: () => makeEl(),
     body: { appendChild: noop, removeChild: noop },
@@ -65,6 +67,9 @@ function loadAppTestApi() {
     Set,
     Map,
     URL,
+    AbortController,
+    setTimeout,
+    clearTimeout,
     Blob: class {},
     window: {},
     document: doc,
@@ -127,18 +132,18 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (v5.3)
-test("version 5.3 is synchronized across frontend, backend scripts, and workflows", () => {
-  assert.match(indexHtml, /v5\.3/);
-  assert.match(appJs, /v5\.3/);
-  assert.match(demoJs, /engine_version:\s*"5\.3"/);
-  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.3"/);
-  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.3"/);
-  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.3"/);
-  assert.match(backfillHistoryPy, /ENGINE_VERSION\s*=\s*"5\.3"/);
-  assert.match(backfillYml, /v5\.3/);
-  assert.match(dailyLabYml, /v5\.3/);
-  assert.match(backfillBrokersYml, /v5\.3/);
+// 4. 版本同步檢查 (v5.4)
+test("version 5.4 is synchronized across frontend, backend scripts, and workflows", () => {
+  assert.match(indexHtml, /v5\.4/);
+  assert.match(appJs, /v5\.4/);
+  assert.match(demoJs, /engine_version:\s*"5\.4"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.4"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.4"/);
+  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.4"/);
+  assert.match(backfillHistoryPy, /ENGINE_VERSION\s*=\s*"5\.4"/);
+  assert.match(backfillYml, /v5\.4/);
+  assert.match(dailyLabYml, /v5\.4/);
+  assert.match(backfillBrokersYml, /v5\.4/);
 });
 
 // 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
@@ -160,6 +165,11 @@ const api = loadAppTestApi();
 test("app.js exposes __TW_LAB_TEST_API__", () => {
   assert.ok(api, "__TW_LAB_TEST_API__ is missing");
   for (const fn of [
+    "escHtml",
+    "normalizeMarketPulseApi",
+    "renderMarketPulsePillHtml",
+    "fetchMarketPulseApi",
+    "loadMarketPulseInBackground",
     "calcAdjustedTradeRet",
     "calcLockStressMetrics",
     "getStratHorizonRes",
@@ -304,11 +314,11 @@ test("normalizeYearlyRow expands compact v4.4 tuple with yearly_benchmark", () =
   });
 });
 
-// 8. 離線 demo_bundle.js 完整性 (v5.3)
-test("demo_bundle.js matches v5.3 8-year 19-strategy schema with long-swing horizons, chip_squeeze_clean, 7-preset risk_sensitivity, compact_v51 sandbox, 19x19 correlation_matrix, and Track B sector/financials", () => {
+// 8. 離線 demo_bundle.js 完整性 (v5.4)
+test("demo_bundle.js matches v5.4 8-year 19-strategy schema with long-swing horizons, chip_squeeze_clean, 7-preset risk_sensitivity, compact_v51 sandbox, 19x19 correlation_matrix, and Track B sector/financials", () => {
   const win = loadDemoBundle();
   const a = win.DEMO_TRACK_A;
-  assert.equal(a.engine_version, "5.3");
+  assert.equal(a.engine_version, "5.4");
   assert.equal(a.span_years, 8.0);
   assert.equal(a.current_regime, "bear");
   assert.equal(a.strategies.length, 19);
@@ -323,7 +333,7 @@ test("demo_bundle.js matches v5.3 8-year 19-strategy schema with long-swing hori
   assert.ok(typeof a.strategies[0].risk_sensitivity[0].exact_2x_positive === "boolean");
   assert.ok("top5_pnl_share_pct" in a.strategies[0].risk_sensitivity[0]);
   assert.ok(typeof a.strategies[0].risk_sensitivity[0].high_top5_reliance === "boolean");
-  assert.equal(win.DEMO_SANDBOX.engine_version, "5.3");
+  assert.equal(win.DEMO_SANDBOX.engine_version, "5.4");
   assert.equal(win.DEMO_SANDBOX.schema, "compact_v51");
   assert.equal(win.DEMO_SANDBOX.strategy_ids.length, 19);
   assert.equal(win.DEMO_SANDBOX.date_regimes.length, win.DEMO_SANDBOX.dates.length);
@@ -356,7 +366,7 @@ test("demo_bundle.js matches v5.3 8-year 19-strategy schema with long-swing hori
   assert.ok(a.portfolio && a.portfolio.correlation_matrix && a.portfolio.annual_vol);
   assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 19);
   assert.ok(a.portfolio.dates.length >= 75, "DEMO_TRACK_A should have >=75 days for RP_rolling60");
-  assert.equal(win.DEMO_TRACK_B.engine_version, "5.3");
+  assert.equal(win.DEMO_TRACK_B.engine_version, "5.4");
   assert.ok(typeof win.DEMO_TRACK_B.brokers_no_etf[0].t5_win_rate === "number");
   assert.ok(win.DEMO_TRACK_B.limit_up_broker_compare.length === 3);
   assert.ok(win.DEMO_TRACK_B.derivatives_env && win.DEMO_TRACK_B.sbl_tracker);
@@ -752,6 +762,135 @@ test("renderRiskSensitivityHtml renders 7 T+60 presets, exact 2x CAGR, and high 
   assert.match(html, /最高夏普/);
 });
 
+// 14. v5.4 三站生態系合體（統一生態切換列、唯讀動能水溫膠囊、逾時靜默降級與 XSS 防護）
+test("v5.4 3-site ecosystem switcher bar and privacy redlines in index.html", () => {
+  assert.match(indexHtml, /aria-label="台股生態系切換"/);
+  assert.match(indexHtml, /id="ecosystemNav"[^>]*overflow-x-auto[^>]*whitespace-nowrap/);
+  assert.match(indexHtml, /<a\s+href="https:\/\/traderdreamk\.github\.io\/tw-stock-screener\/"[^>]*target="_blank"\s+rel="noopener noreferrer"[^>]*>[\s\S]*?📡 盤後選股[\s\S]*?<\/a>/);
+  assert.match(indexHtml, /<span\s+aria-current="page"[^>]*>[\s\S]*?🧪 回測實驗室[\s\S]*?<\/span>/);
+  assert.match(indexHtml, /<a\s+href="https:\/\/traderdreamk\.github\.io\/tw-macro-pulse\/"[^>]*target="_blank"\s+rel="noopener noreferrer"[^>]*>[\s\S]*?🌡️ 動能水溫與輪動[\s\S]*?<\/a>/);
+  assert.match(indexHtml, /id="marketPulseSlot"/);
+  assert.equal(/raw\.githubusercontent\.com/i.test(indexHtml), false, "index.html must not embed raw GitHub URLs directly");
+  assert.equal(/github\.com/i.test(indexHtml), false, "index.html must not contain github.com backend links");
+  assert.equal(/\/actions\b/i.test(indexHtml), false, "index.html must not contain /actions links");
+});
+
+test("normalizeMarketPulseApi strictly validates schema, enums, bear_override, and rejects invalid inputs", () => {
+  const full = api.normalizeMarketPulseApi({
+    trade_date: "2026-12-24",
+    temperature: 65.74,
+    temp_ema3: 64.72,
+    stage: "main_rally",
+    stage_label: "🔥 主升",
+    bear_override: true,
+    lab_regime: "bear",
+    lab_regime_zh: "空頭",
+    action_advice: "短打控倉",
+    sentiment: { lock_rate: 69.68, prev_lu_close_ret: 2.064, prev_lu_win_rate: 61.1, lu: 46, broken: 20 },
+    mainline: {
+      mode: "dual",
+      label: "⚖️ 雙軌輪動",
+      top3_sectors: [{ name: "電子零組件業", share_pct: 21.1 }, { name: "半導體業", share_pct: 11.6 }],
+    },
+  });
+  assert.ok(full);
+  assert.equal(full.tradeDate, "2026-12-24");
+  assert.equal(full.temperature, 65.7);
+  assert.equal(full.tempEma3, 64.7);
+  assert.equal(full.stageLabel, "🔥 主升");
+  assert.equal(full.bearOverride, true);
+  assert.equal(full.lockRate, 69.7);
+  assert.equal(full.prevLuCloseRet, 2.06);
+  assert.equal(full.mainlineMode, "dual");
+  assert.equal(full.mainlineLabel, "⚖️ 雙軌輪動");
+  assert.equal(full.top3Sectors.length, 2);
+
+  // Enum fallbacks, missing sentiment/mainline, and strict boolean bear_override check
+  const fb = api.normalizeMarketPulseApi({
+    temperature: 48.2,
+    stage: "main_rally",
+    bear_override: "true",
+    mainline: { mode: "fan" },
+  });
+  assert.ok(fb);
+  assert.equal(fb.stageLabel, "🔥 主升");
+  assert.equal(fb.mainlineLabel, "🌀 電風扇亂轉");
+  assert.equal(fb.bearOverride, false, "string 'true' must not trigger bearOverride");
+  assert.equal(fb.lockRate, null);
+  assert.equal(fb.prevLuCloseRet, null);
+
+  // Invalid / out-of-range inputs rejected
+  for (const bad of [
+    null,
+    undefined,
+    [],
+    {},
+    { temperature: -0.1 },
+    { temperature: 100.1 },
+    { temperature: "not-a-number" },
+    { temperature: true },
+    { temperature: Number.NaN },
+  ]) {
+    assert.equal(api.normalizeMarketPulseApi(bad), null, `expected null for ${JSON.stringify(bad)}`);
+  }
+});
+
+test("renderMarketPulsePillHtml renders key metrics, bear_override tag, and escapes XSS payloads", () => {
+  assert.equal(api.renderMarketPulsePillHtml(null), "");
+
+  const bearPulse = api.normalizeMarketPulseApi({
+    trade_date: "2026-12-24",
+    temperature: 65.7,
+    stage: "main_rally",
+    stage_label: "🔥 主升",
+    bear_override: true,
+    sentiment: { lock_rate: 69.7, prev_lu_close_ret: 2.06 },
+    mainline: { mode: "dual", label: "⚖️ 雙軌輪動" },
+  });
+  const htmlBear = api.renderMarketPulsePillHtml(bearPulse);
+  assert.match(htmlBear, /🌡️ 動能水溫/);
+  assert.match(htmlBear, /65\.7/);
+  assert.match(htmlBear, /🔥 主升/);
+  assert.match(htmlBear, /空頭反彈/);
+  assert.match(htmlBear, /鎖板率/);
+  assert.match(htmlBear, /69\.7%/);
+  assert.match(htmlBear, /昨漲停均報/);
+  assert.match(htmlBear, /\+2\.06%/);
+  assert.match(htmlBear, /主線模式/);
+  assert.match(htmlBear, /雙軌輪動/);
+  assert.match(htmlBear, /href="https:\/\/traderdreamk\.github\.io\/tw-macro-pulse\/"/);
+  assert.match(htmlBear, /target="_blank"\s+rel="noopener noreferrer"/);
+
+  const normalPulse = api.normalizeMarketPulseApi({
+    temperature: 32.1,
+    stage: "ice",
+    bear_override: false,
+  });
+  const htmlNormal = api.renderMarketPulsePillHtml(normalPulse);
+  assert.equal(htmlNormal.includes("空頭反彈"), false, "bear_override=false must not show 空頭反彈");
+
+  const xssPulse = api.normalizeMarketPulseApi({
+    trade_date: `2026'"><script>alert(1)</script>`,
+    temperature: 55.0,
+    stage: "startup",
+    stage_label: `<script>alert(1)</script>`,
+    bear_override: false,
+    mainline: {
+      mode: "dual",
+      label: `" onmouseover="alert(1)`,
+      top3_sectors: [{ name: `<img src=x onerror=alert(1)>`, share_pct: 20 }],
+    },
+    action_advice: `x' onclick='evil()`,
+  });
+  const htmlXss = api.renderMarketPulsePillHtml(xssPulse);
+  assert.equal(htmlXss.includes("<script>"), false, "stage_label script tag must be escaped");
+  assert.equal(htmlXss.includes("<img"), false, "sector img tag must be escaped");
+  assert.equal(htmlXss.includes('onmouseover="'), false, "double-quote attribute injection must be escaped");
+  assert.equal(htmlXss.includes("onclick='"), false, "single-quote attribute injection must be escaped");
+  assert.match(htmlXss, /&lt;script&gt;/);
+  assert.match(htmlXss, /&#39;/);
+});
+
 async function runAsyncTests() {
   async function asyncTest(name, fn) {
     try {
@@ -810,6 +949,106 @@ async function runAsyncTests() {
     );
     assert.equal(merged.total_ret_pct, 5.0);
     assert.equal(merged.recent_trades[0].code, "2330");
+  });
+
+  await asyncTest("fetchMarketPulseApi enforces 5000ms timeout, AbortController abort, and silent null fallback", async () => {
+    assert.equal(api.MACRO_PULSE_TIMEOUT_MS, 5000);
+    assert.equal(
+      api.MACRO_PULSE_API_URL,
+      "https://raw.githubusercontent.com/traderdreamk/tw-macro-pulse/main/data/api/market_pulse_api.json",
+    );
+
+    const seenUrls = [];
+    const okRes = await api.fetchMarketPulseApi(async (url, opts) => {
+      seenUrls.push(url);
+      assert.equal(opts.cache, "no-store");
+      assert.ok(opts.signal, "AbortController signal must be passed");
+      return {
+        ok: true,
+        json: async () => ({
+          temperature: 65.7,
+          stage: "main_rally",
+          stage_label: "🔥 主升",
+          bear_override: true,
+          sentiment: { lock_rate: 69.7, prev_lu_close_ret: 2.06 },
+          mainline: { mode: "dual", label: "⚖️ 雙軌輪動" },
+        }),
+      };
+    });
+    assert.ok(okRes);
+    assert.equal(okRes.temperature, 65.7);
+    assert.equal(okRes.bearOverride, true);
+    assert.ok(seenUrls[0].startsWith(api.MACRO_PULSE_API_URL));
+
+    // HTTP error, thrown network error, invalid JSON, malformed payload -> silent null
+    assert.equal(await api.fetchMarketPulseApi(async () => ({ ok: false, status: 500 })), null);
+    assert.equal(await api.fetchMarketPulseApi(async () => { throw new Error("network down"); }), null);
+    assert.equal(await api.fetchMarketPulseApi(async () => ({ ok: true, json: async () => { throw new SyntaxError("bad json"); } })), null);
+    assert.equal(await api.fetchMarketPulseApi(async () => ({ ok: true, json: async () => ({}) })), null);
+
+    // Timeout abort verification
+    let aborted = false;
+    const timedOut = await api.fetchMarketPulseApi((_url, opts) => new Promise((_resolve, reject) => {
+      opts.signal.addEventListener("abort", () => {
+        aborted = true;
+        reject(new Error("aborted"));
+      });
+    }), 20);
+    assert.equal(aborted, true, "AbortController signal must abort on timeout");
+    assert.equal(timedOut, null);
+  });
+
+  await asyncTest("loadMarketPulseInBackground mounts pill on success and silently hides slot on failure", async () => {
+    const makeClassList = (initial = []) => {
+      const s = new Set(initial);
+      return {
+        add: (...ks) => ks.forEach((k) => s.add(k)),
+        remove: (...ks) => ks.forEach((k) => s.delete(k)),
+        contains: (k) => s.has(k),
+      };
+    };
+    const panel = { classList: makeClassList(["hidden"]) };
+    const toggleAttrs = { "aria-expanded": "false" };
+    let clickHandler = null;
+    const toggleBtn = {
+      textContent: "明細 ▾",
+      getAttribute: (k) => toggleAttrs[k] || "",
+      setAttribute: (k, v) => { toggleAttrs[k] = v; },
+      addEventListener: (ev, fn) => { if (ev === "click") clickHandler = fn; },
+    };
+    const slot = {
+      innerHTML: "",
+      classList: makeClassList(["hidden"]),
+      querySelector: (sel) => (sel === "[data-pulse-toggle]" ? toggleBtn : (sel === "[data-pulse-panel]" ? panel : null)),
+    };
+    const isoApi = loadAppTestApi((id) => (id === "marketPulseSlot" ? slot : null));
+
+    const mounted = await isoApi.loadMarketPulseInBackground(async () => ({
+      ok: true,
+      json: async () => ({
+        temperature: 65.7,
+        stage: "main_rally",
+        stage_label: "🔥 主升",
+        bear_override: true,
+        sentiment: { lock_rate: 69.7, prev_lu_close_ret: 2.06 },
+        mainline: { mode: "dual", label: "⚖️ 雙軌輪動" },
+      }),
+    }));
+    assert.ok(mounted);
+    assert.equal(slot.classList.contains("hidden"), false);
+    assert.match(slot.innerHTML, /動能水溫/);
+    assert.match(slot.innerHTML, /空頭反彈/);
+    assert.ok(clickHandler, "toggle click handler must be wired");
+    clickHandler();
+    assert.equal(toggleAttrs["aria-expanded"], "true");
+    assert.equal(panel.classList.contains("hidden"), false);
+    assert.equal(panel.classList.contains("block"), true);
+
+    // Silent hide on failure
+    const failed = await isoApi.loadMarketPulseInBackground(async () => { throw new Error("offline"); });
+    assert.equal(failed, null);
+    assert.equal(slot.classList.contains("hidden"), true);
+    assert.equal(slot.innerHTML, "");
   });
 
   console.log(`\nFrontend tests finished: ${passed} passed.`);

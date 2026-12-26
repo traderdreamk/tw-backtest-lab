@@ -10,7 +10,7 @@
   - 全站繁體中文（台灣），嚴格遵守台股色票（**紅漲／賺／買超、綠跌／賠／賣超**）。
   - 保留 `index.html` 隱私標籤（`noindex, nofollow, noarchive, nosnippet`、`referrer="no-referrer"`）與 `robots.txt`（`Disallow: /`）。
   - 嚴禁使用原生瀏覽器彈窗 `alert()`、`confirm()`、`prompt()`。
-  - 頁面禁止放置連回本專案 GitHub 後台或 Actions 的連結（僅保留回到姊妹主站 `tw-stock-screener` 的連結）。
+  - 頁面禁止放置連回本專案 GitHub 後台或 Actions 的連結（僅允許連向生態系姊妹站 `tw-stock-screener` 與 `tw-macro-pulse`）。
   - 保留既有 `localStorage` 鍵名：`tw_lab_theme`。
 
 ## 2. 回測引擎核心會計紅線（`scripts/run_backtest.py`）
@@ -30,5 +30,5 @@
 1. `python3 -m py_compile scripts/*.py tests/*.py`
 2. `python3 -m unittest discover -s tests -v`（目前基準 76 項，新功能須同步補齊回歸測試）
 3. `node --check assets/app.js`
-4. `node tests/test_frontend.mjs`（目前基準 44 項；前端 DOM ID 完整性、無重複 ID、無違規彈窗、隱私標籤、懶載入與核心計算測試）
+4. `node tests/test_frontend.mjs`（目前基準 49 項；前端 DOM ID 完整性、無重複 ID、無違規彈窗、隱私標籤、三站生態切換連結、跨站 API 正規化／靜默降級／XSS 防護、懶載入與核心計算測試）
 5. 同步更新版本號至：`index.html`、`assets/app.js`、`assets/demo_bundle.js`、`scripts/run_backtest.py`、`scripts/sync_archive.py`、`scripts/fetch_corp_actions.py`、`scripts/backfill_history.py`、3 支 `.github/workflows/*.yml` 與 `PROJECT_MEMORY.md`。

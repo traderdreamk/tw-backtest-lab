@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
-  <title>台股籌碼與分點回測實驗室 v5.3｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v5.4｜TW Chip &amp; Broker Backtest Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -34,17 +34,43 @@
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200">
 
-  <!-- 頂部導覽列 -->
+  <!-- 頂部統一生態鏈 3 站切換列 ＋ 導覽列 -->
   <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="border-b border-slate-200/70 dark:border-slate-800/70 bg-slate-100/80 dark:bg-slate-950/70">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2">
+        <nav id="ecosystemNav" aria-label="台股生態系切換" class="flex items-center gap-1.5 min-w-0 overflow-x-auto scroll-thin whitespace-nowrap text-[11px] sm:text-xs">
+          <a href="https://traderdreamk.github.io/tw-stock-screener/"
+             target="_blank" rel="noopener noreferrer"
+             class="px-2.5 py-1 rounded-full border border-slate-300/70 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium transition shrink-0">
+            📡 盤後選股
+          </a>
+          <span aria-current="page"
+                class="px-2.5 py-1 rounded-full bg-rose-600 text-white font-semibold shadow-sm shrink-0">
+            🧪 回測實驗室
+          </span>
+          <a href="https://traderdreamk.github.io/tw-macro-pulse/"
+             target="_blank" rel="noopener noreferrer"
+             class="px-2.5 py-1 rounded-full border border-slate-300/70 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium transition shrink-0">
+            🌡️ 動能水溫與輪動
+          </a>
+        </nav>
+        <button id="themeToggle" type="button"
+                class="shrink-0 text-xs sm:text-sm px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-300/70 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition font-medium whitespace-nowrap"
+                aria-label="切換深淺色主題">
+          <span id="themeIcon">☀️ 淺色</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 text-white font-bold flex items-center justify-center shadow-sm text-sm">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 text-white font-bold flex items-center justify-center shadow-sm text-sm shrink-0">
           LAB
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex flex-wrap items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v5.3 法人自營量化研究站</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300">v5.4 法人自營量化研究站</span>
             <span id="headerSpanBadge" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300">歷史多年度</span>
           </h1>
           <p class="text-xs text-slate-500 dark:text-slate-400">
@@ -52,30 +78,18 @@
           </p>
         </div>
       </div>
-
-      <div class="flex items-center gap-2 sm:gap-3">
-        <a href="https://traderdreamk.github.io/tw-stock-screener/"
-           target="_blank" rel="noopener noreferrer"
-           class="text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition font-medium">
-          回到盤後選股主站 ↗
-        </a>
-        <button id="themeToggle" type="button"
-                class="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition font-medium"
-                aria-label="切換深淺色主題">
-          <span id="themeIcon">☀️ 淺色</span>
-        </button>
-      </div>
     </div>
   </header>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
 
-    <!-- 狀態列 ＋ 2 年歷史自動回補進度條 -->
+    <!-- 狀態列 ＋ 站 #3 短線動能水溫膠囊 ＋ 歷史自動回補進度條 -->
     <div id="statusBanner" class="rounded-2xl border px-4 py-3.5 text-xs sm:text-sm space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div id="statusText" class="flex items-center gap-2"></div>
         <div id="statusMeta" class="font-mono text-xs opacity-80"></div>
       </div>
+      <div id="marketPulseSlot" class="hidden pt-0.5"></div>
       <div id="healthProgressWrap" class="space-y-1"></div>
     </div>
 
@@ -627,7 +641,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v5.3 法人自營交易室級量化研究站升級至 <strong>19 組策略（新增長波段 T+40/60/90 與研究候選「籌碼集中純淨版 chip_squeeze_clean」，含原生 <span id="footerSpanLabel">歷史多年度</span>零前視 RS Rating 1–99、2 組 RS 強勢策略與 3 組多因子波段策略）</strong>，全面導入年化夏普值（無風險利率 1.5%）、Sortino、Calmar、最長水下天數、多空狀態機歸因、固定日曆 OOS 檢定（IS ≤ 2024 / OOS ≥ 2025）、<strong>Benjamini-Hochberg FDR 多重檢定校正</strong>、5 日均成交額 2% 胃納量估算、<strong>ex_top5 前 5 大獲利個股集中度警示與精確 2× 滑價重跑</strong>、<strong>基金級「年 × 月」損益日曆熱力圖與 T+60 長波段 7 組風控敏感度對照表（含無 +15% 封頂寬幅移動停利）</strong>，並提供 19×19 策略相關性熱力圖、<strong>滾動 60 日風險平價（RP_rolling60，零前視）</strong>與 90 天沙盒多條件 AND 疊加篩選；軌道 B 同步升級近月產業族群籌碼歸因、零成本承接主站 v7.8 季財報 6 欄（<code>finPeriod</code> / <code>epsYtd</code> / 三率 / <code>threeRatesUp</code>）、分點 T+5 勝率與超額 Alpha、大盤微台／期貨衍生品趨勢與借券日累積追蹤；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，日 K 無法完全還原盤中逐筆成交順序，且 <strong>7-10-5 發動日模式（T 日收盤進場）若套用於須待 15:00 後才公布三大法人／當沖／融資之策略，屬含盤後籌碼前視之理論上限（實戰評估請以 T+1 開盤口徑為主）</strong>；樣本數低於 30 筆（半凱利低於 100 筆）或 FDR 未達顯著之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v5.4 三站生態系合體升級導入<strong>統一生態鏈 3 站切換列</strong>（盤後選股／回測實驗室／動能水溫與輪動）並背景非同步唯讀掛載第 3 站 <strong>短線動能水溫膠囊</strong>（便於對照本站中長線多空狀態機與短線鎖漲情緒週期，離線或逾時靜默隱藏不阻擋載入）；並延續法人自營交易室級 <strong>19 組策略（含長波段 T+40/60/90 與研究候選「籌碼集中純淨版 chip_squeeze_clean」，含原生 <span id="footerSpanLabel">歷史多年度</span>零前視 RS Rating 1–99、2 組 RS 強勢策略與 3 組多因子波段策略）</strong>，全面導入年化夏普值（無風險利率 1.5%）、Sortino、Calmar、最長水下天數、多空狀態機歸因、固定日曆 OOS 檢定（IS ≤ 2024 / OOS ≥ 2025）、<strong>Benjamini-Hochberg FDR 多重檢定校正</strong>、5 日均成交額 2% 胃納量估算、<strong>ex_top5 前 5 大獲利個股集中度警示與精確 2× 滑價重跑</strong>、<strong>基金級「年 × 月」損益日曆熱力圖與 T+60 長波段 7 組風控敏感度對照表（含無 +15% 封頂寬幅移動停利）</strong>，並提供 19×19 策略相關性熱力圖、<strong>滾動 60 日風險平價（RP_rolling60，零前視）</strong>與 90 天沙盒多條件 AND 疊加篩選；軌道 B 同步升級近月產業族群籌碼歸因、零成本承接主站 v7.8 季財報 6 欄（<code>finPeriod</code> / <code>epsYtd</code> / 三率 / <code>threeRatesUp</code>）、分點 T+5 勝率與超額 Alpha、大盤微台／期貨衍生品趨勢與借券日累積追蹤；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，日 K 無法完全還原盤中逐筆成交順序，且 <strong>7-10-5 發動日模式（T 日收盤進場）若套用於須待 15:00 後才公布三大法人／當沖／融資之策略，屬含盤後籌碼前視之理論上限（實戰評估請以 T+1 開盤口徑為主）</strong>；樣本數低於 30 筆（半凱利低於 100 筆）或 FDR 未達顯著之統計結果僅供觀察參考。
     </footer>
   </main>
 

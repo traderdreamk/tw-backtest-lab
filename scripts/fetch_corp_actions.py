@@ -28,7 +28,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.3"
+ENGINE_VERSION = "5.4"
 SCHEMA_VERSION = "1.0"
 DEFAULT_START_YEAR = 2019
 

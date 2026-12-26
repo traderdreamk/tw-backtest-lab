@@ -5,7 +5,8 @@
 
 ## 1. 專案定位與架構
 - **名稱**：台股籌碼與分點回測實驗室（TW Chip & Broker Backtest Lab）
-- **姊妹主站**：`traderdreamk/tw-stock-screener`（負責每日盤後看盤與選股）
+- **姊妹主站**：`traderdreamk/tw-stock-screener`（站 #1，負責每日盤後看盤與選股）
+- **姊妹戰情室**：`traderdreamk/tw-macro-pulse`（站 #3，負責短線鎖漲動能水溫、資金輪動 RRG 與 VIP 倒貨追蹤）
 - **本專案職責**（100% 免費架構：Python + GitHub Actions + GitHub Pages 純靜態網頁）：
   - **軌道 A（8 年期歷史回測 2019–2026、三口徑動態淨值帳本與自營級量化研究）**：自動衝刺回補自 `2019-01-01` 疫情前起算之 8 年（涵蓋 2019、2020 疫情崩盤、2021 爆量、2022 升息空頭～2026，目標約 1,940 交易日；前端與 API 皆動態顯示實際年數 `span_years`）上市櫃日 K、三大法人、融資融券與當沖比，並內建**缺漏／殘缺日自動自癒重抓**與**官方 8 年除權息／減資精準還原**；執行 **19 組寫實策略 × 8 持有期（`T+1/3/5/10/20/40/60/90`）＝ 2,736 組合**（6 組主站動能 ＋ 8 組籌碼波段 ＋ 2 組零前視 RS 強勢策略：`rs_leader_breakout`、`rs_pullback_inst` ＋ 3 組多因子波段策略：`rs_trust_combo`、`rs_chip_clean`、`chip_squeeze_clean`），同步計算「**100 萬整張**」、「**1,000 萬整張（含單筆 ≤ 3% 日成交額衝擊上限）**」與「**零股等額研究（1 元低消、無高價股偏誤）**」三口徑，全數採**動態淨值等權重（`open_mtm_equity / max_pos`）**，內建流動性過濾（日成交額 ≥ 2,000 萬、股價 ≥ 10 元）、同日名額與 T+0 交割資金凍結、一字跌停延後出場、MTM 全口徑統一指標（CAGR、Sharpe、Sortino、Calmar、MDD、最長水下天數、連敗、曝險、換手率、月度報酬、損益歸因與期末未平倉清單）、IS/OOS 樣本外檢定（`<= 2024-12-31` vs `>= 2025-01-01`）、Benjamini-Hochberg FDR 多重檢定校正分級、多空狀態機歸因、資金胃納量估算、**前 5 大獲利個股集中度（`ex_top5_stats`）與精確 `2×` 滑價完整重跑**、19×19 相關係數矩陣與**靜態／滾動 60 日風險平價（`RP_rolling60`，零前視）**投組配置器、基金級「年 × 月」損益日曆熱力圖、**T+60 長波段 7 組風控參數敏感度矩陣**（含無 `+15%` 封頂寬幅移動停利 `-15%/-8%`、`-20%/-10%` 與無封頂固定 `-7%`、Wilder ATR14 動態停損），以及真 90 日 `compact_v51` 多條件 AND 疊加沙盒。
   - **軌道 B（動態 27+ VIP 分點歷史回補、超額 Alpha、產業歸因、衍生品、借券與主站 v7.8 季財報 6 欄日累積）**：**唯讀**同步主站冷備份（含大盤期權衍生品環境與 `stock_meta` 進階欄位）與每週集保（TDCC），並搭配每日單次唯讀 `GET` 讀取主站 `data/stocks.json`（+0 額外請求）同步累積借券與主站 `v7.8` 季財報 6 欄（`finPeriod`/`epsYtd`/`grossMargin`/`opMargin`/`netMargin`/`threeRatesUp`）；新增近月**產業族群籌碼歸因（`sector_attribution`）**，分點 DNA 維持**扣除同期大盤基準之超額 Alpha（`t5_alpha_pct`）與打敗大盤勝率（`beat_market_rate`）**，須同時滿足獨立交易天數 ≥ 30 天與樣本 ≥ 30 筆才解鎖自動評級，並產出雙向生態系唯讀 API `data/api/broker_dna_api.json` 與 `data/api/strategy_scorecard_api.json`。
@@ -122,3 +123,8 @@
   - **模組三（零前視 `RP_rolling60`）**：混搭室新增 `滾動 60 日風險平價（RP_rolling60，零前視）`，交易日 `t` 僅使用 `t-60..t-1` 已實現日報酬標準差倒數正規化配權（前 60 日等權熱身），UI 顯示相對等權重之 MDD 降幅與 Sharpe 比較。
   - **模組四（索引瘦身、API 向下相容、平行加速與測試擴充）**：`wf_verdict` 與緊湊 `yearly_stats` 移入 `details/<sid>.json`，`INDEX_KPI_KEYS` 精簡維持 `summary_index.json` `< 2.0 MB` raw / `< 300 KB` gzip；`strategy_scorecard_api.json` 維持 `< 50 KB`（100% 向下相容主站 `v7.8`）；`run_backtest.py` 支援 POSIX `fork` 多進程 `--workers` 加速；版本同步至 `v5.3`。
   - 自動化測試擴充至 **Python 76 項 ＋ 前端 44 項全數通過**。
+- **v5.4（2026-12-26）**：**三站生態系合體升級（純前端改動，不動 `data/` 與 `scripts/` 回測邏輯）**
+  - **統一生態鏈 3 站切換列**：頂部導覽列升級為與 `tw-macro-pulse` 一致之雙主題、手機可橫向滑動膠囊列（`📡 盤後選股`、`🧪 回測實驗室` 高亮、`🌡️ 動能水溫與輪動`），嚴格禁止連向 GitHub Repo 或 Actions 後台。
+  - **非同步唯讀短線動能水溫膠囊**：主回測資料載入完成後背景讀取 `tw-macro-pulse` 公開 `market_pulse_api.json`（`5000ms` `AbortController` 逾時、`normalizeMarketPulseApi()` 嚴格正規化、`escHtml()` XSS 防護、失敗／逾時／離線靜默隱藏），於首頁狀態列插入可點擊膠囊顯示 `🌡️ 動能水溫 XX.X · 階段標籤`（`bear_override === true` 加註 `空頭反彈`），支援滑過／點擊展開 `鎖板率 / 昨漲停均報 / 主線模式`，方便對照中長線多空狀態機與短線鎖漲情緒週期。
+  - **治理紅線與測試同步**：更新 `AGENTS.md` 允許生態系姊妹站連結（`tw-stock-screener`、`tw-macro-pulse`），保留 `tw_lab_theme` 鍵名與 `0 元/月` 純靜態架構；版本字串同步至 `v5.4`（`scripts/` 僅單行更新 `ENGINE_VERSION` 以通過版本同步檢查，零邏輯改動）。
+  - 自動化測試擴充至 **Python 76 項 ＋ 前端 49 項全數通過**。

@@ -53,7 +53,7 @@ jobs:
       - name: 安裝套件
         run: pip install -r requirements.txt
 
-      - name: 執行 v5.3 核心回測、資料邏輯與前端自動化測試
+      - name: 執行 v5.4 核心回測、資料邏輯與前端自動化測試
         run: |
           python -m py_compile scripts/*.py tests/*.py
           python -m unittest discover -s tests -v
@@ -125,7 +125,7 @@ jobs:
             python scripts/fetch_corp_actions.py --start-year 2019 --incremental
           fi
 
-      - name: 重新計算 v5.3 精準還原 19 策略回測與拆分報表
+      - name: 重新計算 v5.4 精準還原 19 策略回測與拆分報表
         if: steps.bf.outputs.added != '0' || steps.dt_patch.outputs.patched != '0' || steps.corp_check.outputs.mode == 'full' || hashFiles('data/results/summary_index.json') == '' || hashFiles('data/api/strategy_scorecard_api.json') == ''
         run: python scripts/run_backtest.py
 
@@ -140,7 +140,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "已達 2019–2026 8 年目標區間且上櫃當沖已補滿（自動煞車）"
           else
-            git commit -m "data: 軌道A回補自癒 (+${{ steps.bf.outputs.added }}天/補當沖${{ steps.dt_patch.outputs.patched }}天) 並更新 v5.3 報表"
+            git commit -m "data: 軌道A回補自癒 (+${{ steps.bf.outputs.added }}天/補當沖${{ steps.dt_patch.outputs.patched }}天) 並更新 v5.4 報表"
             for i in 1 2 3; do
               git pull --rebase --autostash origin main
               git push && exit 0

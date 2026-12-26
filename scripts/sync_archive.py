@@ -24,7 +24,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.3"
+ENGINE_VERSION = "5.4"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
