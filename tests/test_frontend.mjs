@@ -132,10 +132,10 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (v5.4)
-test("version 5.4 is synchronized across frontend, backend scripts, and workflows", () => {
-  assert.match(indexHtml, /v5\.4/);
-  assert.match(appJs, /v5\.4/);
+// 4. 版本同步檢查 (前端 v5.5 純前端微升級；後端引擎維持 v5.4)
+test("frontend version v5.5 is synchronized while backend scripts/workflows remain v5.4", () => {
+  assert.match(indexHtml, /v5\.5/);
+  assert.match(appJs, /v5\.5/);
   assert.match(demoJs, /engine_version:\s*"5\.4"/);
   assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.4"/);
   assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.4"/);
@@ -762,17 +762,147 @@ test("renderRiskSensitivityHtml renders 7 T+60 presets, exact 2x CAGR, and high 
   assert.match(html, /最高夏普/);
 });
 
-// 14. v5.4 三站生態系合體（統一生態切換列、唯讀動能水溫膠囊、逾時靜默降級與 XSS 防護）
-test("v5.4 3-site ecosystem switcher bar and privacy redlines in index.html", () => {
+// 14. v5.5 四站生態系合體（統一生態切換列、唯讀動能水溫膠囊 v2.0、基本面 API v2.0、逾時靜默降級與 XSS 防護）
+test("v5.5 4-site ecosystem switcher bar and privacy redlines in index.html", () => {
   assert.match(indexHtml, /aria-label="台股生態系切換"/);
   assert.match(indexHtml, /id="ecosystemNav"[^>]*overflow-x-auto[^>]*whitespace-nowrap/);
   assert.match(indexHtml, /<a\s+href="https:\/\/traderdreamk\.github\.io\/tw-stock-screener\/"[^>]*target="_blank"\s+rel="noopener noreferrer"[^>]*>[\s\S]*?📡 盤後選股[\s\S]*?<\/a>/);
   assert.match(indexHtml, /<span\s+aria-current="page"[^>]*>[\s\S]*?🧪 回測實驗室[\s\S]*?<\/span>/);
   assert.match(indexHtml, /<a\s+href="https:\/\/traderdreamk\.github\.io\/tw-macro-pulse\/"[^>]*target="_blank"\s+rel="noopener noreferrer"[^>]*>[\s\S]*?🌡️ 動能水溫與輪動[\s\S]*?<\/a>/);
+  assert.match(indexHtml, /<a\s+href="https:\/\/traderdreamk\.github\.io\/tw-fundamental-lab\/"[^>]*target="_blank"\s+rel="noopener noreferrer"[^>]*>[\s\S]*?📊 白話基本面[\s\S]*?<\/a>/);
+  assert.match(indexHtml, /四站生態/);
   assert.match(indexHtml, /id="marketPulseSlot"/);
   assert.equal(/raw\.githubusercontent\.com/i.test(indexHtml), false, "index.html must not embed raw GitHub URLs directly");
   assert.equal(/github\.com/i.test(indexHtml), false, "index.html must not contain github.com backend links");
   assert.equal(/\/actions\b/i.test(indexHtml), false, "index.html must not contain /actions links");
+});
+
+test("v5.5 Pulse v2.0 margin_maint_ratio, high_board_nuke, and vip.dt_pure_overnight_yi normalize and render gracefully", () => {
+  const v2 = api.normalizeMarketPulseApi({
+    trade_date: "2026-12-26",
+    temperature: 42.5,
+    stage: "startup",
+    bear_override: false,
+    sentiment: { lock_rate: 55.2, prev_lu_close_ret: 0.8 },
+    mainline: { mode: "dual" },
+    margin_maint_ratio: { twse: 138.2, otc: 134.9, all: 137.4, valid_days: 120, pctile: 6 },
+    high_board_nuke: { today_base: 12, today_nuke_cnt: 3, alert: true, avg20_nuke_rate: 9.5 },
+    vip: { dt_pure_overnight_yi: -8.45 },
+  });
+  assert.ok(v2);
+  assert.equal(v2.marginMaintRatio.all, 137.4);
+  assert.equal(v2.marginMaintRatio.pctile, 6);
+  assert.equal(v2.highBoardNuke.todayNukeCnt, 3);
+  assert.equal(v2.highBoardNuke.alert, true);
+  assert.equal(v2.dtPureOvernightYi, -8.45);
+
+  const htmlAlert = api.renderMarketPulsePillHtml(v2);
+  assert.match(htmlAlert, /維持率 137\.4% \(P6\)/);
+  assert.match(htmlAlert, /bg-rose-500\/20/, "all < 140 must render red alert pill");
+  assert.match(htmlAlert, /💣 高標核按鈕 3檔/);
+  assert.match(htmlAlert, /純 14 家隔日沖留倉/);
+  assert.match(htmlAlert, /-8\.45 億/);
+
+  // Non-alert margin >= 140 and missing v2.0 fields hide cleanly
+  const v1 = api.normalizeMarketPulseApi({
+    temperature: 50,
+    stage: "startup",
+    margin_maint_ratio: { all: 162.5, pctile: 60 },
+    high_board_nuke: { today_base: 10, today_nuke_cnt: 0, alert: false },
+  });
+  const htmlNormal = api.renderMarketPulsePillHtml(v1);
+  assert.match(htmlNormal, /維持率 162\.5% \(P60\)/);
+  assert.equal(htmlNormal.includes("高標核按鈕"), false, "zero nuke count and alert=false must hide nuke badge");
+  assert.equal(htmlNormal.includes("純 14 家隔日沖留倉"), false);
+  const htmlMinimal = api.renderMarketPulsePillHtml(api.normalizeMarketPulseApi({ temperature: 30, stage: "ice" }));
+  assert.equal(htmlMinimal.includes("維持率"), false);
+  assert.equal(htmlMinimal.includes("高標核按鈕"), false);
+});
+
+test("v5.5 decodeFundamentalEntry decodes full 5-column bitmask accurately", () => {
+  // vm=12 -> verdict=1 (🔥真業績), ruler=2 (PSR); vp=78; rm=1+4+16=21; ry=35
+  // fl: db=3 (🚨塞貨), hasCb=4, hasSpo=8, seps=1<<4=16 (🚀自結優), seas=2<<6=128 (📉旺季不旺) -> 3+4+8+16+128=159
+  const d = api.decodeFundamentalEntry([12, 78, 21, 35, 159]);
+  assert.ok(d);
+  assert.equal(d.verdictCode, 1);
+  assert.equal(d.verdict, "🔥真業績");
+  assert.equal(d.ruler, "PSR");
+  assert.equal(d.vp, 78);
+  assert.equal(d.rm, 21);
+  assert.deepEqual([...d.redFlags], ["現金流", "高設質", "財務壓力"]);
+  assert.equal(d.ry, 35);
+  assert.equal(d.db, 3);
+  assert.equal(d.dbLabel, "🚨塞貨");
+  assert.equal(d.hasCb, true);
+  assert.equal(d.hasSpo, true);
+  assert.equal(d.seps, 1);
+  assert.equal(d.sepsLabel, "🚀自結優");
+  assert.equal(d.seas, 2);
+  assert.equal(d.seasLabel, "📉旺季不旺");
+
+  // Verdict 5 (💨空氣局), PB ruler (51), red flags 2+8=10, db=1 (📦真接單), seps=3 (🚨自結雷), seas=1 (⚡超季節)
+  const d2 = api.decodeFundamentalEntry([51, 95, 10, -12, 1 | (3 << 4) | (1 << 6)]);
+  assert.equal(d2.verdict, "💨空氣局");
+  assert.equal(d2.ruler, "PB");
+  assert.deepEqual([...d2.redFlags], ["本業純度", "內部人賣股"]);
+  assert.equal(d2.dbLabel, "📦真接單");
+  assert.equal(d2.sepsLabel, "🚨自結雷");
+  assert.equal(d2.seasLabel, "⚡超季節");
+});
+
+test("v5.5 decodeFundamentalEntry supports 4-column backward compatibility and rejects invalid rows", () => {
+  const legacy4 = api.decodeFundamentalEntry([30, null, 0, null]);
+  assert.ok(legacy4);
+  assert.equal(legacy4.verdict, "⚖️穩健");
+  assert.equal(legacy4.ruler, "PE");
+  assert.equal(legacy4.vp, null);
+  assert.equal(legacy4.rm, 0);
+  assert.deepEqual([...legacy4.redFlags], []);
+  assert.equal(legacy4.ry, null);
+  assert.equal(legacy4.fl, 0);
+  assert.equal(legacy4.db, 0);
+  assert.equal(legacy4.hasCb, false);
+  assert.equal(legacy4.hasSpo, false);
+  assert.equal(legacy4.seps, 0);
+  assert.equal(legacy4.seas, 0);
+
+  for (const bad of [null, undefined, {}, [], [10, 50, 0], ["bad", 50, 0, 10], [-1, 50, 0, 10]]) {
+    assert.equal(api.decodeFundamentalEntry(bad), null);
+  }
+});
+
+test("v5.5 renderFundamentalBadgeHtml renders links, warning icons, tooltip, and escapes safely", () => {
+  const norm = api.normalizeFundamentalApi({
+    schema_version: 2,
+    rev_ym: "2026-11",
+    fin_period: "2026Q3",
+    s: {
+      "2330": [10, 62, 0, 28, 1 | 4],
+      "9999": [52, 94, 5, -18, 3 | 8 | (3 << 4)],
+    },
+  });
+  assert.ok(norm);
+  assert.equal(norm.count, 2);
+
+  const cleanHtml = api.renderFundamentalBadgeHtml("2330", norm);
+  assert.match(cleanHtml, /href="https:\/\/traderdreamk\.github\.io\/tw-fundamental-lab\/\?code=2330"/);
+  assert.match(cleanHtml, /target="_blank"\s+rel="noopener noreferrer"/);
+  assert.match(cleanHtml, /🔥真業績/);
+  assert.equal(cleanHtml.includes("🔴"), false);
+  assert.equal(cleanHtml.includes("📢"), false);
+  assert.match(cleanHtml, /PE P62/);
+  assert.match(cleanHtml, /🎫CB/);
+
+  const warnHtml = api.renderFundamentalBadgeHtml("9999", norm);
+  assert.match(warnHtml, /💨空氣局/);
+  assert.match(warnHtml, /🔴/);
+  assert.match(warnHtml, /📢/);
+  assert.match(warnHtml, /🚨塞貨/);
+  assert.match(warnHtml, /🚨自結雷/);
+  assert.match(warnHtml, /現金流\/高設質/);
+
+  assert.equal(api.renderFundamentalBadgeHtml("0000", norm), "");
+  assert.equal(api.renderFundamentalBadgeHtml("2330", null), "");
 });
 
 test("normalizeMarketPulseApi strictly validates schema, enums, bear_override, and rejects invalid inputs", () => {
@@ -1049,6 +1179,42 @@ async function runAsyncTests() {
     assert.equal(failed, null);
     assert.equal(slot.classList.contains("hidden"), true);
     assert.equal(slot.innerHTML, "");
+  });
+
+  await asyncTest("fetchFundamentalApi enforces timeout, AbortController abort, and silent null fallback", async () => {
+    assert.equal(
+      api.FUNDAMENTAL_API_URL,
+      "https://raw.githubusercontent.com/traderdreamk/tw-fundamental-lab/main/data/api/fundamental_api.json",
+    );
+    const okRes = await api.fetchFundamentalApi(async (url, opts) => {
+      assert.ok(url.startsWith(api.FUNDAMENTAL_API_URL));
+      assert.equal(opts.cache, "no-store");
+      assert.ok(opts.signal);
+      return {
+        ok: true,
+        json: async () => ({
+          schema_version: 2,
+          rev_ym: "2026-11",
+          fin_period: "2026Q3",
+          s: { "2330": [10, 55, 0, 22, 1] },
+        }),
+      };
+    });
+    assert.ok(okRes);
+    assert.equal(okRes.s["2330"].verdict, "🔥真業績");
+
+    assert.equal(await api.fetchFundamentalApi(async () => ({ ok: false, status: 404 })), null);
+    assert.equal(await api.fetchFundamentalApi(async () => { throw new Error("offline"); }), null);
+
+    let aborted = false;
+    const timedOut = await api.fetchFundamentalApi((_url, opts) => new Promise((_resolve, reject) => {
+      opts.signal.addEventListener("abort", () => {
+        aborted = true;
+        reject(new Error("aborted"));
+      });
+    }), 20);
+    assert.equal(aborted, true);
+    assert.equal(timedOut, null);
   });
 
   console.log(`\nFrontend tests finished: ${passed} passed.`);
