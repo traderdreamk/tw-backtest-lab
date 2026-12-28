@@ -2,7 +2,7 @@
   "engine_version": "5.4",
   "data_version": "2.0",
   "broker_scope_note": "每日公開買賣超前 15 名",
-  "generated_at": "2026-12-28 15:53",
+  "generated_at": "2026-12-28 18:30",
   "sync_ok": true,
   "days_count": 54,
   "archive_days_count": 14,
@@ -4451,187 +4451,25 @@
     }
   },
   "sbl_tracker": {
-    "days_count": 3,
+    "days_count": 4,
     "date_range": [
       "2026-12-22",
-      "2026-12-24"
+      "2026-12-28"
     ],
-    "latest_date": "2026-12-24",
-    "latest_stocks_count": 2325,
-    "total_samples": 6954,
+    "latest_date": "2026-12-28",
+    "latest_stocks_count": 1952,
+    "total_samples": 8906,
     "unlock_target_days": 20,
     "ready": false,
-    "fin_days_count": 2,
-    "fin_covered_stocks": 1955,
+    "fin_days_count": 3,
+    "fin_covered_stocks": 1952,
     "fin_latest_period": "2026 Q1–Q3 累計",
     "fin_periods": [
       "2026 Q1–Q3 累計"
     ],
     "three_rates_up_count": 0,
-    "top_sbl_increase": [
-      {
-        "code": "00685L",
-        "name": "群益臺灣加權正2",
-        "sbl_balance": 775553,
-        "sbl_chg": 7456,
-        "sbl_sell": 7457,
-        "sbl_return": 1
-      },
-      {
-        "code": "00406A",
-        "name": "主動中信台灣收益",
-        "sbl_balance": 506389,
-        "sbl_chg": 5505,
-        "sbl_sell": 5505,
-        "sbl_return": 0
-      },
-      {
-        "code": "1802",
-        "name": "台玻",
-        "sbl_balance": 65430,
-        "sbl_chg": 1978,
-        "sbl_sell": 1981,
-        "sbl_return": 3
-      },
-      {
-        "code": "2409",
-        "name": "友達",
-        "sbl_balance": 754405,
-        "sbl_chg": 1300,
-        "sbl_sell": 1300,
-        "sbl_return": 0
-      },
-      {
-        "code": "2303",
-        "name": "聯電",
-        "sbl_balance": 155816,
-        "sbl_chg": 1161,
-        "sbl_sell": 1161,
-        "sbl_return": 0
-      },
-      {
-        "code": "6770",
-        "name": "力積電",
-        "sbl_balance": 284416,
-        "sbl_chg": 1089,
-        "sbl_sell": 1234,
-        "sbl_return": 145
-      },
-      {
-        "code": "009828",
-        "name": "中信台日韓PCB",
-        "sbl_balance": 29709,
-        "sbl_chg": 1051,
-        "sbl_sell": 1051,
-        "sbl_return": 0
-      },
-      {
-        "code": "00985B",
-        "name": "群益ESG投等債0-5",
-        "sbl_balance": 6731,
-        "sbl_chg": 1048,
-        "sbl_sell": 1048,
-        "sbl_return": 0
-      },
-      {
-        "code": "2313",
-        "name": "華通",
-        "sbl_balance": 78883,
-        "sbl_chg": 924,
-        "sbl_sell": 924,
-        "sbl_return": 0
-      },
-      {
-        "code": "3481",
-        "name": "群創",
-        "sbl_balance": 788086,
-        "sbl_chg": 900,
-        "sbl_sell": 900,
-        "sbl_return": 0
-      }
-    ],
-    "top_sbl_cover": [
-      {
-        "code": "2880",
-        "name": "華南金",
-        "sbl_balance": 287834,
-        "sbl_chg": -17418,
-        "sbl_sell": 406,
-        "sbl_return": 17824
-      },
-      {
-        "code": "00919",
-        "name": "群益台灣精選高息",
-        "sbl_balance": 236180,
-        "sbl_chg": -11378,
-        "sbl_sell": 1,
-        "sbl_return": 11379
-      },
-      {
-        "code": "00918",
-        "name": "大華優利高填息30",
-        "sbl_balance": 61270,
-        "sbl_chg": -9046,
-        "sbl_sell": 137,
-        "sbl_return": 9183
-      },
-      {
-        "code": "00409A",
-        "name": "主動復華全球50",
-        "sbl_balance": 2981,
-        "sbl_chg": -7105,
-        "sbl_sell": 101,
-        "sbl_return": 7206
-      },
-      {
-        "code": "00665L",
-        "name": "富邦恒生國企正2",
-        "sbl_balance": 8797,
-        "sbl_chg": -7086,
-        "sbl_sell": 0,
-        "sbl_return": 7086
-      },
-      {
-        "code": "2887",
-        "name": "台新新光金",
-        "sbl_balance": 456296,
-        "sbl_chg": -5917,
-        "sbl_sell": 786,
-        "sbl_return": 6703
-      },
-      {
-        "code": "00637L",
-        "name": "元大滬深300正2",
-        "sbl_balance": 3065,
-        "sbl_chg": -5065,
-        "sbl_sell": 0,
-        "sbl_return": 5065
-      },
-      {
-        "code": "00712",
-        "name": "復華富時不動產",
-        "sbl_balance": 33697,
-        "sbl_chg": -5000,
-        "sbl_sell": 0,
-        "sbl_return": 5000
-      },
-      {
-        "code": "00720B",
-        "name": "元大投資級公司債",
-        "sbl_balance": 9077,
-        "sbl_chg": -2954,
-        "sbl_sell": 46,
-        "sbl_return": 3000
-      },
-      {
-        "code": "00400A",
-        "name": "主動國泰動能高息",
-        "sbl_balance": 13174,
-        "sbl_chg": -2882,
-        "sbl_sell": 253,
-        "sbl_return": 3135
-      }
-    ]
+    "top_sbl_increase": [],
+    "top_sbl_cover": []
   },
   "financial_snapshot": {
     "fields": [
@@ -4642,9 +4480,9 @@
       "netMargin",
       "threeRatesUp"
     ],
-    "days_count": 2,
-    "latest_date": "2026-12-24",
-    "covered_stocks": 1955,
+    "days_count": 3,
+    "latest_date": "2026-12-28",
+    "covered_stocks": 1952,
     "latest_period": "2026 Q1–Q3 累計",
     "periods": [
       "2026 Q1–Q3 累計"
