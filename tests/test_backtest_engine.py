@@ -1640,7 +1640,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             }],
         }
         api_doc = run_backtest.build_strategy_scorecard_api(fake_full)
-        self.assertEqual(api_doc["schema_version"], "5.4")
+        self.assertEqual(api_doc["schema_version"], "5.6")
         self.assertEqual(api_doc["strategy_count"], 1)
         st = api_doc["strategies"]["rs_leader_breakout"]
         for k in (
@@ -1713,7 +1713,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "brokers_no_etf": brokers,
         }
         b_api = sync_archive.build_broker_dna_api(report)
-        self.assertEqual(b_api["schema_version"], "5.4")
+        self.assertEqual(b_api["schema_version"], "5.6")
         b_entry = b_api["brokers"]["摩根大通"]
         for k in ("style_tag", "samples", "t5_win_rate", "t5_avg_ret", "t5_alpha_pct", "alpha_pct", "beat_market_rate"):
             self.assertIn(k, b_entry)
@@ -2414,8 +2414,8 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(q_bad, {})
 
     def test_v52_fetch_corp_actions_2019_default_and_auto_full_vs_incremental(self) -> None:
-        """v5.3: fetch_corp_actions 預設 2019 起算，且既有最早年份 > 2019 時自動切回全量補齊。"""
-        self.assertEqual(fetch_corp_actions.ENGINE_VERSION, "5.4")
+        """v5.3/v5.6: fetch_corp_actions 預設 2019 起算，且既有最早年份 > 2019 時自動切回全量補齊。"""
+        self.assertEqual(fetch_corp_actions.ENGINE_VERSION, "5.6")
         self.assertEqual(fetch_corp_actions.DEFAULT_START_YEAR, 2019)
 
         existing_5y = [{"date": f"{y}-07-01"} for y in (2022, 2023, 2024, 2025, 2026)]
@@ -2432,8 +2432,8 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(yrs_empty, [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026])
 
     def test_v52_scorecard_api_span_years_and_backward_compat_keys(self) -> None:
-        """v5.3: compute_span_years 正確計算 5.0 / 8.0 年，scorecard API 保留 benchmark_5y_pct 並新增 span_years / benchmark_total_pct。"""
-        self.assertEqual(run_backtest.ENGINE_VERSION, "5.4")
+        """v5.3/v5.6: compute_span_years 正確計算 5.0 / 8.0 年，scorecard API 保留 benchmark_5y_pct 並新增 span_years / benchmark_total_pct。"""
+        self.assertEqual(run_backtest.ENGINE_VERSION, "5.6")
         self.assertEqual(run_backtest.compute_span_years(["2021-12-21", "2026-12-23"], 1214), 5.0)
         self.assertEqual(run_backtest.compute_span_years(["2019-01-02", "2026-12-23"], 1937), 8.0)
 
@@ -2450,7 +2450,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "strategies": [],
         }
         api_8y = run_backtest.build_strategy_scorecard_api(fake_8y)
-        self.assertEqual(api_8y["schema_version"], "5.4")
+        self.assertEqual(api_8y["schema_version"], "5.6")
         self.assertEqual(api_8y["span_years"], 8.0)
         self.assertEqual(api_8y["benchmark_5y_pct"], 118.4)
         self.assertEqual(api_8y["benchmark_total_pct"], 118.4)
@@ -2690,6 +2690,312 @@ class TestBacktestEngineV40(unittest.TestCase):
         )
         self.assertGreaterEqual(res_90["final_cash"], 0.0)
         self.assertLessEqual(res_90["trades"] + res_90["open_positions_count"], 5)
+
+    # ==================== v5.6 變更面額換發新股、跨停牌安全網、2026–2027 休市勘誤與軌道 B 14/5/8 分點切割 ====================
+
+    def test_v56_par_value_split_parsers_seed_and_stock_div_unit_compat(self) -> None:
+        """v5.6: TWSE/TPEx 變更面額解析、25 筆基準表、自動全量觸發，且 ex_dividend stock_div 維持每股配股比率。"""
+        # 1. TWSE TWTB8U parser
+        twse_payload = {
+            "stat": "OK",
+            "fields": ["恢復買賣日期", "股票代號", "股票名稱", "停止買賣前收盤價格", "恢復買賣參考價"],
+            "data": [
+                ["1140630", "4763", "材料*-KY", "885.00", "88.50"],
+                ["1111212", "3093", "港建*", "109.50", "27.38"],  # 109.5/27.38=3.99927 -> snap to 4.0
+            ],
+        }
+        twse_evs = fetch_corp_actions.parse_twse_par_value_split(twse_payload)
+        self.assertEqual(len(twse_evs), 2)
+        self.assertEqual(twse_evs[0]["type"], "par_value_split")
+        self.assertEqual(twse_evs[0]["date"], "2025-06-30")
+        self.assertEqual(twse_evs[0]["exchange_ratio"], 10.0)
+        self.assertEqual(twse_evs[0]["cash_div"], 0.0)
+        self.assertEqual(twse_evs[0]["stock_div"], 0.0)
+        self.assertEqual(twse_evs[1]["exchange_ratio"], 4.0)
+
+        # 2. TPEx pvChgRslt parser（優先擷取詳細資料內精準換股率）
+        tpex_payload = {
+            "tables": [{
+                "fields": ["恢復買賣日期", "證券代號", "證券名稱", "最後交易日之收盤價格", "恢復買賣開始參考價", "漲停價", "跌停價", "開盤競價基準", "詳細資料"],
+                "data": [
+                    ["114/03/31", "5314", "世紀*", "1,390.00", "69.50", "76.40", "62.60", "69.50", "<div>變更股票面額換股率：20.000000</div>"],
+                    ["111/09/05", "6548", "長科*", "90.60", "36.24", "39.85", "32.65", "36.24", "<div>變更股票面額換股率：2.5</div>"],
+                ],
+            }],
+        }
+        tpex_evs = fetch_corp_actions.parse_tpex_par_value_split(tpex_payload)
+        self.assertEqual(len(tpex_evs), 2)
+        self.assertEqual((tpex_evs[0]["code"], tpex_evs[0]["date"], tpex_evs[0]["exchange_ratio"]), ("5314", "2025-03-31", 20.0))
+        self.assertEqual((tpex_evs[1]["code"], tpex_evs[1]["date"], tpex_evs[1]["exchange_ratio"]), ("6548", "2022-09-05", 2.5))
+
+        # 3. 基準表 PAR_VALUE_SPLITS 涵蓋全部 25 筆（含 4763 1拆10 與 5314 1拆20）
+        self.assertEqual(len(fetch_corp_actions.PAR_VALUE_SPLITS), 25)
+        seed_map = {(e["date"], e["code"]): e for e in fetch_corp_actions.get_seed_par_value_splits(2019, 2026)}
+        self.assertEqual(seed_map[("2025-06-30", "4763")]["exchange_ratio"], 10.0)
+        self.assertEqual(seed_map[("2025-03-31", "5314")]["exchange_ratio"], 20.0)
+        self.assertEqual(seed_map[("2026-12-28", "6870")]["exchange_ratio"], 4.0)
+
+        # 4. 既有 typed corp_actions.json 若尚未收錄 par_value_split，incremental 模式須自動切回全量補齊
+        existing_no_split = [
+            {"date": f"{y}-07-01", "code": "2330", "type": "ex_dividend"}
+            for y in range(2019, 2027)
+        ]
+        yrs_full, lbl_full = fetch_corp_actions.determine_fetch_years(existing_no_split, 2019, 2026, incremental=True)
+        self.assertEqual(yrs_full, list(range(2019, 2027)))
+        self.assertIn("全量補齊", lbl_full)
+
+        existing_with_split = existing_no_split + [{"date": "2025-06-30", "code": "4763", "type": "par_value_split"}]
+        yrs_inc, lbl_inc = fetch_corp_actions.determine_fetch_years(existing_with_split, 2019, 2026, incremental=True)
+        self.assertEqual(yrs_inc, [2025, 2026])
+        self.assertIn("增量更新", lbl_inc)
+
+        # 5. 四站契約：ex_dividend stock_div 維持「每股配股比率」（如配股 1 元 -> 0.1）
+        ex_twse = fetch_corp_actions.parse_twse_ex_dividend({
+            "fields": ["資料日期", "股票代號", "股票名稱", "除權息前收盤價", "除權息參考價", "權值+息值", "權/息"],
+            "data": [["1140701", "2330", "台積電", "110.00", "100.00", "10.00", "權"]],
+        })
+        self.assertEqual(len(ex_twse), 1)
+        self.assertAlmostEqual(ex_twse[0]["stock_div"], 0.1, places=5)
+        self.assertEqual(ex_twse[0]["cash_div"], 0.0)
+
+    def test_v56_par_value_split_cross_halt_position_and_indicators_1to10_and_1to20(self) -> None:
+        """v5.6: 1拆10 與 1拆20 變更面額跨停牌持倉、停損基準、MTM 零負現金，與 RS/MA20/ATR14/MA5 前向還原。"""
+        # 1. 直接驗證 apply_corp_actions_to_position（1拆10 與 1拆20）
+        pos10 = {"shares": 1000, "entry_px": 885.0, "adj_entry_px": 885.0, "entry_atr": 20.0, "peak_px": 900.0, "div_cash": 0.0}
+        cash10, ref10, ok10 = run_backtest.apply_corp_actions_to_position(
+            pos10, [{"type": "par_value_split", "cash_div": 0.0, "stock_div": 0.0, "pre_close": 885.0, "ref_price": 88.5, "exchange_ratio": 10.0}]
+        )
+        self.assertTrue(ok10)
+        self.assertEqual(cash10, 0.0)
+        self.assertEqual(ref10, 88.5)
+        self.assertEqual(pos10["shares"], 10000)
+        self.assertAlmostEqual(pos10["adj_entry_px"], 88.5, places=4)
+        self.assertAlmostEqual(pos10["peak_px"], 90.0, places=4)
+        self.assertAlmostEqual(pos10["entry_atr"], 2.0, places=4)
+
+        pos20 = {"shares": 1000, "entry_px": 1390.0, "adj_entry_px": 1390.0, "entry_atr": 40.0, "peak_px": 1400.0, "div_cash": 0.0}
+        cash20, ref20, ok20 = run_backtest.apply_corp_actions_to_position(
+            pos20, [{"type": "par_value_split", "cash_div": 0.0, "stock_div": 0.0, "pre_close": 1390.0, "ref_price": 69.5, "exchange_ratio": 20.0}]
+        )
+        self.assertTrue(ok20)
+        self.assertEqual(cash20, 0.0)
+        self.assertEqual(ref20, 69.5)
+        self.assertEqual(pos20["shares"], 20000)
+        self.assertAlmostEqual(pos20["adj_entry_px"], 69.5, places=4)
+        self.assertAlmostEqual(pos20["peak_px"], 70.0, places=4)
+        self.assertAlmostEqual(pos20["entry_atr"], 2.0, places=4)
+        self.assertAlmostEqual(
+            run_backtest._resolve_corp_action_ref(
+                [{"type": "par_value_split", "exchange_ratio": 20.0, "cash_div": 0.0, "ref_price": 0.0}],
+                1390.0,
+            ),
+            69.5,
+            places=4,
+        )
+
+        # 2. 跨停牌 1拆10 實盤模擬：不得誤觸發停損、持股變 10 張、現金 >= 0、MTM 吻合
+        dates = make_dates(80)
+        split_idx = 68
+        halt_indices = {64, 65, 66, 67}
+        mkt: dict[str, dict[str, dict]] = {}
+        for i, dt in enumerate(dates):
+            day_bars: dict[str, dict] = {
+                "2302": make_bar("2302", 100.0, 101.0, 99.0, 100.0, vol=3000),
+                "2303": make_bar("2303", 50.0, 50.5, 49.5, 50.0, vol=3000),
+            }
+            if i not in halt_indices:
+                if i < split_idx:
+                    px = 885.0
+                else:
+                    px = 88.5  # 1拆10 無實質漲跌
+                bar = make_bar("4763", px, px * 1.01, px * 0.99, px, vol=4000)
+                bar["f"] = 600
+                bar["t"] = 200
+                bar["inst"] = 800
+                day_bars["4763"] = bar
+            mkt[dt] = day_bars
+
+        ca = {
+            (dates[split_idx], "4763"): [{
+                "date": dates[split_idx], "code": "4763", "market": "TWSE",
+                "type": "par_value_split", "cash_div": 0.0, "stock_div": 0.0,
+                "pre_close": 885.0, "ref_price": 88.5, "exchange_ratio": 10.0,
+            }]
+        }
+        cfg_high = {**self.cfg, "initial_capital": 5_000_000.0}
+        sigs = {dates[60]: [("4763", 100.0)]}
+        sim = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            sigs, horizon=20, stop_loss_pct=-7.0, take_profit_pct=None,
+            cfg=cfg_high, sizing_mode="whole_lot", exit_mode="fixed", corp_actions=ca,
+        )
+        self.assertGreaterEqual(sim["final_cash"], 0.0)
+        self.assertEqual(sim["trades"], 0)  # 零誤停損、未達 T+20 結算
+        self.assertEqual(sim["open_positions_count"], 1)
+        self.assertEqual(sim["open_positions"][0]["shares"], 10000)
+        self.assertAlmostEqual(sim["open_positions"][0]["last_px"], 88.5, places=2)
+        self.assertAlmostEqual(sim["final_equity"], sim["final_cash"] + 10000 * 88.5, places=1)
+
+        # 3. 指標前向還原：復牌前後 RS Rating、MA5、ATR14、MA20/high20_prev 零中毒
+        rs_tbl = run_backtest.precompute_rs_rating_table(dates, mkt, corp_actions=ca)
+        ma5_tbl = run_backtest.precompute_ma5_table(dates, mkt, corp_actions=ca)
+        atr_tbl = run_backtest.precompute_atr14_table(dates, mkt, corp_actions=ca)
+        self.assertAlmostEqual(ma5_tbl[dates[split_idx]]["4763"], 88.5, places=2)
+        self.assertLess(atr_tbl[dates[split_idx]]["4763"], 5.0)
+        self.assertEqual(rs_tbl[dates[split_idx]]["4763"], rs_tbl[dates[split_idx - 5]]["4763"])
+
+        # 若無還原，復牌當日會被誤判為跌幅 -90%（ATR/MA5 爆表）；有還原後，略高於 88.5 的突破（如 90.0）可觸發 rs/ma20 相關訊號
+        mkt[dates[split_idx]]["4763"]["c"] = 89.5
+        mkt[dates[split_idx]]["4763"]["h"] = 90.0
+        mkt[dates[split_idx]]["4763"]["o"] = 88.5
+        mkt[dates[split_idx]]["4763"]["vol"] = 8000
+        sigs_clean, _ = run_backtest.precompute_signals_and_sandbox(dates, mkt, cfg_high, corp_actions=ca)
+        self.assertIn("4763", {c for c, _ in sigs_clean["inst_sync_breakout"].get(dates[split_idx], [])})
+
+    def test_v56_unrecorded_cross_halt_last_valid_close_safety_net_and_warnings(self) -> None:
+        """v5.6: 未收錄跨停牌大幅跳空改以 last_valid_close 安全結算、隔離指標污染，並輸出告警清單。"""
+        dates = make_dates(30)
+        split_idx = 22
+        halt_indices = {18, 19, 20, 21}
+        mkt: dict[str, dict[str, dict]] = {}
+        for i, dt in enumerate(dates):
+            day_bars = {"2302": make_bar("2302", 50.0, 50.5, 49.5, 50.0, vol=3000)}
+            if i not in halt_indices:
+                px = 200.0 if i < split_idx else 20.0
+                day_bars["9999"] = make_bar("9999", px, px * 1.01, px * 0.99, px, vol=3000)
+            mkt[dt] = day_bars
+
+        warns = run_backtest.detect_unrecorded_split_warnings(dates, mkt, corp_actions=None)
+        self.assertEqual(len(warns), 1)
+        self.assertEqual(warns[0]["code"], "9999")
+        self.assertEqual(warns[0]["date"], dates[split_idx])
+        self.assertEqual(warns[0]["prev_date"], dates[17])
+        self.assertEqual(warns[0]["gap_days"], 5)
+
+        sim = run_backtest.simulate_strategy(
+            dates, mkt, {d: "多頭" for d in dates}, {d: 0.0 for d in dates},
+            {dates[15]: [("9999", 100.0)]}, horizon=20, stop_loss_pct=-7.0, take_profit_pct=None,
+            cfg={**self.cfg, "initial_capital": 2_000_000.0}, corp_actions=None,
+        )
+        self.assertEqual(sim["trades"], 1)
+        self.assertIn("除權息前結算", sim["recent_trades"][0]["reason"])
+        self.assertAlmostEqual(sim["recent_trades"][0]["exit_px"], 200.0, places=2)
+        self.assertGreaterEqual(sim["final_cash"], 0.0)
+
+        # 跨停牌未收錄跳空：MA5 與 ATR14 須隔離污染
+        ma5_tbl = run_backtest.precompute_ma5_table(dates, mkt, corp_actions=None)
+        atr_tbl = run_backtest.precompute_atr14_table(dates, mkt, corp_actions=None)
+        self.assertAlmostEqual(ma5_tbl[dates[split_idx]]["9999"], 20.0, places=2)
+        self.assertLess(atr_tbl[dates[split_idx]]["9999"], 2.0)
+
+    def test_v56_official_2026_2027_holidays_sync_and_circuit_breaker_immunity(self) -> None:
+        """v5.6: 2026–2027 全部 36 處台灣官方平日休市勘誤同步，排除誤標開市日且自動清出 failed_dates。"""
+        self.assertEqual(len(backfill_history.OFFICIAL_TW_HOLIDAYS_2026_2027), 36)
+        h26 = {d for d in backfill_history.OFFICIAL_TW_HOLIDAYS_2026_2027 if d.startswith("2026-")}
+        h27 = {d for d in backfill_history.OFFICIAL_TW_HOLIDAYS_2026_2027 if d.startswith("2027-")}
+        self.assertEqual(len(h26), 18)
+        self.assertEqual(len(h27), 18)
+
+        # 必須收錄 v2.0 補上之休市日
+        for dt in ("2026-09-28", "2026-10-26", "2027-02-02", "2027-02-03", "2027-09-28", "2027-10-25", "2027-12-24"):
+            self.assertIn(dt, backfill_history.KNOWN_TW_HOLIDAYS)
+        # 必須排除 v2.0 移除之非平日／開紅盤誤標日
+        for dt in ("2026-02-28", "2026-10-10", "2027-02-11", "2027-02-12", "2027-02-26"):
+            self.assertNotIn(dt, backfill_history.KNOWN_TW_HOLIDAYS)
+
+        merged_h, cleaned_f, migrated = backfill_history.sync_known_holidays(
+            holidays={"2026-07-10"},  # 颱風實證休市必須保留
+            failed_dates={"2026-09-28", "2027-02-02", "2019-03-05"},
+            complete_dates={"2026-10-26"},  # 已完整存在之交易日不得覆蓋為休市
+        )
+        self.assertEqual(migrated, {"2026-09-28", "2027-02-02"})
+        self.assertEqual(cleaned_f, {"2019-03-05"})
+        self.assertIn("2026-07-10", merged_h)
+        self.assertIn("2026-09-28", merged_h)
+        self.assertIn("2027-02-02", merged_h)
+        self.assertNotIn("2026-10-26", merged_h)
+
+        retry_c, heal_c, reg_c = backfill_history.build_backfill_candidates(
+            start_date=date(2027, 2, 1),
+            end_date=date(2027, 2, 12),
+            complete_dates=set(),
+            holidays=merged_h,
+            failed_dates=cleaned_f,
+            incomplete_map={},
+            mode="backfill",
+        )
+        cand_iso = {d.isoformat() for d in (retry_c + heal_c + reg_c)}
+        self.assertIn("2027-02-01", cand_iso)
+        self.assertIn("2027-02-11", cand_iso)
+        self.assertIn("2027-02-12", cand_iso)
+        for closed in ("2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05", "2027-02-08", "2027-02-09", "2027-02-10"):
+            self.assertNotIn(closed, cand_iso)
+
+    def test_v56_track_b_14_5_8_broker_tiers_and_tier_summary(self) -> None:
+        """v5.6: 軌道 B 27 家 VIP 分點精準切割 14/5/8、保留原鍵名，並於 track_b 與 broker_dna_api (<50KB) 輸出 tier_summary。"""
+        import json
+
+        expected_14 = [
+            "凱基-台北", "凱基-松山", "凱基-市政", "凱基-站前", "凱基-永和", "凱基-城中",
+            "元大-土城永寧", "富邦-建國", "國票-安和", "國票-敦北法人",
+            "永豐金-敦北", "群益金鼎-大安", "統一-台中", "統一-城中",
+        ]
+        expected_5 = ["凱基", "元大", "富邦", "統一", "群益金鼎"]
+        expected_8 = [
+            "美林", "大摩-摩根士丹利", "小摩-摩根大通", "高盛", "瑞銀",
+            "凱基-信義", "富邦-新店", "凱基-三多",
+        ]
+        self.assertEqual(len(expected_14), 14)
+        self.assertEqual(len(expected_5), 5)
+        self.assertEqual(len(expected_8), 8)
+
+        for nm in expected_14:
+            self.assertEqual(sync_archive.classify_broker_tier(nm), ("pure_daytrade", "純隔日沖"))
+        for nm in expected_5:
+            self.assertEqual(sync_archive.classify_broker_tier(nm), ("hq_hedging", "總公司避險單"))
+        for nm in expected_8:
+            self.assertEqual(sync_archive.classify_broker_tier(nm), ("swing_inst", "波段外資主力"))
+        # 容錯無連字號寫法
+        self.assertEqual(sync_archive.classify_broker_tier("凱基台北"), ("pure_daytrade", "純隔日沖"))
+
+        all_dates = make_dates(8)
+        merged_prices = {
+            dt: {
+                "2330": ["台積電", 100.0, 104.0, 99.0, 100.0 + (2.0 if i == 5 else 0.5)],
+                "2302": ["平盤股", 50.0, 50.0, 50.0, 50.0],
+            }
+            for i, dt in enumerate(all_dates)
+        }
+        cache = {
+            "days": {
+                all_dates[0]: {
+                    "prices": merged_prices[all_dates[0]],
+                    "branches": [
+                        {"name": "凱基-台北", "hq": "9200", "b": "9268", "role": "隔日沖主力", "buy": [["2330", "台積電", 500]], "sell": []},
+                        {"name": "凱基", "hq": "9200", "b": "", "role": "外資/權證避險", "buy": [["2330", "台積電", 500]], "sell": []},
+                        {"name": "瑞銀", "hq": "1470", "b": "", "role": "外資券商", "buy": [["2330", "台積電", 500]], "sell": []},
+                    ],
+                },
+                **{dt: {"prices": merged_prices[dt], "branches": []} for dt in all_dates[1:]},
+            }
+        }
+        with patch.object(sync_archive, "load_track_a_prices", return_value=merged_prices):
+            report = sync_archive.build_track_b_report(cache, {}, True)
+        self.assertEqual(report["engine_version"], "5.6")
+        self.assertIn("tier_summary", report)
+        self.assertIn("tier_summary_all", report)
+        for tk in ("pure_daytrade", "hq_hedging", "swing_inst"):
+            self.assertEqual(report["tier_summary"][tk]["broker_count"], 1)
+            self.assertEqual(report["tier_summary"][tk]["t5_samples"], 1)
+
+        api_doc = sync_archive.build_broker_dna_api(report)
+        self.assertEqual(api_doc["schema_version"], "5.6")
+        self.assertLess(len(json.dumps(api_doc, ensure_ascii=False).encode("utf-8")), 50_000)
+        self.assertEqual(set(api_doc["brokers"].keys()), {"凱基-台北", "凱基", "瑞銀"})
+        self.assertEqual(api_doc["brokers"]["凱基-台北"]["broker_tier"], "pure_daytrade")
+        self.assertEqual(api_doc["brokers"]["凱基"]["broker_tier"], "hq_hedging")
+        self.assertEqual(api_doc["brokers"]["瑞銀"]["broker_tier"], "swing_inst")
+        self.assertIn("tier_summary", api_doc)
 
 
 if __name__ == "__main__":

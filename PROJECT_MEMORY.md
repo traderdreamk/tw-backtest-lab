@@ -128,3 +128,11 @@
   - **非同步唯讀短線動能水溫膠囊**：主回測資料載入完成後背景讀取 `tw-macro-pulse` 公開 `market_pulse_api.json`（`5000ms` `AbortController` 逾時、`normalizeMarketPulseApi()` 嚴格正規化、`escHtml()` XSS 防護、失敗／逾時／離線靜默隱藏），於首頁狀態列插入可點擊膠囊顯示 `🌡️ 動能水溫 XX.X · 階段標籤`（`bear_override === true` 加註 `空頭反彈`），支援滑過／點擊展開 `鎖板率 / 昨漲停均報 / 主線模式`，方便對照中長線多空狀態機與短線鎖漲情緒週期。
   - **治理紅線與測試同步**：更新 `AGENTS.md` 允許生態系姊妹站連結（`tw-stock-screener`、`tw-macro-pulse`），保留 `tw_lab_theme` 鍵名與 `0 元/月` 純靜態架構；版本字串同步至 `v5.4`（`scripts/` 僅單行更新 `ENGINE_VERSION` 以通過版本同步檢查，零邏輯改動）。
   - 自動化測試擴充至 **Python 76 項 ＋ 前端 49 項全數通過**。
+- **v5.5（2026-12-26）**：**四站生態鏈合體（純前端微升級）**
+  - **統一生態鏈 4 站切換列**：新增第 4 站 `📊 白話基本面`（`tw-fundamental-lab`），同步升級唯讀 `market_pulse_api.json` v2.0 膠囊（維持率、`high_board_nuke` 高標核按鈕、純 14 家隔日沖留倉）並於軌道 B 唯讀附掛 `fundamental_api.json` v2.0 基本面定性微標籤與直跳連結（`5000ms` 逾時與靜默降級）。
+  - 自動化測試擴充至 **Python 76 項 ＋ 前端 54 項全數通過**。
+- **v5.6（2026-12-29）**：**變更面額換發新股（`par_value_split`）還原＋跨停牌最後有效價安全網＋2026–2027 休市勘誤同步＋軌道 B 14/5/8 分點切割**
+  - **模組一（變更面額換發新股官方端點＋`PAR_VALUE_SPLITS`＋跨停牌安全網）**：`scripts/fetch_corp_actions.py` 新增 TWSE `TWTB8U` 與 TPEx `pvChgRslt` 官方免費端點並內建經交叉驗證之 2019–2026 共 **25 筆** `par_value_split` 基準表（涵蓋 `4763 材料*-KY` 1拆10、`5314 世紀*` 1拆20 等全部 10 上市 + 15 上櫃事件，維持既有 `ex_dividend` `stock_div` 單位不變向下相容 `tw-fundamental-lab` v2.0）；`backfill.yml` 偵測缺 `par_value_split` 自動觸發一次全量補齊。`scripts/run_backtest.py` 之 `apply_corp_actions_to_position()` 與 `_resolve_corp_action_ref()` 完整支援 `par_value_split`，同步前向還原 `RS Rating`、`MA20`、`20日高低點`、`ATR14` 與 `MA5`，並以追蹤 `last_valid_close[code]` 強化跨停牌安全網與 `detect_unrecorded_split_warnings()` 告警。
+  - **模組二（2026–2027 台灣官方 36 處休市勘誤同步）**：對齊 `tw-macro-pulse` v2.0 `TW_HOLIDAY_NAMES`，於 `scripts/backfill_history.py` 建立 `OFFICIAL_TW_HOLIDAYS_2026_2027`（2026 18 日 ＋ 2027 18 日）與 `sync_known_holidays()`，明確區分 `2027-02-11`／`2027-02-12`／`2027-02-26` 為正常交易日。
+  - **模組三（軌道 B VIP 分點 14/5/8 精細切割）**：`scripts/sync_archive.py` 對齊動能站 v2.0 實證名單，為全部 27 家 VIP 分點（原鍵名 100% 保留）新增 `broker_tier`／`broker_tier_zh`（`pure_daytrade` 14／`hq_hedging` 5／`swing_inst` 8）並於 `track_b.json` 與 `broker_dna_api.json`（`< 50 KB`）輸出頂層 `tier_summary`；前端新增三群組對照卡與無障礙篩選膠囊。
+  - **四站生態鏈版本全面同步至 `v5.6`**，自動化測試擴充至 **Python 81 項 ＋ 前端 57 項全數通過**。

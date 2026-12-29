@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """
-軌道 B（v5.3 產業歸因＋零成本承接主站 v7.8 季財報 6 欄；與軌道 A v5.3 版本同步）：
-  1. 唯讀同步主站壓縮冷備份與每週集保（TDCC），保留主站進階個股欄位
-     （sector、revYoy、big400Pct、big1000Pct、vipCnt、vipNet）與大盤衍生品環境
-     （taiex、otc、txForeignOiNet、mtxRetailRatio、tmfRetailRatio、top10SpecNearNet），舊檔缺欄優雅降級為 None。
-  2. 分點績效維持 T+5 勝率（t5_win_rate）、T+5 超額 Alpha（扣除同期大盤基準報酬）與打敗大盤勝率（beat_market_rate）。
-  3. 每日單次唯讀 GET 讀取主站 stocks.json（+0 額外外部請求）：擷取借券 4 欄
-     （sblBalance、sblChg、sblSell、sblReturn）並一併擷取 v7.8 季財報 6 欄
-     （finPeriod、epsYtd、grossMargin、opMargin、netMargin、threeRatesUp）累積日快照至 sbl_history.json.gz。
-  4. 利用既有 sector 欄位計算近月產業族群籌碼歸因（sector_attribution：事件數、T+5 均報酬、勝率、超額 Alpha 與小樣本警示），
-     並維持 broker_dna_api.json（< 50 KB）100% 向下相容。
+軌道 B（v5.6 VIP 分點 14/5/8 精細切割＋tier_summary＋產業歸因＋主站 v7.8 季財報 6 欄）：
+  1. 唯讀同步主站壓縮冷備份與每週集保（TDCC），保留主站進階個股欄位與大盤衍生品環境，舊檔缺欄優雅降級為 None。
+  2. 對齊 tw-macro-pulse v2.0 實證，為全部 27 家 VIP 分點（維持原有鍵名 100% 不變）新增向下相容欄位：
+     - broker_tier：pure_daytrade（14 家純隔日沖）／hq_hedging（5 家總公司避險單）／swing_inst（8 家波段外資主力）
+     - broker_tier_zh：純隔日沖／總公司避險單／波段外資主力
+     並於 track_b.json 與 broker_dna_api.json 輸出三群組頂層 tier_summary 對照摘要。
+  3. 每日單次唯讀 GET 讀取主站 stocks.json（+0 額外請求）同步累積借券 4 欄與 v7.8 季財報 6 欄至 sbl_history.json.gz。
+  4. 計算近月產業族群籌碼歸因（sector_attribution），並維持 broker_dna_api.json（< 50 KB）100% 向下相容。
 """
 
 from __future__ import annotations
@@ -17,6 +15,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,7 +23,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.4"
+ENGINE_VERSION = "5.6"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -57,8 +56,50 @@ SBL_SNAPSHOT_COLS: list[str] = [
     "finPeriod", "epsYtd", "grossMargin", "opMargin", "netMargin", "threeRatesUp",
 ]
 
+# 對齊 tw-macro-pulse v2.0 實證之 27 家 VIP 分點 14 / 5 / 8 精細切割（正規化無連字號鍵）
+PURE_DAYTRADE_BROKERS: frozenset[str] = frozenset({
+    "凱基台北", "凱基松山", "凱基市政", "凱基站前", "凱基永和", "凱基城中",
+    "元大土城永寧", "富邦建國", "國票安和", "國票敦北法人",
+    "永豐金敦北", "群益金鼎大安", "統一台中", "統一城中",
+})
+HQ_HEDGING_BROKERS: frozenset[str] = frozenset({
+    "凱基", "元大", "富邦", "統一", "群益金鼎",
+})
+SWING_INST_BROKERS: frozenset[str] = frozenset({
+    "美林", "大摩摩根士丹利", "小摩摩根大通", "高盛", "瑞銀",
+    "凱基信義", "富邦新店", "凱基三多",
+})
+BROKER_TIER_LABELS_ZH: dict[str, str] = {
+    "pure_daytrade": "純隔日沖",
+    "hq_hedging": "總公司避險單",
+    "swing_inst": "波段外資主力",
+}
+BROKER_TIER_ORDER: tuple[str, ...] = ("pure_daytrade", "hq_hedging", "swing_inst")
+
+
+def normalize_broker_name(name: str) -> str:
+    """移除空白與各式連字號，容錯『凱基-台北』與『凱基台北』等寫法。"""
+    return re.sub(r"[\s\-－—–_]+", "", str(name or "").strip())
+
+
+def classify_broker_tier(name: str, role: str = "") -> tuple[str, str]:
+    """將 VIP 分點分類為 pure_daytrade (14) / hq_hedging (5) / swing_inst (8)。"""
+    norm = normalize_broker_name(name)
+    if norm in HQ_HEDGING_BROKERS:
+        tier = "hq_hedging"
+    elif norm in PURE_DAYTRADE_BROKERS:
+        tier = "pure_daytrade"
+    elif norm in SWING_INST_BROKERS:
+        tier = "swing_inst"
+    elif role in ("外資券商", "波段型分點"):
+        tier = "swing_inst"
+    else:
+        tier = "pure_daytrade"
+    return tier, BROKER_TIER_LABELS_ZH[tier]
+
+
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/5.2 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/5.6 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -398,17 +439,31 @@ def _bench_window_ret(
     return ((1.0 + oc_r / 100.0) * (c_end / c_start) - 1.0) * 100.0
 
 
-def compute_broker_dna(
+def _compute_broker_dna_core(
     dates: list[str],
     days_map: dict[str, Any],
     all_dates: list[str],
     merged_prices: dict[str, dict[str, list[Any]]],
     exclude_etf: bool,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, dict[str, Any]]]:
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     auth_roles = build_authoritative_roles(dates, days_map)
     close_idx, intraday_oc = build_market_bench_series(all_dates, merged_prices)
     broker_stats: dict[str, dict[str, Any]] = {}
+    tier_pools: dict[str, dict[str, Any]] = {
+        tk: {
+            "broker_names": set(),
+            "buy_events": 0,
+            "t1_price_samples": 0,
+            "t1_dump_samples": 0,
+            "reverse_dump_cnt": 0,
+            "open_high_close_low_cnt": 0,
+            "t1_rets": [],
+            "t5_rets": [],
+            "t5_alphas": [],
+        }
+        for tk in BROKER_TIER_ORDER
+    }
     cobuy_stats: dict[tuple[str, str], dict[str, Any]] = defaultdict(
         lambda: {"count": 0, "t1_rets": [], "t3_rets": []}
     )
@@ -442,12 +497,15 @@ def compute_broker_dna(
         for br in day_obj.get("branches") or []:
             bname = br.get("name", "未命名分點")
             norm_role = auth_roles.get(bname, br.get("role", "VIP"))
+            tier_key, tier_zh = classify_broker_tier(bname, norm_role)
             if bname not in broker_stats:
                 broker_stats[bname] = {
                     "name": bname,
                     "hq": br.get("hq") or br.get("brokerCode") or "",
                     "b": br.get("b") or br.get("branchCode") or "",
                     "role": norm_role,
+                    "broker_tier": tier_key,
+                    "broker_tier_zh": tier_zh,
                     "active_dates": set(),
                     "buy_events": 0,
                     "t1_price_samples": 0,
@@ -463,6 +521,10 @@ def compute_broker_dna(
                 }
             st = broker_stats[bname]
             st["role"] = norm_role
+            st["broker_tier"] = tier_key
+            st["broker_tier_zh"] = tier_zh
+            tp = tier_pools[tier_key]
+            tp["broker_names"].add(bname)
 
             picked = 0
             for item in br.get("buy") or []:
@@ -476,6 +538,7 @@ def compute_broker_dna(
                 picked += 1
                 st["active_dates"].add(dt)
                 st["buy_events"] += 1
+                tp["buy_events"] += 1
                 stock_buyers[code].append(bname)
 
                 if dt == latest_dt and len(st["latest_buys"]) < 8:
@@ -489,16 +552,22 @@ def compute_broker_dna(
 
                 if dt_t1 and dt_t1 in days_map:
                     st["t1_dump_samples"] += 1
+                    tp["t1_dump_samples"] += 1
                     if code in t1_sell_by_branch.get(bname, set()):
                         st["reverse_dump_cnt"] += 1
+                        tp["reverse_dump_cnt"] += 1
 
                 if p_t1 and code in p_t1:
                     o1, c1 = p_t1[code][1], p_t1[code][4]
                     if o1 and c1 and o1 > 0:
                         st["t1_price_samples"] += 1
+                        tp["t1_price_samples"] += 1
                         if o1 > c0 and c1 < o1:
                             st["open_high_close_low_cnt"] += 1
-                        st["t1_rets"].append((c1 - o1) / o1 * 100.0)
+                            tp["open_high_close_low_cnt"] += 1
+                        r1 = (c1 - o1) / o1 * 100.0
+                        st["t1_rets"].append(r1)
+                        tp["t1_rets"].append(r1)
                         if p_t3 and code in p_t3 and p_t3[code][4]:
                             r3 = (p_t3[code][4] - o1) / o1 * 100.0
                             st["t3_rets"].append(r3)
@@ -507,8 +576,11 @@ def compute_broker_dna(
                         if p_t5 and code in p_t5 and p_t5[code][4]:
                             r5 = (p_t5[code][4] - o1) / o1 * 100.0
                             st["t5_rets"].append(r5)
+                            tp["t5_rets"].append(r5)
                             if b_t5 is not None:
-                                st["t5_alphas"].append(r5 - b_t5)
+                                a5 = r5 - b_t5
+                                st["t5_alphas"].append(a5)
+                                tp["t5_alphas"].append(a5)
 
         for code, buyers in stock_buyers.items():
             uniq = sorted(set(buyers))
@@ -550,6 +622,8 @@ def compute_broker_dna(
             "hq": st["hq"],
             "b": st["b"],
             "role": st["role"],
+            "broker_tier": st["broker_tier"],
+            "broker_tier_zh": st["broker_tier_zh"],
             "grade_label": grade_lbl,
             "grade_code": grade_code,
             "active_days": active_days,
@@ -572,6 +646,27 @@ def compute_broker_dna(
         })
     brokers_out.sort(key=lambda x: x["buy_events"], reverse=True)
 
+    tier_summary: dict[str, dict[str, Any]] = {}
+    for tk in BROKER_TIER_ORDER:
+        tp = tier_pools[tk]
+        p_n = tp["t1_price_samples"]
+        d_n = tp["t1_dump_samples"]
+        tier_summary[tk] = {
+            "broker_tier": tk,
+            "broker_tier_zh": BROKER_TIER_LABELS_ZH[tk],
+            "broker_count": len(tp["broker_names"]),
+            "buy_events": tp["buy_events"],
+            "t1_samples": p_n,
+            "t5_samples": len(tp["t5_rets"]),
+            "t1_avg_ret": avg(tp["t1_rets"]),
+            "t5_avg_ret": avg(tp["t5_rets"]),
+            "t5_alpha_pct": avg(tp["t5_alphas"]),
+            "t5_win_rate": wr(tp["t5_rets"]),
+            "beat_market_rate": wr(tp["t5_alphas"]),
+            "reverse_dump_pct": round(tp["reverse_dump_cnt"] / d_n * 100.0, 1) if d_n else None,
+            "open_high_close_low_pct": round(tp["open_high_close_low_cnt"] / p_n * 100.0, 1) if p_n else None,
+        }
+
     cobuy_out = []
     for (b1, b2), cst in cobuy_stats.items():
         cobuy_out.append({
@@ -583,7 +678,64 @@ def compute_broker_dna(
             "low_sample": cst["count"] < 30,
         })
     cobuy_out.sort(key=lambda x: x["count"], reverse=True)
-    return brokers_out, cobuy_out[:15]
+    return brokers_out, cobuy_out[:15], tier_summary
+
+
+def compute_broker_dna(
+    dates: list[str],
+    days_map: dict[str, Any],
+    all_dates: list[str],
+    merged_prices: dict[str, dict[str, list[Any]]],
+    exclude_etf: bool,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """向下相容介面：回傳 (brokers_out, cobuy_out)。"""
+    brokers_out, cobuy_out, _tier_summary = _compute_broker_dna_core(
+        dates, days_map, all_dates, merged_prices, exclude_etf=exclude_etf
+    )
+    return brokers_out, cobuy_out
+
+
+def summarize_broker_tiers(brokers_list: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """從分點摘要清單進行樣本加權彙總（供舊報表或單元測試降級使用）。"""
+    out: dict[str, dict[str, Any]] = {}
+
+    def _wavg(rows: list[dict[str, Any]], val_key: str, w_key: str, dec: int = 2) -> float | None:
+        num = 0.0
+        den = 0.0
+        for r in rows:
+            v = r.get(val_key)
+            w = r.get(w_key) or 0
+            if isinstance(v, (int, float)) and w > 0:
+                num += float(v) * float(w)
+                den += float(w)
+        return round(num / den, dec) if den > 0 else None
+
+    for tk in BROKER_TIER_ORDER:
+        grp = []
+        for b in brokers_list:
+            bt = b.get("broker_tier")
+            if bt not in BROKER_TIER_LABELS_ZH:
+                bt, _ = classify_broker_tier(b.get("name", ""), b.get("role", ""))
+            if bt == tk:
+                grp.append(b)
+        t1_s = sum(int(b.get("t1_samples") or 0) for b in grp)
+        t5_s = sum(int(b.get("t5_samples") or 0) for b in grp)
+        out[tk] = {
+            "broker_tier": tk,
+            "broker_tier_zh": BROKER_TIER_LABELS_ZH[tk],
+            "broker_count": len(grp),
+            "buy_events": sum(int(b.get("buy_events") or 0) for b in grp),
+            "t1_samples": t1_s,
+            "t5_samples": t5_s,
+            "t1_avg_ret": _wavg(grp, "t1_avg_ret", "t1_samples", 2),
+            "t5_avg_ret": _wavg(grp, "t5_avg_ret", "t5_samples", 2),
+            "t5_alpha_pct": _wavg(grp, "t5_alpha_pct", "t5_samples", 2),
+            "t5_win_rate": _wavg(grp, "t5_win_rate", "t5_samples", 1),
+            "beat_market_rate": _wavg(grp, "beat_market_rate", "t5_samples", 1),
+            "reverse_dump_pct": _wavg(grp, "reverse_dump_pct", "t1_samples", 1),
+            "open_high_close_low_pct": _wavg(grp, "open_high_close_low_pct", "t1_samples", 1),
+        }
+    return out
 
 
 SWING_KEY_BRANCHES = {"凱基信義", "凱基-信義", "凱基三多", "凱基-三多", "富邦新店", "富邦-新店"}
@@ -1155,7 +1307,36 @@ def _derive_broker_style_tag(role: str, grade_code: str, grade_label: str) -> st
 
 
 def build_broker_dna_api(report: dict[str, Any]) -> dict[str, Any]:
-    """v5.1 產出輕量唯讀 API（data/api/broker_dna_api.json，< 50 KB）供姊妹主站直接讀取（100% 向下相容）。"""
+    """v5.6 產出輕量唯讀 API（data/api/broker_dna_api.json，< 50 KB）供姊妹主站直接讀取（100% 向下相容）。"""
+    brokers_list = report.get("brokers_no_etf") or []
+    tier_summary = report.get("tier_summary") or summarize_broker_tiers(brokers_list)
+    brokers_map: dict[str, dict[str, Any]] = {}
+    for b in brokers_list:
+        bt = b.get("broker_tier")
+        bt_zh = b.get("broker_tier_zh")
+        if bt not in BROKER_TIER_LABELS_ZH or not bt_zh:
+            bt, bt_zh = classify_broker_tier(b["name"], b.get("role", ""))
+        brokers_map[b["name"]] = {
+            "hq": b["hq"],
+            "b": b["b"],
+            "role": b["role"],
+            "broker_tier": bt,
+            "broker_tier_zh": bt_zh,
+            "style_tag": _derive_broker_style_tag(b["role"], b["grade_code"], b["grade_label"]),
+            "grade": b["grade_label"],
+            "grade_code": b["grade_code"],
+            "active_days": b["active_days"],
+            "samples": b["t1_samples"],
+            "t5_samples": b.get("t5_samples", 0),
+            "reverse_dump_pct": b["reverse_dump_pct"],
+            "t1_avg_ret": b["t1_avg_ret"],
+            "t3_avg_ret": b["t3_avg_ret"],
+            "t5_avg_ret": b.get("t5_avg_ret"),
+            "t5_win_rate": b.get("t5_win_rate"),
+            "t5_alpha_pct": b.get("t5_alpha_pct"),
+            "alpha_pct": b.get("alpha_pct"),
+            "beat_market_rate": b.get("beat_market_rate"),
+        }
     return {
         "schema_version": ENGINE_VERSION,
         "engine_version": ENGINE_VERSION,
@@ -1165,28 +1346,8 @@ def build_broker_dna_api(report: dict[str, Any]) -> dict[str, Any]:
         "days_count": report["days_count"],
         "broker_count": report["broker_count"],
         "sample_warning": report["sample_warning"],
-        "brokers": {
-            b["name"]: {
-                "hq": b["hq"],
-                "b": b["b"],
-                "role": b["role"],
-                "style_tag": _derive_broker_style_tag(b["role"], b["grade_code"], b["grade_label"]),
-                "grade": b["grade_label"],
-                "grade_code": b["grade_code"],
-                "active_days": b["active_days"],
-                "samples": b["t1_samples"],
-                "t5_samples": b.get("t5_samples", 0),
-                "reverse_dump_pct": b["reverse_dump_pct"],
-                "t1_avg_ret": b["t1_avg_ret"],
-                "t3_avg_ret": b["t3_avg_ret"],
-                "t5_avg_ret": b.get("t5_avg_ret"),
-                "t5_win_rate": b.get("t5_win_rate"),
-                "t5_alpha_pct": b.get("t5_alpha_pct"),
-                "alpha_pct": b.get("alpha_pct"),
-                "beat_market_rate": b.get("beat_market_rate"),
-            }
-            for b in report["brokers_no_etf"]
-        },
+        "tier_summary": tier_summary,
+        "brokers": brokers_map,
     }
 
 
@@ -1230,10 +1391,10 @@ def build_track_b_report(
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     bench_series = build_market_bench_series(all_dates, merged_prices)
 
-    brokers_all, cobuy_all = compute_broker_dna(
+    brokers_all, cobuy_all, tier_summary_all = _compute_broker_dna_core(
         broker_dates, merged_broker_days, all_dates, merged_prices, exclude_etf=False
     )
-    brokers_no_etf, cobuy_no_etf = compute_broker_dna(
+    brokers_no_etf, cobuy_no_etf, tier_summary_no_etf = _compute_broker_dna_core(
         broker_dates, merged_broker_days, all_dates, merged_prices, exclude_etf=True
     )
     limit_up_broker_compare = compute_limit_up_broker_compare(
@@ -1326,6 +1487,8 @@ def build_track_b_report(
         "date_range": [display_dates[0], display_dates[-1]] if display_dates else [],
         "unlock_target_days": 30,
         "sample_warning": n_broker_days < 30,
+        "tier_summary": tier_summary_no_etf,
+        "tier_summary_all": tier_summary_all,
         "brokers": brokers_all,
         "brokers_no_etf": brokers_no_etf,
         "cobuy_top": cobuy_all,

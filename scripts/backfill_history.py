@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.3 8 年長週期 2019–2026 回補、自癒與上櫃當沖輕量補丁版）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動回補腳本（免金鑰）
-v5.3 關鍵升級（版本同步軌道 A v5.3）：
-  1. 新增 --start-date YYYY-MM-DD（預設支援自 2019-01-01 疫情前起算回補 8 年無倖存偏差長週期，保留 --lookback-days / --days 向下相容）
-  2. TPEx dailyQuotes 動態欄位對齊（同時相容 2019–2020 年 17 欄與 2021+ 年 19 欄格式），並嚴格維持 resp_date == dt 零時空穿越鐵律
-  3. 維持 v4.3～v5.2 自營商恆等式 d = tot - f - t、21:00 切點、嚴格區分休市與失敗、時間預算、連續失敗熔斷與 --patch-tpex-dt 輕量單欄補丁
+軌道 A（v5.6 8 年長週期 2019–2026 回補、自癒、2026–2027 休市勘誤同步與上櫃當沖輕量補丁版）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動回補腳本（免金鑰）
+v5.6 關鍵升級：
+  1. 同步 tw-macro-pulse v2.0 校對之 2026–2027 年全部 36 處台灣官方休市日勘誤（2026 18 日＋2027 18 日），透過 sync_known_holidays() 與 holidays.json 合併去重，不誤判缺漏或觸發熔斷。
+  2. 支援自 2019-01-01 疫情前起算回補 8 年無倖存偏差長週期（保留 --lookback-days / --days 向下相容）與 TPEx dailyQuotes 17/19 欄動態對齊。
+  3. 維持自營商恆等式 d = tot - f - t、21:00 切點、嚴格區分休市與失敗、時間預算、連續失敗熔斷與 --patch-tpex-dt 輕量單欄補丁。
 """
 
 from __future__ import annotations
@@ -21,14 +21,57 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.4"
+ENGINE_VERSION = "5.6"
 TZ_TW = timezone(timedelta(hours=8))
 ROOT_DIR = Path(__file__).resolve().parent.parent
 HISTORY_DIR = ROOT_DIR / "data" / "history"
 HOLIDAYS_FILE = HISTORY_DIR / "holidays.json"
 FAILED_FILE = HISTORY_DIR / "failed_dates.json"
 
-# 台灣證交所 2022～2026 官方休市日（2019～2021 國定假日於回補時由雙交易所空資料自動寫入 holidays.json）
+# 2026–2027 台灣官方平日休市日勘誤基準（同步自 tw-macro-pulse v2.0 TW_HOLIDAY_NAMES，2026 18 日 + 2027 18 日）
+# 註：已確認 2027-02-11（開紅盤）、2027-02-12、2027-02-26 皆為正常交易日；2026-02-28、2026-10-10 為週六非平日休市
+OFFICIAL_TW_HOLIDAYS_2026_2027: dict[str, str] = {
+    # 2026 年（18 日）
+    "2026-01-01": "元旦開國紀念日",
+    "2026-02-12": "春節休市（農曆年前）",
+    "2026-02-13": "春節休市（農曆年前）",
+    "2026-02-16": "春節連假（除夕）",
+    "2026-02-17": "春節連假（初一）",
+    "2026-02-18": "春節連假（初二）",
+    "2026-02-19": "春節連假（初三）",
+    "2026-02-20": "春節連假（初四）",
+    "2026-02-27": "和平紀念日補假",
+    "2026-04-03": "兒童節補假",
+    "2026-04-06": "清明節補假",
+    "2026-05-01": "勞動節休市",
+    "2026-06-19": "端午節休市",
+    "2026-09-25": "中秋節休市",
+    "2026-09-28": "孔子誕辰紀念日（教師節）",
+    "2026-10-09": "國慶日補假",
+    "2026-10-26": "臺灣光復節補假",
+    "2026-12-25": "行憲紀念日休市",
+    # 2027 年（18 日）
+    "2027-01-01": "元旦開國紀念日",
+    "2027-02-02": "春節休市（僅結算交割，2/1已封關）",
+    "2027-02-03": "春節休市（僅結算交割）",
+    "2027-02-04": "春節連假（小年夜）",
+    "2027-02-05": "春節連假（除夕）",
+    "2027-02-08": "春節連假（初三補假）",
+    "2027-02-09": "春節連假（初四）",
+    "2027-02-10": "春節連假（初五，2/11開紅盤）",
+    "2027-03-01": "和平紀念日補假",
+    "2027-04-02": "兒童節補假",
+    "2027-04-05": "清明節休市",
+    "2027-04-30": "勞動節補假",
+    "2027-06-09": "端午節休市",
+    "2027-09-15": "中秋節休市",
+    "2027-09-28": "孔子誕辰紀念日（教師節）",
+    "2027-10-11": "國慶日補假",
+    "2027-10-25": "臺灣光復節休市",
+    "2027-12-24": "行憲紀念日補假",
+}
+
+# 台灣證交所 2022～2027 官方休市日（2019～2021 國定假日與颱風臨時休市由雙交易所空資料自動寫入 holidays.json）
 KNOWN_TW_HOLIDAYS: set[str] = {
     # 2022 年
     "2022-01-27", "2022-01-28", "2022-01-31", "2022-02-01", "2022-02-02",
@@ -50,12 +93,19 @@ KNOWN_TW_HOLIDAYS: set[str] = {
     "2025-01-29", "2025-01-30", "2025-01-31", "2025-02-28", "2025-04-03",
     "2025-04-04", "2025-05-01", "2025-05-30", "2025-09-29", "2025-10-06",
     "2025-10-10", "2025-10-24", "2025-12-25",
-    # 2026 年
-    "2026-01-01", "2026-02-12", "2026-02-13", "2026-02-16", "2026-02-17",
-    "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-27", "2026-04-03",
-    "2026-04-06", "2026-05-01", "2026-06-19", "2026-09-25", "2026-09-28",
-    "2026-10-09", "2026-10-26", "2026-12-25",
-}
+} | set(OFFICIAL_TW_HOLIDAYS_2026_2027.keys())
+
+
+def sync_known_holidays(
+    holidays: set[str],
+    failed_dates: set[str],
+    complete_dates: set[str],
+) -> tuple[set[str], set[str], set[str]]:
+    """將官方已知休市日與既定 holidays 合併去重，並自動移轉誤卡在 failed_dates 之休市日。"""
+    migrated = failed_dates & KNOWN_TW_HOLIDAYS
+    cleaned_failed = failed_dates - migrated
+    merged_holidays = holidays | migrated | (KNOWN_TW_HOLIDAYS - complete_dates)
+    return merged_holidays, cleaned_failed, migrated
 
 COLS_V2 = [
     "code", "name", "market", "o", "h", "l", "c", "vol",
@@ -1045,15 +1095,11 @@ def main() -> None:
     complete_dates, incomplete_map = scan_existing_and_incomplete_dates(require_extra=args.with_extra)
     holidays = load_json_set(HOLIDAYS_FILE)
     failed_dates = load_json_set(FAILED_FILE)
-    # 自動將誤卡在 failed_dates 的已知台灣官方休市日移轉至 holidays
-    migrated = failed_dates & KNOWN_TW_HOLIDAYS
+    holidays, failed_dates, migrated = sync_known_holidays(holidays, failed_dates, complete_dates)
     if migrated:
-        holidays |= migrated
-        failed_dates -= migrated
         save_json_set(HOLIDAYS_FILE, holidays)
         save_json_set(FAILED_FILE, failed_dates)
         print(f"已自動將 {len(migrated)} 個已知台灣官方休市日從重試清單移入 holidays.json。")
-    holidays |= (KNOWN_TW_HOLIDAYS - complete_dates)
 
     retry_candidates, heal_candidates, regular_candidates = build_backfill_candidates(
         start_date=start_date,

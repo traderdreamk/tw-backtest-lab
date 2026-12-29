@@ -132,18 +132,18 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (前端 v5.5 純前端微升級；後端引擎維持 v5.4)
-test("frontend version v5.5 is synchronized while backend scripts/workflows remain v5.4", () => {
-  assert.match(indexHtml, /v5\.5/);
-  assert.match(appJs, /v5\.5/);
-  assert.match(demoJs, /engine_version:\s*"5\.4"/);
-  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.4"/);
-  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.4"/);
-  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.4"/);
-  assert.match(backfillHistoryPy, /ENGINE_VERSION\s*=\s*"5\.4"/);
-  assert.match(backfillYml, /v5\.4/);
-  assert.match(dailyLabYml, /v5\.4/);
-  assert.match(backfillBrokersYml, /v5\.4/);
+// 4. 版本同步檢查 (全站 v5.6：前後端、示範包與三支工作流程同步)
+test("version v5.6 is synchronized across frontend, demo bundle, backend scripts, and workflows", () => {
+  assert.match(indexHtml, /v5\.6/);
+  assert.match(appJs, /v5\.6/);
+  assert.match(demoJs, /engine_version:\s*"5\.6"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.6"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.6"/);
+  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.6"/);
+  assert.match(backfillHistoryPy, /ENGINE_VERSION\s*=\s*"5\.6"/);
+  assert.match(backfillYml, /v5\.6/);
+  assert.match(dailyLabYml, /v5\.6/);
+  assert.match(backfillBrokersYml, /v5\.6/);
 });
 
 // 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
@@ -314,13 +314,14 @@ test("normalizeYearlyRow expands compact v4.4 tuple with yearly_benchmark", () =
   });
 });
 
-// 8. 離線 demo_bundle.js 完整性 (v5.4)
-test("demo_bundle.js matches v5.4 8-year 19-strategy schema with long-swing horizons, chip_squeeze_clean, 7-preset risk_sensitivity, compact_v51 sandbox, 19x19 correlation_matrix, and Track B sector/financials", () => {
+// 8. 離線 demo_bundle.js 完整性 (v5.6)
+test("demo_bundle.js matches v5.6 8-year 19-strategy schema with par_value_split_count, long-swing horizons, chip_squeeze_clean, 7-preset risk_sensitivity, compact_v51 sandbox, 19x19 correlation_matrix, and Track B tier_summary", () => {
   const win = loadDemoBundle();
   const a = win.DEMO_TRACK_A;
-  assert.equal(a.engine_version, "5.4");
+  assert.equal(a.engine_version, "5.6");
   assert.equal(a.span_years, 8.0);
   assert.equal(a.current_regime, "bear");
+  assert.ok(a.corp_actions_meta && a.corp_actions_meta.par_value_split_count >= 25);
   assert.equal(a.strategies.length, 19);
   for (const h of ["T+1", "T+3", "T+5", "T+10", "T+20", "T+40", "T+60", "T+90"]) {
     assert.ok(a.strategies[0].horizons[h], `Missing ${h} in DEMO_TRACK_A`);
@@ -333,7 +334,7 @@ test("demo_bundle.js matches v5.4 8-year 19-strategy schema with long-swing hori
   assert.ok(typeof a.strategies[0].risk_sensitivity[0].exact_2x_positive === "boolean");
   assert.ok("top5_pnl_share_pct" in a.strategies[0].risk_sensitivity[0]);
   assert.ok(typeof a.strategies[0].risk_sensitivity[0].high_top5_reliance === "boolean");
-  assert.equal(win.DEMO_SANDBOX.engine_version, "5.4");
+  assert.equal(win.DEMO_SANDBOX.engine_version, "5.6");
   assert.equal(win.DEMO_SANDBOX.schema, "compact_v51");
   assert.equal(win.DEMO_SANDBOX.strategy_ids.length, 19);
   assert.equal(win.DEMO_SANDBOX.date_regimes.length, win.DEMO_SANDBOX.dates.length);
@@ -366,8 +367,11 @@ test("demo_bundle.js matches v5.4 8-year 19-strategy schema with long-swing hori
   assert.ok(a.portfolio && a.portfolio.correlation_matrix && a.portfolio.annual_vol);
   assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 19);
   assert.ok(a.portfolio.dates.length >= 75, "DEMO_TRACK_A should have >=75 days for RP_rolling60");
-  assert.equal(win.DEMO_TRACK_B.engine_version, "5.4");
+  assert.equal(win.DEMO_TRACK_B.engine_version, "5.6");
   assert.ok(typeof win.DEMO_TRACK_B.brokers_no_etf[0].t5_win_rate === "number");
+  assert.ok(win.DEMO_TRACK_B.brokers_no_etf.every((b) => b.broker_tier && b.broker_tier_zh));
+  assert.ok(win.DEMO_TRACK_B.tier_summary && win.DEMO_TRACK_B.tier_summary.pure_daytrade && win.DEMO_TRACK_B.tier_summary.hq_hedging && win.DEMO_TRACK_B.tier_summary.swing_inst);
+  assert.ok(win.DEMO_TRACK_B.tier_summary_all && win.DEMO_TRACK_B.tier_summary_all.hq_hedging);
   assert.ok(win.DEMO_TRACK_B.limit_up_broker_compare.length === 3);
   assert.ok(win.DEMO_TRACK_B.derivatives_env && win.DEMO_TRACK_B.sbl_tracker);
   assert.ok(win.DEMO_TRACK_B.sector_attribution && win.DEMO_TRACK_B.sector_attribution.sectors.length >= 2);
@@ -1019,6 +1023,88 @@ test("renderMarketPulsePillHtml renders key metrics, bear_override tag, and esca
   assert.equal(htmlXss.includes("onclick='"), false, "single-quote attribute injection must be escaped");
   assert.match(htmlXss, /&lt;script&gt;/);
   assert.match(htmlXss, /&#39;/);
+});
+
+// 15. v5.6 軌道 B VIP 分點 14/5/8 分層篩選、群組對照卡與版本同步
+test("v5.6 inferBrokerTier and filterBrokersList accurately classify and filter 14/5/8 tiers", () => {
+  assert.deepEqual({ ...api.inferBrokerTier({ name: "凱基-台北" }) }, { key: "pure_daytrade", zh: "純隔日沖" });
+  assert.deepEqual({ ...api.inferBrokerTier({ name: "凱基" }) }, { key: "hq_hedging", zh: "總公司避險單" });
+  assert.deepEqual({ ...api.inferBrokerTier({ name: "元大" }) }, { key: "hq_hedging", zh: "總公司避險單" });
+  assert.deepEqual({ ...api.inferBrokerTier({ name: "凱基-信義" }) }, { key: "swing_inst", zh: "波段外資主力" });
+  assert.deepEqual({ ...api.inferBrokerTier({ name: "大摩-摩根士丹利" }) }, { key: "swing_inst", zh: "波段外資主力" });
+  assert.deepEqual(
+    { ...api.inferBrokerTier({ name: "凱基（示範）" }) },
+    { key: "hq_hedging", zh: "總公司避險單" },
+  );
+  assert.deepEqual(
+    { ...api.inferBrokerTier({ name: "自訂測試", broker_tier: "hq_hedging", broker_tier_zh: "總公司避險單" }) },
+    { key: "hq_hedging", zh: "總公司避險單" },
+  );
+
+  const sample = [
+    { name: "凱基-台北", role: "隔日沖主力", grade_label: "偏弱", hq: "9200" },
+    { name: "凱基", role: "總公司避險", grade_label: "雜訊", hq: "9200" },
+    { name: "瑞銀", role: "外資券商", grade_label: "穩健", hq: "1470" },
+  ];
+  assert.equal(api.filterBrokersList(sample, { tierFilter: "all" }).length, 3);
+  assert.deepEqual(api.filterBrokersList(sample, { tierFilter: "pure_daytrade" }).map((x) => x.name), ["凱基-台北"]);
+  assert.deepEqual(api.filterBrokersList(sample, { tierFilter: "hq_hedging" }).map((x) => x.name), ["凱基"]);
+  assert.deepEqual(api.filterBrokersList(sample, { tierFilter: "swing_inst" }).map((x) => x.name), ["瑞銀"]);
+  assert.deepEqual(api.filterBrokersList(sample, { tierFilter: "all", query: "總公司避險單" }).map((x) => x.name), ["凱基"]);
+});
+
+test("v5.6 renderBrokerTierPillsHtml and renderBrokerTierSummaryHtml render accessible controls and escape XSS", () => {
+  const list = [
+    { name: "凱基-台北", broker_tier: "pure_daytrade", broker_tier_zh: "純隔日沖" },
+    { name: "凱基", broker_tier: "hq_hedging", broker_tier_zh: "總公司避險單" },
+    { name: "高盛", broker_tier: "swing_inst", broker_tier_zh: "波段外資主力" },
+  ];
+  const pillsHtml = api.renderBrokerTierPillsHtml(list, "pure_daytrade");
+  assert.match(pillsHtml, /<button[^>]*data-btier="all"[^>]*aria-pressed="false"/);
+  assert.match(pillsHtml, /<button[^>]*data-btier="pure_daytrade"[^>]*aria-pressed="true"/);
+  assert.match(pillsHtml, /<button[^>]*data-btier="hq_hedging"[^>]*aria-pressed="false"/);
+  assert.match(pillsHtml, /<button[^>]*data-btier="swing_inst"[^>]*aria-pressed="false"/);
+  assert.match(pillsHtml, /\(3\)/);
+  assert.match(pillsHtml, /\(1\)/);
+
+  const summaryHtml = api.renderBrokerTierSummaryHtml({
+    pure_daytrade: {
+      broker_tier: "pure_daytrade", broker_tier_zh: `<script>alert(1)</script>`,
+      broker_count: 14, t1_samples: 420, t5_samples: 380,
+      t1_avg_ret: -0.45, t5_avg_ret: -1.12, t5_alpha_pct: -1.55,
+      t5_win_rate: 41.2, reverse_dump_pct: 68.5,
+    },
+    hq_hedging: {
+      broker_tier: "hq_hedging", broker_tier_zh: "總公司避險單",
+      broker_count: 5, t1_samples: 180, t5_samples: 160,
+      t1_avg_ret: 0.12, t5_avg_ret: 0.35, t5_alpha_pct: -0.08,
+      t5_win_rate: 48.0, reverse_dump_pct: 52.1,
+    },
+    swing_inst: {
+      broker_tier: "swing_inst", broker_tier_zh: "波段外資主力",
+      broker_count: 8, t1_samples: 260, t5_samples: 230,
+      t1_avg_ret: 0.55, t5_avg_ret: 1.88, t5_alpha_pct: 1.45,
+      t5_win_rate: 56.4, reverse_dump_pct: 29.8,
+    },
+  }, "swing_inst");
+  assert.equal(summaryHtml.includes("<script>"), false, "broker_tier_zh must be escaped");
+  assert.match(summaryHtml, /&lt;script&gt;/);
+  assert.match(summaryHtml, /data-btier-card="pure_daytrade"/);
+  assert.match(summaryHtml, /data-btier-card="hq_hedging"/);
+  assert.match(summaryHtml, /data-btier-card="swing_inst"[^>]*aria-pressed="true"/);
+  assert.match(summaryHtml, /顯示全部/);
+  assert.match(summaryHtml, /68\.5%/);
+  assert.match(summaryHtml, /\+1\.45%/);
+});
+
+test("v5.6 index.html wires brokerTierSummaryBox, brokerTierPills, and preserves v5.5 4-site ecosystem bar", () => {
+  assert.match(indexHtml, /<title>[\s\S]*v5\.6[\s\S]*<\/title>/);
+  assert.match(indexHtml, /id="brokerTierSummaryBox"/);
+  assert.match(indexHtml, /id="brokerTierPills"[^>]*role="group"[^>]*aria-label="VIP 分點三層分組篩選"/);
+  assert.match(indexHtml, /純隔日沖 14 \/ 總公司避險單 5 \/ 波段外資主力 8/);
+  assert.match(indexHtml, /id="ecosystemNav"/);
+  assert.match(indexHtml, /id="marketPulseSlot"/);
+  assert.match(indexHtml, /tw-fundamental-lab/);
 });
 
 async function runAsyncTests() {

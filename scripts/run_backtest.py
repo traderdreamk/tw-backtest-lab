@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.3 長波段 T+40/60/90 解鎖＋無封頂寬幅移動停利＋去飆股穩健度 ex_top5＋精確 2× 滑價重跑）：寫實台股策略回測引擎
-v5.3 關鍵升級：
-  1. 擴充持有期支援長波段 T+40 / T+60 / T+90（與 T+1/3/5/10/20 並列，共 8 週期）。
-  2. 新增第 19 組研究候選策略 chip_squeeze_clean（籌碼集中純淨版：條件同 chip_squeeze_turn，額外加 dt_ratio < 35%，缺失放行）。
-  3. 升級 risk_sensitivity 為 7 組長波段基準（whole_lot・T+60・avoid_bear=True・T+1開），納入無 +15% 封頂寬幅移動停利與精確 2× 滑價重跑。
-  4. 為 details/<sid>.json 與 strategy_scorecard_api.json 補齊前 5 大獲利個股集中度（ex_top5_stats）與精確 2× 滑價指標。
-  5. 維持 summary_index.json 輕量（< 2.0 MB raw / < 300 KB gzip）與 strategy_scorecard_api.json < 50 KB 向下相容主站 v7.8。
+軌道 A（v5.6 變更面額換發新股 par_value_split 還原＋跨停牌最後有效價安全網＋長波段 T+40/60/90＋ex_top5＋精確 2× 滑價重跑）：寫實台股策略回測引擎
+v5.6 關鍵升級：
+  1. load_corp_actions()、apply_corp_actions_to_position() 與 _resolve_corp_action_ref() 完整支援 type == "par_value_split"（變更面額換發新股）。
+  2. 復牌前後之 RS Rating、MA20、20日高低點、Wilder ATR14 與 MA5 同步前向還原，徹底消除復牌後 20～60 天指標中毒。
+  3. 強化跨停牌最後有效收盤價安全網（last_valid_close[code]），遇未收錄之跨停牌異常跳空安全結算、隔離指標污染，並輸出 detect_unrecorded_split_warnings() 告警。
+  4. 維持 summary_index.json 輕量（< 2.0 MB raw / < 300 KB gzip）與 strategy_scorecard_api.json < 50 KB 向下相容主站 v7.11。
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "5.4"
+ENGINE_VERSION = "5.6"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -191,21 +190,40 @@ def load_all_history(history_dir: Path | None = None) -> tuple[list[str], dict[s
 def load_corp_actions(
     path: Path | None = None,
 ) -> tuple[dict[tuple[str, str], list[dict[str, Any]]], dict[str, Any]]:
-    """載入官方除權息與減資恢復買賣事件；檔案不存在時優雅降級回原 ±10.5% 護欄。"""
+    """載入官方除權息、減資恢復買賣與變更面額換發新股事件；檔案不存在時優雅降級回原 ±10.5% 護欄。"""
     if path is None or not path.exists():
-        return {}, {"loaded": False, "events_count": 0, "effective_events": 0, "date_range": []}
+        return {}, {
+            "loaded": False,
+            "events_count": 0,
+            "effective_events": 0,
+            "par_value_split_count": 0,
+            "date_range": [],
+        }
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
         events = raw.get("events") if isinstance(raw, dict) else None
         if not isinstance(events, list):
-            return {}, {"loaded": False, "events_count": 0, "effective_events": 0, "date_range": []}
+            return {}, {
+                "loaded": False,
+                "events_count": 0,
+                "effective_events": 0,
+                "par_value_split_count": 0,
+                "date_range": [],
+            }
     except Exception as exc:
         print(f"[警告] 讀取公司行動檔 {path} 失敗，降級回 ±10.5% 護欄：{exc}")
-        return {}, {"loaded": False, "events_count": 0, "effective_events": 0, "date_range": []}
+        return {}, {
+            "loaded": False,
+            "events_count": 0,
+            "effective_events": 0,
+            "par_value_split_count": 0,
+            "date_range": [],
+        }
 
     by_key: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     dates_seen: list[str] = []
     effective_count = 0
+    par_split_count = 0
     for ev in events:
         if not isinstance(ev, dict):
             continue
@@ -214,6 +232,8 @@ def load_corp_actions(
         if not dt or not code:
             continue
         dates_seen.append(dt)
+        if str(ev.get("type") or "") == "par_value_split":
+            par_split_count += 1
         c_div = float(ev.get("cash_div") or 0.0)
         s_div = float(ev.get("stock_div") or 0.0)
         ex_r = float(ev.get("exchange_ratio") or 1.0)
@@ -225,6 +245,7 @@ def load_corp_actions(
         "loaded": True,
         "events_count": len(events),
         "effective_events": effective_count,
+        "par_value_split_count": par_split_count,
         "date_range": [min(dates_seen), max(dates_seen)] if dates_seen else [],
     }
     return dict(by_key), meta
@@ -243,9 +264,9 @@ def apply_corp_actions_to_position(
     pos: dict[str, Any], events: list[dict[str, Any]]
 ) -> tuple[float, float | None, bool]:
     """
-    將當日官方除權息／減資事件套用至持倉部位：
+    將當日官方除權息／減資／變更面額換發新股（par_value_split）事件套用至持倉部位：
       - 現金股利／減資退還現金：依持股數計入 cash_added 並累加 pos["div_cash"]
-      - 無償配股／減資換股：按比例調整 pos["shares"]，並還原 adj_entry_px 與 peak_px
+      - 無償配股／減資換股／變更面額拆股：按比例調整 pos["shares"]，並還原 adj_entry_px、entry_atr 與 peak_px
     回傳 (cash_added, eff_ref_px, applied)
     """
     cash_added = 0.0
@@ -277,8 +298,8 @@ def apply_corp_actions_to_position(
                 eff_ref_px = ref_p
             applied = True
 
-        elif ev_type == "capital_reduction":
-            c_div = max(0.0, float(ev.get("cash_div") or 0.0))
+        elif ev_type in ("capital_reduction", "par_value_split"):
+            c_div = 0.0 if ev_type == "par_value_split" else max(0.0, float(ev.get("cash_div") or 0.0))
             ex_r = float(ev.get("exchange_ratio") or 1.0)
             if ex_r <= 0:
                 ex_r = (pre_c / ref_p) if (pre_c > 0 and ref_p > 0) else 1.0
@@ -295,6 +316,8 @@ def apply_corp_actions_to_position(
             pos["peak_px"] = _adj_px(pos.get("peak_px", pos["entry_px"]), c_div, ex_r, pre_c, ref_p)
             if ref_p > 0:
                 eff_ref_px = ref_p
+            elif ev_type == "par_value_split" and pre_c > 0 and ex_r > 0:
+                eff_ref_px = round(pre_c / ex_r, 4)
             applied = True
 
     return cash_added, eff_ref_px, applied
@@ -613,11 +636,68 @@ def _resolve_corp_action_ref(day_events: list[dict[str, Any]] | dict[str, Any] |
                 denom = 1.0 + max(0.0, float(ev.get("stock_div") or 0.0))
                 if prev_c > c_div and denom > 0:
                     eff_ref = (prev_c - c_div) / denom
-            elif ev_type == "capital_reduction":
+            elif ev_type in ("capital_reduction", "par_value_split"):
                 ex_r = float(ev.get("exchange_ratio") or 1.0)
-                if prev_c > c_div and ex_r > 0:
-                    eff_ref = (prev_c - c_div) / ex_r
+                c_eff = 0.0 if ev_type == "par_value_split" else c_div
+                if prev_c > c_eff and ex_r > 0:
+                    eff_ref = (prev_c - c_eff) / ex_r
     return eff_ref
+
+
+def detect_unrecorded_split_warnings(
+    dates: list[str],
+    market_data: dict[str, dict[str, dict[str, Any]]],
+    corp_actions: dict[tuple[str, str], list[dict[str, Any]]] | None = None,
+    drop_threshold_pct: float = -40.0,
+) -> list[dict[str, Any]]:
+    """v5.6 跨停牌最後有效收盤價掃描：偵測未收錄之大幅折價跳空（疑似未收錄分割／變更面額或颱風順延事件）。"""
+    last_valid_close: dict[str, tuple[str, int, float]] = {}
+    ca_dates_by_code: dict[str, list[str]] = defaultdict(list)
+    if corp_actions:
+        for dt_ca, code_ca in corp_actions.keys():
+            ca_dates_by_code[code_ca].append(dt_ca)
+        for code_ca in ca_dates_by_code:
+            ca_dates_by_code[code_ca].sort()
+
+    warnings: list[dict[str, Any]] = []
+    for d_idx, dt in enumerate(dates):
+        cur_day = market_data[dt]
+        for code, bar in cur_day.items():
+            cur_c = float(bar.get("c") or 0.0)
+            if cur_c <= 0 or code.startswith("00"):
+                continue
+            prev_info = last_valid_close.get(code)
+            if prev_info is not None:
+                prev_dt, prev_idx, prev_c = prev_info
+                if prev_c > 0:
+                    cur_o = float(bar.get("o") or cur_c)
+                    if cur_o <= 0:
+                        cur_o = cur_c
+                    gap_pct = (cur_o - prev_c) / prev_c * 100.0
+                    close_gap_pct = (cur_c - prev_c) / prev_c * 100.0
+                    if min(gap_pct, close_gap_pct) <= drop_threshold_pct:
+                        has_ca = bool(corp_actions and corp_actions.get((dt, code)))
+                        if not has_ca:
+                            shifted = None
+                            for ca_dt in ca_dates_by_code.get(code, ()):
+                                if prev_dt < ca_dt < dt:
+                                    shifted = ca_dt
+                            warnings.append({
+                                "date": dt,
+                                "prev_date": prev_dt,
+                                "gap_days": d_idx - prev_idx,
+                                "code": code,
+                                "name": str(bar.get("name") or ""),
+                                "prev_close": round(prev_c, 2),
+                                "open": round(cur_o, 2),
+                                "close": round(cur_c, 2),
+                                "gap_pct": round(gap_pct, 2),
+                                "close_gap_pct": round(close_gap_pct, 2),
+                                "implied_ratio": round(prev_c / cur_o, 2) if cur_o > 0 else None,
+                                "shifted_ca_date": shifted,
+                            })
+            last_valid_close[code] = (dt, d_idx, cur_c)
+    return warnings
 
 
 def precompute_rs_rating_table(
@@ -761,8 +841,11 @@ def precompute_atr14_table(
             if eff_ref > 0 and prev_c > 0:
                 adj_mult = eff_ref / prev_c
                 tr_i = max(h - l, abs(h - eff_ref), abs(l - eff_ref))
-            elif prev_c > 0 and o > 0 and abs((o - prev_c) / prev_c) > 0.105:
-                adj_mult = o / prev_c
+            elif prev_c > 0 and (
+                (o > 0 and abs((o - prev_c) / prev_c) > 0.105)
+                or abs((c - prev_c) / prev_c) > 0.105
+            ):
+                adj_mult = (o / prev_c) if o > 0 else (c / prev_c)
                 tr_i = max(0.0, h - l)
             else:
                 adj_mult = 1.0
@@ -804,7 +887,6 @@ def precompute_signals_and_sandbox(
         for code, bar in market_data[dt].items():
             stock_series[code].append((d_idx, bar))
 
-    ca_codes: set[str] = {c for (_dt, c) in corp_actions.keys()} if corp_actions else set()
     min_price = float(cfg.get("min_price", 10.0))
     min_turnover = float(cfg.get("min_turnover_twd", 20_000_000))
     # v4.4 真 90 天沙盒視窗：扣除最後一日無 T+1 資料後，往前推 90 個完整可驗證交易日
@@ -822,25 +904,40 @@ def precompute_signals_and_sandbox(
         trusts = [b["t"] for _, b in seq]
         insts = [b["inst"] for _, b in seq]
 
-        # v5.0.1 還原價均線／20日高低防呆：消除減資後 20 日內假創高與除權息後假破均線
-        if code in ca_codes and corp_actions:
-            adj_closes: list[float] = [0.0] * n
-            adj_closes[0] = float(closes[0])
-            for k in range(1, n):
-                prev_ck = float(closes[k - 1])
-                cur_ck = float(closes[k])
-                prev_ak = adj_closes[k - 1]
-                if prev_ck <= 0 or cur_ck <= 0 or prev_ak <= 0:
-                    adj_closes[k] = prev_ak
-                    continue
-                dt_k = dates[seq[k][0]]
-                eff_ref = _resolve_corp_action_ref(corp_actions.get((dt_k, code)), prev_ck)
-                if eff_ref > 0:
-                    adj_closes[k] = prev_ak * (cur_ck / eff_ref)
-                else:
-                    adj_closes[k] = prev_ak * (cur_ck / prev_ck)
-        else:
-            adj_closes = closes
+        # v5.6 全面前向還原（涵蓋除權息／減資／par_value_split，以及未收錄跨停牌大幅跳空隔離）
+        adj_closes: list[float] = [0.0] * n
+        adj_highs: list[float] = [0.0] * n
+        adj_lows: list[float] = [0.0] * n
+        eff_refs: list[float] = [0.0] * n
+        adj_closes[0] = float(closes[0])
+        adj_highs[0] = float(highs[0])
+        adj_lows[0] = float(lows[0])
+        for k in range(1, n):
+            prev_ck = float(closes[k - 1])
+            cur_ck = float(closes[k])
+            cur_ok = float(seq[k][1].get("o") or cur_ck)
+            prev_ak = adj_closes[k - 1]
+            if prev_ck <= 0 or cur_ck <= 0 or prev_ak <= 0:
+                adj_closes[k] = prev_ak
+                adj_highs[k] = adj_highs[k - 1]
+                adj_lows[k] = adj_lows[k - 1]
+                continue
+            dt_k = dates[seq[k][0]]
+            eff_ref = _resolve_corp_action_ref(corp_actions.get((dt_k, code)), prev_ck) if corp_actions else 0.0
+            eff_refs[k] = eff_ref
+            if eff_ref > 0:
+                adj_closes[k] = prev_ak * (cur_ck / eff_ref)
+            elif (seq[k][0] - seq[k - 1][0]) >= 2 and (
+                (cur_ok > 0 and abs((cur_ok - prev_ck) / prev_ck) > 0.105)
+                or abs((cur_ck - prev_ck) / prev_ck) > 0.105
+            ):
+                intraday = (cur_ck / cur_ok) if cur_ok > 0 else 1.0
+                adj_closes[k] = prev_ak * max(0.895, min(1.105, intraday))
+            else:
+                adj_closes[k] = prev_ak * (cur_ck / prev_ck)
+            scale_k = adj_closes[k] / cur_ck if cur_ck > 0 else 1.0
+            adj_highs[k] = float(highs[k]) * scale_k
+            adj_lows[k] = float(lows[k]) * scale_k
 
         for i in range(20, n):
             d_idx, bar = seq[i]
@@ -855,10 +952,12 @@ def precompute_signals_and_sandbox(
             if bar["c"] < min_price or turnover_twd < min_turnover:
                 continue
 
-            pct = (bar["c"] - prev_c) / prev_c * 100.0
+            pct_denom = eff_refs[i] if eff_refs[i] > 0 else prev_c
+            pct = (bar["c"] - pct_denom) / pct_denom * 100.0 if pct_denom > 0 else 0.0
             if abs(pct) > 10.5:
                 continue
-            prev_pct = ((prev_c - prev2_c) / prev2_c * 100.0) if prev2_c > 0 else 0.0
+            prev_pct_denom = eff_refs[i - 1] if (i >= 1 and eff_refs[i - 1] > 0) else prev2_c
+            prev_pct = ((prev_c - prev_pct_denom) / prev_pct_denom * 100.0) if prev_pct_denom > 0 else 0.0
             adj_c = adj_closes[i]
             adj_prev_c = adj_closes[i - 1]
             ma5 = sum(adj_closes[i - 4 : i + 1]) / 5.0
@@ -976,8 +1075,8 @@ def precompute_signals_and_sandbox(
                         triggered_any = True
 
                 inst5 = sum(insts[i - 4 : i + 1])
-                hi5 = max(highs[i - 5 : i])
-                lo5 = min(lows[i - 5 : i])
+                hi5 = max(adj_highs[i - 5 : i])
+                lo5 = min(adj_lows[i - 5 : i])
                 amp5 = (hi5 - lo5) / lo5 * 100.0 if lo5 > 0 else 99.0
                 if inst5 > 1000 and amp5 < 6.0 and bar["c"] > bar["o"] and adj_c > ma5 and adj_c > ma10 and vol5 > 0 and bar["vol"] > vol5 * 1.3 and bar["vol"] >= 600:
                     signals["chip_squeeze_turn"][dt].append((code, float(inst5) * bar["c"]))
@@ -1087,21 +1186,45 @@ def precompute_signals_and_sandbox(
 
 
 def precompute_ma5_table(
-    dates: list[str], market_data: dict[str, dict[str, dict[str, Any]]]
+    dates: list[str],
+    market_data: dict[str, dict[str, dict[str, Any]]],
+    corp_actions: dict[tuple[str, str], list[dict[str, Any]]] | None = None,
 ) -> dict[str, dict[str, float]]:
-    """v4.3 加速：一次性預計算全市場每日 5 日均線表，消除 r7105 迴圈內 420 次重複計算。"""
+    """v5.6 預計算全市場每日還原 5 日均線表，同步支援官方公司行動與未收錄跨停牌跳空縮放。"""
     ma5_table: dict[str, dict[str, float]] = {}
     rolling: dict[str, list[float]] = {}
-    for dt in dates:
+    prev_close_by_code: dict[str, float] = {}
+    prev_idx_by_code: dict[str, int] = {}
+    for d_idx, dt in enumerate(dates):
         day_ma5: dict[str, float] = {}
         for code, bar in market_data[dt].items():
+            cur_c = float(bar.get("c") or 0.0)
+            if cur_c <= 0:
+                continue
+            cur_o = float(bar.get("o") or cur_c)
             arr = rolling.get(code)
             if arr is None:
                 arr = []
                 rolling[code] = arr
-            arr.append(bar["c"])
+            prev_c = prev_close_by_code.get(code, 0.0)
+            prev_idx = prev_idx_by_code.get(code, d_idx)
+            if arr and prev_c > 0:
+                eff_ref = _resolve_corp_action_ref(corp_actions.get((dt, code)), prev_c) if corp_actions else 0.0
+                scale = 1.0
+                if eff_ref > 0:
+                    scale = eff_ref / prev_c
+                elif (d_idx - prev_idx) >= 2 and (
+                    (cur_o > 0 and abs((cur_o - prev_c) / prev_c) > 0.105)
+                    or abs((cur_c - prev_c) / prev_c) > 0.105
+                ):
+                    scale = (cur_o / prev_c) if cur_o > 0 else (cur_c / prev_c)
+                if scale != 1.0:
+                    arr[:] = [x * scale for x in arr]
+            arr.append(cur_c)
             if len(arr) > 5:
                 del arr[0]
+            prev_close_by_code[code] = cur_c
+            prev_idx_by_code[code] = d_idx
             if len(arr) == 5:
                 day_ma5[code] = (arr[0] + arr[1] + arr[2] + arr[3] + arr[4]) * 0.2
         ma5_table[dt] = day_ma5
@@ -1313,6 +1436,17 @@ def simulate_strategy(
     is_r7105 = (exit_mode == "r7105")
     need_local_ma5 = is_r7105 and ma5_table is None
     recent_closes: dict[str, list[float]] = defaultdict(list) if need_local_ma5 else {}
+    local_last_close: dict[str, float] = {}
+    local_last_idx: dict[str, int] = {}
+
+    def _find_last_valid_close(code: str, before_idx: int) -> float:
+        for k in range(before_idx - 1, -1, -1):
+            pb = market_data[dates[k]].get(code)
+            if pb:
+                pc = float(pb.get("c") or 0.0)
+                if pc > 0:
+                    return pc
+        return 0.0
 
     cash = initial_capital
     realized_pnl_amt = 0.0
@@ -1433,10 +1567,30 @@ def simulate_strategy(
         prev_day = market_data[dates[d_idx - 1]] if d_idx > 0 else {}
         if need_local_ma5:
             for c_code, c_bar in cur_day.items():
+                cur_c = float(c_bar.get("c") or 0.0)
+                if cur_c <= 0:
+                    continue
+                cur_o = float(c_bar.get("o") or cur_c)
                 arr = recent_closes[c_code]
-                arr.append(c_bar["c"])
+                prev_c_l = local_last_close.get(c_code, 0.0)
+                prev_i_l = local_last_idx.get(c_code, d_idx)
+                if arr and prev_c_l > 0:
+                    eff_r = _resolve_corp_action_ref(corp_actions.get((dt, c_code)), prev_c_l) if corp_actions else 0.0
+                    scale = 1.0
+                    if eff_r > 0:
+                        scale = eff_r / prev_c_l
+                    elif (d_idx - prev_i_l) >= 2 and (
+                        (cur_o > 0 and abs((cur_o - prev_c_l) / prev_c_l) > 0.105)
+                        or abs((cur_c - prev_c_l) / prev_c_l) > 0.105
+                    ):
+                        scale = (cur_o / prev_c_l) if cur_o > 0 else (cur_c / prev_c_l)
+                    if scale != 1.0:
+                        arr[:] = [x * scale for x in arr]
+                arr.append(cur_c)
                 if len(arr) > 5:
                     del arr[0]
+                local_last_close[c_code] = cur_c
+                local_last_idx[c_code] = d_idx
 
         # ---- 1. 處理既有持倉出場與異常事件 ----
         still_open: list[dict[str, Any]] = []
@@ -1458,18 +1612,28 @@ def simulate_strategy(
                     pos["corp_adjusted"] = True
                     corp_action_adjusted += 1
 
-            # 安全網：未收錄官方公司行動（合併、新股蜜月期等）時，維持 ±10.5% 雙向跳空前收盤結算
+            # v5.6 跨停牌安全網：未收錄官方公司行動時，改依「最後有效交易日收盤價」判定跳空結算
+            lazy_lvc: float | None = None
+            has_prev_c = bool(prev_bar and prev_bar["c"] > 0)
             if not applied:
-                if prev_bar and is_corp_action_gap(bar, prev_bar["c"], gap_thresh):
+                if has_prev_c:
+                    ref_last_c = prev_bar["c"]
+                else:
+                    lazy_lvc = _find_last_valid_close(code, d_idx)
+                    ref_last_c = lazy_lvc if lazy_lvc > 0 else pos["last_px"]
+                if ref_last_c > 0 and is_corp_action_gap(bar, ref_last_c, gap_thresh):
                     corp_action_settled += 1
-                    close_position(pos, dt, prev_bar["c"], "除權息前結算")
-                    continue
-                if prev_bar is None and pos["last_px"] > 0 and is_corp_action_gap(bar, pos["last_px"], gap_thresh):
-                    corp_action_settled += 1
-                    close_position(pos, dt, pos["last_px"], "除權息前結算")
+                    close_position(pos, dt, ref_last_c, "除權息前結算")
                     continue
 
-            eff_prev_close = eff_ref_px if (applied and eff_ref_px and eff_ref_px > 0) else (prev_bar["c"] if prev_bar else None)
+            if applied and eff_ref_px and eff_ref_px > 0:
+                eff_prev_close = eff_ref_px
+            elif has_prev_c:
+                eff_prev_close = prev_bar["c"]
+            else:
+                if lazy_lvc is None:
+                    lazy_lvc = _find_last_valid_close(code, d_idx)
+                eff_prev_close = lazy_lvc if lazy_lvc > 0 else None
             if applied and eff_ref_px and eff_ref_px > 0 and prev_bar and prev_bar["c"] > 0:
                 eff_prev_low = prev_bar["l"] * (eff_ref_px / prev_bar["c"])
             else:
@@ -1538,15 +1702,18 @@ def simulate_strategy(
                         continue
                     bar = cur_day.get(code)
                     prev_bar = prev_day.get(code)
-                    if not bar or not prev_bar or bar["c"] <= 0:
+                    if not bar or bar["c"] <= 0:
+                        continue
+                    base_ref_c = (
+                        prev_bar["c"]
+                        if (prev_bar and prev_bar["c"] > 0)
+                        else _find_last_valid_close(code, d_idx)
+                    )
+                    if base_ref_c <= 0:
                         continue
                     ent_events = corp_actions.get((dt, code)) if corp_actions else None
-                    ent_ref_c = prev_bar["c"]
-                    if ent_events:
-                        for ev in ent_events:
-                            rp = float(ev.get("ref_price") or 0.0)
-                            if rp > 0:
-                                ent_ref_c = rp
+                    ent_eff = _resolve_corp_action_ref(ent_events, base_ref_c) if ent_events else 0.0
+                    ent_ref_c = ent_eff if ent_eff > 0 else base_ref_c
                     if is_limit_up_locked(bar, ent_ref_c) or (
                         ent_ref_c > 0 and bar["o"] >= ent_ref_c * 1.095 and bar["o"] == bar["l"]
                     ):
@@ -1554,6 +1721,8 @@ def simulate_strategy(
                         continue
                     if is_corp_action_gap(bar, ent_ref_c, gap_thresh):
                         corp_action_skipped += 1
+                        continue
+                    if not prev_bar:
                         continue
 
                     day_turnover = bar["vol"] * 1000.0 * bar["c"]
@@ -1613,13 +1782,10 @@ def simulate_strategy(
                     prev_bar = prev_day.get(code)
                     if not bar or not prev_bar or bar["o"] <= 0:
                         continue
+                    base_ref_c = prev_bar["c"] if prev_bar["c"] > 0 else _find_last_valid_close(code, d_idx)
                     ent_events = corp_actions.get((dt, code)) if corp_actions else None
-                    ent_ref_c = prev_bar["c"]
-                    if ent_events:
-                        for ev in ent_events:
-                            rp = float(ev.get("ref_price") or 0.0)
-                            if rp > 0:
-                                ent_ref_c = rp
+                    ent_eff = _resolve_corp_action_ref(ent_events, base_ref_c) if ent_events else 0.0
+                    ent_ref_c = ent_eff if ent_eff > 0 else base_ref_c
                     if is_limit_up_locked(bar, ent_ref_c):
                         missed_limit_up += 1
                         continue
@@ -3075,7 +3241,13 @@ def main() -> None:
 
     dates, market_data, extra_days = load_all_history(args.history_dir)
     if args.no_corp_actions:
-        corp_actions, corp_meta = {}, {"loaded": False, "events_count": 0, "effective_events": 0, "date_range": []}
+        corp_actions, corp_meta = {}, {
+            "loaded": False,
+            "events_count": 0,
+            "effective_events": 0,
+            "par_value_split_count": 0,
+            "date_range": [],
+        }
     else:
         corp_actions, corp_meta = load_corp_actions(args.corp_actions)
 
@@ -3115,8 +3287,22 @@ def main() -> None:
         print(out["message"])
         return
 
-    ca_label = f"官方事件 {corp_meta['events_count']} 筆" if corp_meta.get("loaded") else "降級 ±10.5% 安全網"
+    ca_label = (
+        f"官方事件 {corp_meta['events_count']} 筆（含變更面額 {corp_meta.get('par_value_split_count', 0)} 筆）"
+        if corp_meta.get("loaded")
+        else "降級 ±10.5% 安全網"
+    )
     print(f"載入 {len(dates)} 個交易日（進階欄位 {extra_days} 天｜{ca_label}），開始計算 v{ENGINE_VERSION} 三口徑 {len(STRATEGIES_META)} 策略回測...")
+    unrecorded_warnings = detect_unrecorded_split_warnings(dates, market_data, corp_actions=corp_actions)
+    corp_meta["unrecorded_split_warnings_count"] = len(unrecorded_warnings)
+    if unrecorded_warnings:
+        print(f"[告警] 偵測到 {len(unrecorded_warnings)} 筆疑似未收錄之大幅折價跳空（已啟用 last_valid_close 安全網保護）：")
+        for w in unrecorded_warnings[:30]:
+            shift_note = f"（疑颱風順延，前事件 {w['shifted_ca_date']}）" if w.get("shifted_ca_date") else ""
+            print(
+                f"  - {w['date']} {w['code']} {w['name']}：前有效收盤 {w['prev_date']}={w['prev_close']:.2f} "
+                f"→ 開 {w['open']:.2f} / 收 {w['close']:.2f}（間隔 {w['gap_days']} 日｜開盤 {w['gap_pct']:.1f}%｜估算倍數 {w['implied_ratio']}x）{shift_note}"
+            )
     regime, bench_ret, bench_daily = build_market_regime_and_benchmark(dates, market_data)
     rs_table = precompute_rs_rating_table(dates, market_data, corp_actions=corp_actions)
     turnover5_table = precompute_turnover5_table(dates, market_data)
@@ -3124,7 +3310,7 @@ def main() -> None:
     signals, sandbox_rows = precompute_signals_and_sandbox(
         dates, market_data, DEFAULT_CONFIG, rs_table=rs_table, corp_actions=corp_actions
     )
-    ma5_table = precompute_ma5_table(dates, market_data)
+    ma5_table = precompute_ma5_table(dates, market_data, corp_actions=corp_actions)
 
     sl_grid = [-4.0, -7.0, -10.0, -15.0]
     h_grid = DEFAULT_CONFIG["horizons"]

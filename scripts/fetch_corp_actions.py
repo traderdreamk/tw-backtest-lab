@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.3）：官方 8 年（2019–2026）上市櫃除權息與減資恢復買賣事件抓取腳本（100% 免費官方 API）
+軌道 A（v5.6）：官方 8 年（2019–2026）上市櫃除權息、減資恢復買賣與變更面額換發新股（par_value_split）抓取腳本（100% 免費官方 API）
 
-抓取 4 支官方端點（一律逐年抓取避免逾時）：
+抓取 6 支官方端點：
   1. 證交所除權息結果：GET  https://www.twse.com.tw/rwd/zh/exRight/TWT49U
   2. 櫃買除權息結果：  POST https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ
   3. 證交所減資恢復買賣：GET  https://www.twse.com.tw/rwd/zh/reducation/TWTAUU
   4. 櫃買減資恢復買賣：  POST https://www.tpex.org.tw/www/zh-tw/bulletin/revivt
+  5. 證交所變更股票面額：GET  https://www.twse.com.tw/rwd/zh/change/TWTB8U
+  6. 櫃買變更股票面額：  POST https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt
 
-輸出格式：data/corp_actions.json（可用 --output 指定測試路徑）
-支援 --incremental（既有檔含 >=3 個年度且最早事件年份 <= start_year 時僅抓當年與前一年並合併；否則自動全量補齊自 start_year 起）。
+另內建經官方公告與歷史報價交叉驗證之 PAR_VALUE_SPLITS 基準表（2019–2026 共 25 筆），確保離線或 API 暫時異常時仍完整覆蓋。
+輸出格式：data/corp_actions.json（可用 --output 指定測試路徑；ex_dividend stock_div 維持「每股配股比率」向下相容 tw-fundamental-lab v2.0）。
+支援 --incremental（既有檔含 >=3 個年度、最早事件年份 <= start_year 且已收錄 par_value_split 時僅抓當年與前一年並合併；否則自動全量補齊）。
 網路異常時保留既有檔且不中斷主流程。
 """
 
@@ -28,7 +31,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.4"
+ENGINE_VERSION = "5.6"
 SCHEMA_VERSION = "1.0"
 DEFAULT_START_YEAR = 2019
 
@@ -40,6 +43,8 @@ TWSE_EX_URL = "https://www.twse.com.tw/rwd/zh/exRight/TWT49U"
 TPEX_EX_URL = "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ"
 TWSE_RED_URL = "https://www.twse.com.tw/rwd/zh/reducation/TWTAUU"
 TPEX_RED_URL = "https://www.tpex.org.tw/www/zh-tw/bulletin/revivt"
+TWSE_PAR_URL = "https://www.twse.com.tw/rwd/zh/change/TWTB8U"
+TPEX_PAR_URL = "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt"
 
 HEADERS = {
     "User-Agent": (
@@ -54,6 +59,39 @@ HEADERS = {
 VALID_CODE_RE = re.compile(r"^[0-9]{4,6}[A-Z]?$")
 TPEX_RATIO_RE = re.compile(r"每[壹一]?仟股換發新股票[^0-9]*([0-9][0-9.,]*)")
 TPEX_REFUND_RE = re.compile(r"每股退還股款[^0-9]*([0-9][0-9.,]*)")
+TPEX_PAR_RATIO_RE = re.compile(r"變更股票面額換股率[^0-9]*([0-9][0-9.,]*)")
+
+# 經證交所 TWTB8U、櫃買 pvChgRslt 與 data/history 歷史報價交叉驗證之變更面額換發新股基準表（2019–2026 共 25 筆）
+# Tuple 格式：(恢復買賣日, 股票代號, 市場, 停止買賣前收盤價, 恢復買賣參考價, 換股率 exchange_ratio)
+_PAR_VALUE_SPLIT_SPECS: tuple[tuple[str, str, str, float, float, float], ...] = (
+    # TWSE (10)
+    ("2020-08-17", "8070", "TWSE", 190.0, 19.0, 10.0),      # 長華*
+    ("2021-10-18", "6531", "TWSE", 750.0, 375.0, 2.0),      # 愛普*
+    ("2022-07-13", "6415", "TWSE", 2485.0, 621.25, 4.0),    # 矽力*-KY
+    ("2024-11-11", "8476", "TWSE", 58.8, 29.4, 2.0),        # 台境*
+    ("2025-06-30", "4763", "TWSE", 885.0, 88.5, 10.0),      # 材料*-KY
+    ("2025-07-21", "6919", "TWSE", 1215.0, 121.5, 10.0),    # 康霈*
+    ("2025-08-25", "2327", "TWSE", 546.0, 136.5, 4.0),      # 國巨*
+    ("2025-11-17", "8422", "TWSE", 250.0, 25.0, 10.0),      # 可寧衛*
+    ("2026-01-19", "7780", "TWSE", 185.0, 18.5, 10.0),      # 大研生醫*
+    ("2026-09-07", "6949", "TWSE", 1490.0, 74.5, 20.0),     # 沛爾*-創
+    # TPEx (15)
+    ("2019-09-09", "6548", "TPEx", 312.0, 31.2, 10.0),      # 長科*
+    ("2022-08-29", "6613", "TPEx", 169.0, 84.5, 2.0),       # 朋億*
+    ("2022-09-05", "6548", "TPEx", 90.6, 36.24, 2.5),       # 長科*
+    ("2022-09-19", "5536", "TPEx", 206.0, 103.0, 2.0),      # 聖暉*
+    ("2022-12-12", "3093", "TPEx", 109.5, 27.38, 4.0),      # 港建*
+    ("2024-09-09", "6763", "TPEx", 491.0, 49.1, 10.0),      # 綠界科技*
+    ("2024-09-09", "8932", "TPEx", 169.5, 84.75, 2.0),      # 智通*
+    ("2024-12-09", "5278", "TPEx", 319.5, 31.95, 10.0),     # 尚凡*
+    ("2025-03-31", "5314", "TPEx", 1390.0, 69.5, 20.0),     # 世紀*
+    ("2026-03-09", "8932", "TPEx", 199.5, 99.75, 2.0),      # 智通*
+    ("2026-04-13", "8937", "TPEx", 145.5, 36.38, 4.0),      # 合騏*
+    ("2026-04-20", "3086", "TPEx", 325.0, 32.5, 10.0),      # 華義*
+    ("2026-08-10", "5904", "TPEx", 720.0, 72.0, 10.0),      # 寶雅*
+    ("2026-08-31", "4747", "TPEx", 56.5, 28.25, 2.0),       # 強生*
+    ("2026-12-28", "6870", "TPEx", 531.0, 132.75, 4.0),     # 騰雲*
+)
 
 
 def sleep_polite(min_sec: float = 0.5, max_sec: float = 1.0) -> None:
@@ -417,6 +455,147 @@ def parse_tpex_capital_reduction(payload: dict[str, Any] | None) -> list[dict[st
     return events
 
 
+def _normalize_par_split_ratio(raw_ratio: float) -> float:
+    """正規化變更面額換股率（處理參考價兩位小數四捨五入誤差，如 109.50 / 27.38 -> 4.0）。"""
+    if raw_ratio >= 1.0:
+        snapped = round(raw_ratio * 2.0) / 2.0
+        if abs(raw_ratio - snapped) <= 0.002:
+            return round(snapped, 6)
+    return round(raw_ratio, 6)
+
+
+PAR_VALUE_SPLITS: list[dict[str, Any]] = [
+    _make_event(
+        dt=dt,
+        code=code,
+        market=market,
+        ev_type="par_value_split",
+        cash_div=0.0,
+        stock_div=0.0,
+        pre_close=pre_close,
+        ref_price=ref_price,
+        exchange_ratio=exchange_ratio,
+    )
+    for dt, code, market, pre_close, ref_price, exchange_ratio in _PAR_VALUE_SPLIT_SPECS
+]
+
+
+def get_seed_par_value_splits(
+    start_year: int = DEFAULT_START_YEAR,
+    end_year: int = 9999,
+) -> list[dict[str, Any]]:
+    """回傳指定年度範圍內之已驗證變更面額基準事件（淺拷貝，避免外部異動）。"""
+    out: list[dict[str, Any]] = []
+    for ev in PAR_VALUE_SPLITS:
+        yr_str = str(ev.get("date", ""))[:4]
+        if yr_str.isdigit() and start_year <= int(yr_str) <= end_year:
+            out.append(dict(ev))
+    return out
+
+
+def parse_twse_par_value_split(payload: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """解析證交所變更股票面額恢復買賣參考價格表（TWTB8U）。"""
+    if not isinstance(payload, dict):
+        return []
+    rows = payload.get("data") or []
+    fields = payload.get("fields") or []
+    if not rows:
+        return []
+
+    i_dt = _find_col(fields, ("恢復買賣日期",), 0)
+    i_code = _find_col(fields, ("股票代號", "代號"), 1)
+    i_pre = _find_col(fields, ("停止買賣前收盤價格", "最後交易日之收盤價格"), 3)
+    i_ref = _find_col(fields, ("恢復買賣參考價", "恢復買賣開始參考價"), 4)
+
+    events: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, list) or len(row) <= max(i_dt, i_code, i_pre, i_ref):
+            continue
+        dt = parse_roc_or_iso_date(row[i_dt])
+        code = str(row[i_code]).strip()
+        if not dt or not _is_valid_code(code):
+            continue
+        pre_close = parse_float(row[i_pre]) or 0.0
+        ref_price = parse_float(row[i_ref]) or 0.0
+        if pre_close <= 0 or ref_price <= 0:
+            continue
+        ratio = _normalize_par_split_ratio(pre_close / ref_price)
+        if not (0.05 <= ratio <= 100.0) or abs(ratio - 1.0) <= 1e-4:
+            continue
+        events.append(_make_event(
+            dt=dt,
+            code=code,
+            market="TWSE",
+            ev_type="par_value_split",
+            cash_div=0.0,
+            stock_div=0.0,
+            pre_close=pre_close,
+            ref_price=ref_price,
+            exchange_ratio=ratio,
+        ))
+    return events
+
+
+def parse_tpex_par_value_split(payload: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """解析櫃買變更股票面額恢復買賣參考價格表（pvChgRslt），優先從詳細資料提取精準換股率。"""
+    if not isinstance(payload, dict):
+        return []
+    tables = payload.get("tables") or []
+    if not tables or not isinstance(tables[0], dict):
+        return []
+    tbl = tables[0]
+    rows = tbl.get("data") or []
+    fields = tbl.get("fields") or []
+    if not rows:
+        return []
+
+    i_dt = _find_col(fields, ("恢復買賣日期",), 0)
+    i_code = _find_col(fields, ("證券代號", "股票代號", "代號"), 1)
+    i_pre = _find_col(fields, ("最後交易日之收盤價格", "停止買賣前收盤價格"), 3)
+    i_ref = _find_col(fields, ("恢復買賣開始參考價", "恢復買賣參考價"), 4)
+    i_detail = _find_col(fields, ("詳細資料",), 8)
+
+    events: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, list) or len(row) <= max(i_dt, i_code, i_pre, i_ref):
+            continue
+        dt = parse_roc_or_iso_date(row[i_dt])
+        code = str(row[i_code]).strip()
+        if not dt or not _is_valid_code(code):
+            continue
+        pre_close = parse_float(row[i_pre]) or 0.0
+        ref_price = parse_float(row[i_ref]) or 0.0
+        if pre_close <= 0 or ref_price <= 0:
+            continue
+
+        detail_html = html.unescape(str(row[i_detail])) if i_detail < len(row) else ""
+        ratio: float | None = None
+        m_ratio = TPEX_PAR_RATIO_RE.search(detail_html)
+        if m_ratio:
+            val = parse_float(m_ratio.group(1))
+            if val is not None and 0.05 <= val <= 100.0 and abs(val - 1.0) > 1e-4:
+                ratio = round(val, 6)
+        if ratio is None:
+            cand = _normalize_par_split_ratio(pre_close / ref_price)
+            if 0.05 <= cand <= 100.0 and abs(cand - 1.0) > 1e-4:
+                ratio = cand
+        if ratio is None:
+            continue
+
+        events.append(_make_event(
+            dt=dt,
+            code=code,
+            market="TPEx",
+            ev_type="par_value_split",
+            cash_div=0.0,
+            stock_div=0.0,
+            pre_close=pre_close,
+            ref_price=ref_price,
+            exchange_ratio=ratio,
+        ))
+    return events
+
+
 def fetch_json_with_retry(
     session: requests.Session,
     url: str,
@@ -444,7 +623,7 @@ def fetch_json_with_retry(
                 if not text:
                     return "error", None
                 return "ok", resp.json()
-            if resp.status_code in (403, 429, 500, 502, 503, 504) and attempt < len(backoff):
+            if resp.status_code in (403, 429, 500, 502, 503, 504, 522, 524) and attempt < len(backoff):
                 wait = backoff[attempt] + random.uniform(0.5, 2.0)
                 print(f"  [重試] HTTP {resp.status_code}，等待 {wait:.1f} 秒：{url}")
                 time.sleep(wait)
@@ -505,7 +684,7 @@ def fetch_corp_actions_range(
     years: list[int],
     session: requests.Session | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int], int, int]:
-    """逐年抓取 4 支官方 API，回傳 (events, counts_by_api, ok_calls, failed_calls)。"""
+    """抓取 6 支官方 API（除權息／減資／變更面額），回傳 (events, counts_by_api, ok_calls, failed_calls)。"""
     own_session = session is None
     sess = session or requests.Session()
     collected: list[dict[str, Any]] = []
@@ -514,6 +693,8 @@ def fetch_corp_actions_range(
         "tpex_ex_dividend": 0,
         "twse_capital_reduction": 0,
         "tpex_capital_reduction": 0,
+        "twse_par_value_split": 0,
+        "tpex_par_value_split": 0,
     }
     ok_calls = 0
     failed_calls = 0
@@ -587,6 +768,41 @@ def fetch_corp_actions_range(
             else:
                 failed_calls += 1
             sleep_polite()
+
+            # 5. TPEx 變更股票面額恢復買賣 pvChgRslt
+            st, data = fetch_json_with_retry(
+                sess,
+                TPEX_PAR_URL,
+                method="POST",
+                form_data={"startDate": f"{yr}/01/01", "endDate": f"{yr}/12/31", "code": "", "response": "json"},
+            )
+            if st == "ok":
+                ok_calls += 1
+                evs = parse_tpex_par_value_split(data)
+                counts["tpex_par_value_split"] += len(evs)
+                collected.extend(evs)
+                print(f"  [{yr}] TPEx pvChgRslt 變更面額：{len(evs)} 筆")
+            else:
+                failed_calls += 1
+            sleep_polite()
+
+        # 6. TWSE 變更股票面額恢復買賣 TWTB8U（資料極精簡，單次抓取完整區間）
+        if years:
+            st, data = fetch_json_with_retry(
+                sess,
+                TWSE_PAR_URL,
+                params={"startDate": f"{min(years)}0101", "endDate": f"{max(years)}1231", "response": "json"},
+                method="GET",
+            )
+            if st == "ok":
+                ok_calls += 1
+                evs = parse_twse_par_value_split(data)
+                counts["twse_par_value_split"] += len(evs)
+                collected.extend(evs)
+                print(f"  [{min(years)}-{max(years)}] TWSE TWTB8U 變更面額：{len(evs)} 筆")
+            else:
+                failed_calls += 1
+            sleep_polite()
     finally:
         if own_session:
             sess.close()
@@ -600,18 +816,23 @@ def determine_fetch_years(
     end_year: int,
     incremental: bool,
 ) -> tuple[list[int], str]:
-    """判斷本次要抓取的西元年清單與模式標籤。若既有檔最早事件晚於 start_year，自動切回全量補齊。"""
+    """判斷本次要抓取的西元年清單與模式標籤。若既有檔最早事件晚於 start_year 或尚未收錄 par_value_split，自動切回全量補齊。"""
     existing_years = sorted({
         int(str(ev.get("date", ""))[:4])
         for ev in existing_events
         if isinstance(ev, dict) and str(ev.get("date", ""))[:4].isdigit()
     })
-    if incremental and len(existing_years) >= 3 and existing_years[0] <= start_year:
+    has_typed = any(isinstance(ev, dict) and ev.get("type") for ev in existing_events)
+    has_par_split = any(isinstance(ev, dict) and ev.get("type") == "par_value_split" for ev in existing_events)
+
+    if incremental and len(existing_years) >= 3 and existing_years[0] <= start_year and (not has_typed or has_par_split):
         years = sorted({max(start_year, end_year - 1), end_year})
         mode_label = f"增量更新 {years[0]}～{years[-1]}"
     else:
         years = list(range(start_year, end_year + 1))
-        if incremental and existing_years and existing_years[0] > start_year:
+        if incremental and has_typed and not has_par_split:
+            mode_label = f"全量補齊 {years[0]}～{years[-1]}（尚未收錄 par_value_split）"
+        elif incremental and existing_years and existing_years[0] > start_year:
             mode_label = f"全量補齊 {years[0]}～{years[-1]}（既有最早 {existing_years[0]} 晚於 {start_year}）"
         else:
             mode_label = f"全量抓取 {years[0]}～{years[-1]}"
@@ -623,14 +844,14 @@ def main() -> None:
     default_end = now_tw.year
     default_start = DEFAULT_START_YEAR
 
-    parser = argparse.ArgumentParser(description=f"抓取官方上市櫃除權息與減資恢復買賣事件 (v{ENGINE_VERSION})")
+    parser = argparse.ArgumentParser(description=f"抓取官方上市櫃除權息、減資與變更面額換發新股事件 (v{ENGINE_VERSION})")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="輸出 JSON 路徑")
     parser.add_argument("--start-year", type=int, default=default_start, help=f"起始西元年（預設 {DEFAULT_START_YEAR}）")
     parser.add_argument("--end-year", type=int, default=default_end, help="結束西元年（預設當年）")
     parser.add_argument(
         "--incremental",
         action="store_true",
-        help="增量模式：若既有檔涵蓋 >=3 年度且最早年份 <= start-year 則僅抓前一年與當年；否則自動全量補齊",
+        help="增量模式：若既有檔涵蓋 >=3 年度、最早年份 <= start-year 且已含 par_value_split 則僅抓前一年與當年；否則自動全量補齊",
     )
     args = parser.parse_args()
 
@@ -638,7 +859,7 @@ def main() -> None:
     existing = load_existing_file(out_path)
     years, mode_label = determine_fetch_years(existing, args.start_year, args.end_year, args.incremental)
 
-    print(f"開始執行 v{ENGINE_VERSION} 官方除權息與減資抓取（{mode_label}）→ {out_path}")
+    print(f"開始執行 v{ENGINE_VERSION} 官方除權息、減資與變更面額抓取（{mode_label}）→ {out_path}")
     t0 = time.monotonic()
     incoming, counts, ok_calls, failed_calls = fetch_corp_actions_range(years)
     elapsed = time.monotonic() - t0
@@ -647,7 +868,8 @@ def main() -> None:
         print(f"[警告] 本次所有 API 皆失敗（{failed_calls} 次），保留既有檔案 {out_path} 不覆蓋。")
         return
 
-    merged = merge_events(existing, incoming)
+    seed_splits = get_seed_par_value_splits(args.start_year, args.end_year)
+    merged = merge_events(merge_events(existing, seed_splits), incoming)
     if not merged and ok_calls == 0:
         print(f"[警告] 無可用資料且 API 全數失敗，跳過寫入 {out_path}。")
         return
@@ -658,6 +880,8 @@ def main() -> None:
         "tpex_ex_dividend": sum(1 for e in merged if e.get("market") == "TPEx" and e.get("type") == "ex_dividend"),
         "twse_capital_reduction": sum(1 for e in merged if e.get("market") == "TWSE" and e.get("type") == "capital_reduction"),
         "tpex_capital_reduction": sum(1 for e in merged if e.get("market") == "TPEx" and e.get("type") == "capital_reduction"),
+        "twse_par_value_split": sum(1 for e in merged if e.get("market") == "TWSE" and e.get("type") == "par_value_split"),
+        "tpex_par_value_split": sum(1 for e in merged if e.get("market") == "TPEx" and e.get("type") == "par_value_split"),
     }
     payload = {
         "engine_version": ENGINE_VERSION,
@@ -675,8 +899,9 @@ def main() -> None:
     print(
         f"完成！耗時 {elapsed:.1f}s｜成功 {ok_calls} / 失敗 {failed_calls}｜"
         f"本次 TWSE除權息={counts['twse_ex_dividend']}, TPEx除權息={counts['tpex_ex_dividend']}, "
-        f"TWSE減資={counts['twse_capital_reduction']}, TPEx減資={counts['tpex_capital_reduction']}｜"
-        f"合併後總計={len(merged)} 筆 → {out_path}"
+        f"TWSE減資={counts['twse_capital_reduction']}, TPEx減資={counts['tpex_capital_reduction']}, "
+        f"TWSE變更面額={counts['twse_par_value_split']}, TPEx變更面額={counts['tpex_par_value_split']}｜"
+        f"合併後總計={len(merged)} 筆（基準變更面額補齊 {len(seed_splits)} 筆）→ {out_path}"
     )
 
 
