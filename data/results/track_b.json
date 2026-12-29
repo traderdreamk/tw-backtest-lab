@@ -2,10 +2,10 @@
   "engine_version": "5.6",
   "data_version": "2.0",
   "broker_scope_note": "每日公開買賣超前 15 名",
-  "generated_at": "2026-12-29 21:08",
+  "generated_at": "2026-12-29 22:45",
   "sync_ok": true,
-  "days_count": 55,
-  "archive_days_count": 15,
+  "days_count": 56,
+  "archive_days_count": 16,
   "broker_backfill_days": 40,
   "broker_count": 27,
   "roles": [
@@ -15,7 +15,7 @@
   ],
   "date_range": [
     "2026-10-07",
-    "2026-12-28"
+    "2026-12-29"
   ],
   "unlock_target_days": 30,
   "sample_warning": false,
@@ -24,7 +24,7 @@
       "broker_tier": "pure_daytrade",
       "broker_tier_zh": "純隔日沖",
       "broker_count": 14,
-      "buy_events": 7356,
+      "buy_events": 7565,
       "t1_samples": 7340,
       "t5_samples": 6499,
       "t1_avg_ret": -0.64,
@@ -39,7 +39,7 @@
       "broker_tier": "hq_hedging",
       "broker_tier_zh": "總公司避險單",
       "broker_count": 5,
-      "buy_events": 2247,
+      "buy_events": 2322,
       "t1_samples": 2239,
       "t5_samples": 1940,
       "t1_avg_ret": -0.43,
@@ -47,14 +47,14 @@
       "t5_alpha_pct": -1.59,
       "t5_win_rate": 35.6,
       "beat_market_rate": 41.8,
-      "reverse_dump_pct": 16.3,
+      "reverse_dump_pct": 16.1,
       "open_high_close_low_pct": 24.0
     },
     "swing_inst": {
       "broker_tier": "swing_inst",
       "broker_tier_zh": "波段外資主力",
       "broker_count": 8,
-      "buy_events": 5129,
+      "buy_events": 5249,
       "t1_samples": 5127,
       "t5_samples": 4646,
       "t1_avg_ret": -0.45,
@@ -62,7 +62,7 @@
       "t5_alpha_pct": -1.09,
       "t5_win_rate": 37.3,
       "beat_market_rate": 43.6,
-      "reverse_dump_pct": 20.2,
+      "reverse_dump_pct": 20.5,
       "open_high_close_low_pct": 24.4
     }
   },
@@ -71,7 +71,7 @@
       "broker_tier": "pure_daytrade",
       "broker_tier_zh": "純隔日沖",
       "broker_count": 14,
-      "buy_events": 11535,
+      "buy_events": 11745,
       "t1_samples": 11516,
       "t5_samples": 10674,
       "t1_avg_ret": -0.56,
@@ -79,14 +79,14 @@
       "t5_alpha_pct": -1.16,
       "t5_win_rate": 35.2,
       "beat_market_rate": 40.7,
-      "reverse_dump_pct": 24.7,
+      "reverse_dump_pct": 24.8,
       "open_high_close_low_pct": 25.9
     },
     "hq_hedging": {
       "broker_tier": "hq_hedging",
       "broker_tier_zh": "總公司避險單",
       "broker_count": 5,
-      "buy_events": 4110,
+      "buy_events": 4185,
       "t1_samples": 4098,
       "t5_samples": 3797,
       "t1_avg_ret": -0.43,
@@ -94,14 +94,14 @@
       "t5_alpha_pct": -0.88,
       "t5_win_rate": 38.7,
       "beat_market_rate": 45.5,
-      "reverse_dump_pct": 16.1,
+      "reverse_dump_pct": 16.0,
       "open_high_close_low_pct": 23.8
     },
     "swing_inst": {
       "broker_tier": "swing_inst",
       "broker_tier_zh": "波段外資主力",
       "broker_count": 8,
-      "buy_events": 6525,
+      "buy_events": 6645,
       "t1_samples": 6522,
       "t5_samples": 6041,
       "t1_avg_ret": -0.51,
@@ -109,7 +109,7 @@
       "t5_alpha_pct": -1.04,
       "t5_win_rate": 36.4,
       "beat_market_rate": 43.2,
-      "reverse_dump_pct": 21.0,
+      "reverse_dump_pct": 21.1,
       "open_high_close_low_pct": 25.2
     }
   },
@@ -123,8 +123,8 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 765,
       "reverse_dump_pct": 26.9,
@@ -141,44 +141,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "4931",
-          "name": "新盛力",
-          "net": 70
+          "code": "2313",
+          "name": "華通",
+          "net": 225
         },
         {
-          "code": "6472",
-          "name": "保瑞",
-          "net": 50
+          "code": "00919",
+          "name": "群益台灣精選高息",
+          "net": 179
         },
         {
-          "code": "4916",
-          "name": "事欣科",
-          "net": 27
+          "code": "00878",
+          "name": "國泰永續高股息",
+          "net": 170
         },
         {
-          "code": "3189",
-          "name": "景碩",
-          "net": 25
+          "code": "2471",
+          "name": "資通",
+          "net": 149
         },
         {
-          "code": "8996",
-          "name": "高力",
-          "net": 25
+          "code": "00631L",
+          "name": "元大台灣50正2",
+          "net": 148
         },
         {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 20
+          "code": "4924",
+          "name": "欣厚-KY",
+          "net": 112
         },
         {
-          "code": "009816",
-          "name": "凱基台灣TOP50",
-          "net": 18
+          "code": "00981A",
+          "name": "主動統一台股增長",
+          "net": 106
         },
         {
-          "code": "3147",
-          "name": "大綜",
-          "net": 15
+          "code": "00664R",
+          "name": "國泰臺灣加權反1",
+          "net": 100
         }
       ]
     },
@@ -191,8 +191,8 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 765,
       "reverse_dump_pct": 18.3,
@@ -209,44 +209,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 1185
-        },
-        {
-          "code": "6416",
-          "name": "瑞祺電通",
-          "net": 471
-        },
-        {
-          "code": "2002",
-          "name": "中鋼",
-          "net": 191
-        },
-        {
-          "code": "00631L",
-          "name": "元大台灣50正2",
-          "net": 123
-        },
-        {
           "code": "00405A",
           "name": "主動富邦台灣龍耀",
-          "net": 108
+          "net": 513
         },
         {
-          "code": "3028",
-          "name": "增你強",
-          "net": 71
+          "code": "00878",
+          "name": "國泰永續高股息",
+          "net": 416
         },
         {
-          "code": "00984D",
-          "name": "主動聯博全球非投",
-          "net": 70
+          "code": "00632R",
+          "name": "元大台灣50反1",
+          "net": 406
         },
         {
-          "code": "00919",
-          "name": "群益台灣精選高息",
-          "net": 63
+          "code": "0056",
+          "name": "元大高股息",
+          "net": 223
+        },
+        {
+          "code": "00664R",
+          "name": "國泰臺灣加權反1",
+          "net": 170
+        },
+        {
+          "code": "00929",
+          "name": "復華台灣科技優息",
+          "net": 167
+        },
+        {
+          "code": "2890",
+          "name": "永豐金",
+          "net": 161
+        },
+        {
+          "code": "00418A",
+          "name": "主動復華台灣新星",
+          "net": 148
         }
       ]
     },
@@ -259,11 +259,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 765,
-      "reverse_dump_pct": 20.4,
+      "reverse_dump_pct": 21.0,
       "open_high_close_low_pct": 26.1,
       "t1_avg_ret": -0.52,
       "t3_avg_ret": -1.5,
@@ -277,44 +277,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 115
-        },
-        {
-          "code": "2880",
-          "name": "華南金",
-          "net": 100
-        },
-        {
-          "code": "2891",
-          "name": "中信金",
-          "net": 55
-        },
-        {
-          "code": "2610",
-          "name": "華航",
-          "net": 30
-        },
-        {
-          "code": "00685L",
-          "name": "群益臺灣加權正2",
-          "net": 24
-        },
-        {
-          "code": "00631L",
-          "name": "元大台灣50正2",
-          "net": 17
+          "code": "1229",
+          "name": "聯華",
+          "net": 66
         },
         {
           "code": "00632R",
           "name": "元大台灣50反1",
+          "net": 24
+        },
+        {
+          "code": "1215",
+          "name": "卜蜂",
+          "net": 20
+        },
+        {
+          "code": "9103",
+          "name": "美德醫療-DR",
+          "net": 20
+        },
+        {
+          "code": "2409",
+          "name": "友達",
+          "net": 18
+        },
+        {
+          "code": "1720",
+          "name": "生達",
+          "net": 18
+        },
+        {
+          "code": "4104",
+          "name": "佳醫",
           "net": 14
         },
         {
-          "code": "4526",
-          "name": "東台",
-          "net": 12
+          "code": "1802",
+          "name": "台玻",
+          "net": 13
         }
       ]
     },
@@ -327,8 +327,8 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 823,
       "t5_samples": 763,
       "reverse_dump_pct": 19.8,
@@ -345,44 +345,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "00712",
-          "name": "復華富時不動產",
-          "net": 9259
+          "code": "00406A",
+          "name": "主動中信台灣收益",
+          "net": 44803
+        },
+        {
+          "code": "00403A",
+          "name": "主動統一升級50",
+          "net": 12149
         },
         {
           "code": "00981A",
           "name": "主動統一台股增長",
-          "net": 6931
-        },
-        {
-          "code": "00927",
-          "name": "群益半導體收益",
-          "net": 4000
-        },
-        {
-          "code": "00937B",
-          "name": "群益ESG投等債20",
-          "net": 3405
-        },
-        {
-          "code": "00981B",
-          "name": "第一金優選非投債",
-          "net": 3238
-        },
-        {
-          "code": "00753L",
-          "name": "中信中國50正2",
-          "net": 2616
-        },
-        {
-          "code": "00400A",
-          "name": "主動國泰動能高息",
-          "net": 2582
+          "net": 11605
         },
         {
           "code": "00992A",
           "name": "主動群益科技創新",
-          "net": 2250
+          "net": 10765
+        },
+        {
+          "code": "00991A",
+          "name": "主動復華未來50",
+          "net": 9909
+        },
+        {
+          "code": "3481",
+          "name": "群創",
+          "net": 5303
+        },
+        {
+          "code": "00878",
+          "name": "國泰永續高股息",
+          "net": 4905
+        },
+        {
+          "code": "009828",
+          "name": "中信台日韓PCB",
+          "net": 4842
         }
       ]
     },
@@ -395,11 +395,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 765,
-      "reverse_dump_pct": 19.0,
+      "reverse_dump_pct": 19.2,
       "open_high_close_low_pct": 26.3,
       "t1_avg_ret": -0.45,
       "t3_avg_ret": -1.72,
@@ -415,42 +415,42 @@
         {
           "code": "1447",
           "name": "力鵬",
-          "net": 666
+          "net": 369
         },
         {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 136
+          "code": "00888",
+          "name": "永豐台灣ESG",
+          "net": 78
         },
         {
-          "code": "00918",
-          "name": "大華優利高填息30",
-          "net": 58
+          "code": "00990A",
+          "name": "主動元大AI新經濟",
+          "net": 60
         },
         {
-          "code": "00878",
-          "name": "國泰永續高股息",
-          "net": 55
+          "code": "0050",
+          "name": "元大台灣50",
+          "net": 47
         },
         {
-          "code": "2845",
-          "name": "遠東銀",
-          "net": 49
+          "code": "00632R",
+          "name": "元大台灣50反1",
+          "net": 46
         },
         {
-          "code": "00631L",
-          "name": "元大台灣50正2",
-          "net": 44
+          "code": "4763",
+          "name": "材料*-KY",
+          "net": 42
         },
         {
-          "code": "0056",
-          "name": "元大高股息",
-          "net": 40
+          "code": "00712",
+          "name": "復華富時不動產",
+          "net": 30
         },
         {
-          "code": "2365",
-          "name": "昆盈",
-          "net": 36
+          "code": "3703",
+          "name": "欣陸",
+          "net": 21
         }
       ]
     },
@@ -463,11 +463,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "抗跌穩健分點",
       "grade_code": "swing_star",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 765,
-      "reverse_dump_pct": 22.6,
+      "reverse_dump_pct": 22.7,
       "open_high_close_low_pct": 24.8,
       "t1_avg_ret": -0.37,
       "t3_avg_ret": -1.05,
@@ -481,44 +481,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2308",
-          "name": "台達電",
-          "net": 757
-        },
-        {
-          "code": "2330",
-          "name": "台積電",
-          "net": 750
-        },
-        {
-          "code": "3380",
-          "name": "明泰",
-          "net": 200
-        },
-        {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 181
-        },
-        {
-          "code": "2454",
-          "name": "聯發科",
-          "net": 162
-        },
-        {
-          "code": "00953B",
-          "name": "群益優選非投等債",
-          "net": 144
-        },
-        {
-          "code": "00632R",
-          "name": "元大台灣50反1",
-          "net": 129
+          "code": "2880",
+          "name": "華南金",
+          "net": 1080
         },
         {
           "code": "3008",
           "name": "大立光",
-          "net": 97
+          "net": 91
+        },
+        {
+          "code": "00632R",
+          "name": "元大台灣50反1",
+          "net": 83
+        },
+        {
+          "code": "00685L",
+          "name": "群益臺灣加權正2",
+          "net": 76
+        },
+        {
+          "code": "009828",
+          "name": "中信台日韓PCB",
+          "net": 76
+        },
+        {
+          "code": "2812",
+          "name": "台中銀",
+          "net": 61
+        },
+        {
+          "code": "00991A",
+          "name": "主動復華未來50",
+          "net": 60
+        },
+        {
+          "code": "00937B",
+          "name": "群益ESG投等債20",
+          "net": 55
         }
       ]
     },
@@ -531,11 +531,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 824,
       "t5_samples": 764,
-      "reverse_dump_pct": 16.3,
+      "reverse_dump_pct": 16.5,
       "open_high_close_low_pct": 26.0,
       "t1_avg_ret": -0.52,
       "t3_avg_ret": -1.57,
@@ -549,44 +549,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "00685L",
-          "name": "群益臺灣加權正2",
-          "net": 268
+          "code": "3653",
+          "name": "健策",
+          "net": 27
         },
         {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 103
+          "code": "00933B",
+          "name": "國泰10Y+金融債",
+          "net": 25
+        },
+        {
+          "code": "3702",
+          "name": "大聯大",
+          "net": 17
         },
         {
           "code": "2049",
           "name": "上銀",
-          "net": 98
+          "net": 16
         },
         {
-          "code": "6116",
-          "name": "彩晶",
-          "net": 50
+          "code": "4147",
+          "name": "中裕",
+          "net": 15
         },
         {
-          "code": "00403A",
-          "name": "主動統一升級50",
-          "net": 40
+          "code": "2834",
+          "name": "臺企銀",
+          "net": 12
         },
         {
-          "code": "2610",
-          "name": "華航",
-          "net": 40
+          "code": "6176",
+          "name": "瑞儀",
+          "net": 12
         },
         {
-          "code": "00984D",
-          "name": "主動聯博全球非投",
-          "net": 30
-        },
-        {
-          "code": "1313",
-          "name": "聯成",
-          "net": 20
+          "code": "2330",
+          "name": "台積電",
+          "net": 11
         }
       ]
     },
@@ -599,8 +599,8 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 765,
       "reverse_dump_pct": 44.8,
@@ -617,44 +617,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "9945",
-          "name": "潤泰新",
-          "net": 1139
+          "code": "8358",
+          "name": "金居",
+          "net": 1815
         },
         {
-          "code": "5353",
-          "name": "台林",
-          "net": 875
+          "code": "6173",
+          "name": "信昌電",
+          "net": 1092
         },
         {
-          "code": "2027",
-          "name": "大成鋼",
-          "net": 410
+          "code": "3189",
+          "name": "景碩",
+          "net": 752
+        },
+        {
+          "code": "3014",
+          "name": "聯陽",
+          "net": 557
+        },
+        {
+          "code": "3532",
+          "name": "台勝科",
+          "net": 449
+        },
+        {
+          "code": "6488",
+          "name": "環球晶",
+          "net": 424
         },
         {
           "code": "8415",
           "name": "大國鋼",
-          "net": 350
+          "net": 384
         },
         {
-          "code": "3036",
-          "name": "文曄",
-          "net": 129
-        },
-        {
-          "code": "00985B",
-          "name": "群益ESG投等債0-",
-          "net": 120
-        },
-        {
-          "code": "00795B",
-          "name": "中信美國公債20年",
-          "net": 100
-        },
-        {
-          "code": "6550",
-          "name": "北極星藥業-KY",
-          "net": 77
+          "code": "6182",
+          "name": "合晶",
+          "net": 377
         }
       ]
     },
@@ -667,8 +667,8 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "抗跌穩健分點",
       "grade_code": "swing_star",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 821,
       "t5_samples": 761,
       "reverse_dump_pct": 11.8,
@@ -685,44 +685,44 @@
       "low_sample": false,
       "latest_buys": [
         {
+          "code": "00632R",
+          "name": "元大台灣50反1",
+          "net": 18413
+        },
+        {
+          "code": "00685L",
+          "name": "群益臺灣加權正2",
+          "net": 10101
+        },
+        {
           "code": "2891",
           "name": "中信金",
-          "net": 6813
+          "net": 8058
         },
         {
-          "code": "2356",
-          "name": "英業達",
-          "net": 4200
+          "code": "2880",
+          "name": "華南金",
+          "net": 5510
         },
         {
-          "code": "00405A",
-          "name": "主動富邦台灣龍耀",
-          "net": 4013
+          "code": "2886",
+          "name": "兆豐金",
+          "net": 4738
         },
         {
-          "code": "2353",
-          "name": "宏碁",
-          "net": 3573
+          "code": "0052",
+          "name": "富邦科技",
+          "net": 3133
         },
         {
-          "code": "00981A",
-          "name": "主動統一台股增長",
-          "net": 3421
+          "code": "00403A",
+          "name": "主動統一升級50",
+          "net": 3006
         },
         {
-          "code": "5347",
-          "name": "世界",
-          "net": 3000
-        },
-        {
-          "code": "4938",
-          "name": "和碩",
-          "net": 2726
-        },
-        {
-          "code": "3036",
-          "name": "文曄",
-          "net": 2396
+          "code": "00400A",
+          "name": "主動國泰動能高息",
+          "net": 2965
         }
       ]
     },
@@ -735,8 +735,8 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 824,
       "t5_samples": 764,
       "reverse_dump_pct": 17.7,
@@ -753,43 +753,43 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 813
-        },
-        {
-          "code": "6715",
-          "name": "嘉基",
-          "net": 114
-        },
-        {
-          "code": "00662",
-          "name": "富邦NASDAQ",
-          "net": 102
-        },
-        {
-          "code": "00632R",
-          "name": "元大台灣50反1",
-          "net": 62
+          "code": "3037",
+          "name": "欣興",
+          "net": 475
         },
         {
           "code": "00631L",
           "name": "元大台灣50正2",
-          "net": 58
+          "net": 390
         },
         {
-          "code": "2834",
-          "name": "臺企銀",
+          "code": "00632R",
+          "name": "元大台灣50反1",
+          "net": 155
+        },
+        {
+          "code": "00991A",
+          "name": "主動復華未來50",
+          "net": 66
+        },
+        {
+          "code": "00662",
+          "name": "富邦NASDAQ",
+          "net": 52
+        },
+        {
+          "code": "6776",
+          "name": "展碁國際",
+          "net": 43
+        },
+        {
+          "code": "8050",
+          "name": "廣積",
           "net": 31
         },
         {
-          "code": "00981B",
-          "name": "第一金優選非投債",
-          "net": 30
-        },
-        {
-          "code": "1301",
-          "name": "台塑",
+          "code": "9105",
+          "name": "泰金寶-DR",
           "net": 30
         }
       ]
@@ -803,11 +803,11 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "抗跌穩健分點",
       "grade_code": "swing_star",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 765,
-      "reverse_dump_pct": 18.6,
+      "reverse_dump_pct": 18.7,
       "open_high_close_low_pct": 23.4,
       "t1_avg_ret": -0.32,
       "t3_avg_ret": -1.11,
@@ -823,42 +823,42 @@
         {
           "code": "00685L",
           "name": "群益臺灣加權正2",
-          "net": 60942
+          "net": 39297
+        },
+        {
+          "code": "0050",
+          "name": "元大台灣50",
+          "net": 16392
+        },
+        {
+          "code": "00406A",
+          "name": "主動中信台灣收益",
+          "net": 14450
         },
         {
           "code": "00631L",
           "name": "元大台灣50正2",
-          "net": 26857
-        },
-        {
-          "code": "2887",
-          "name": "台新新光金",
-          "net": 23292
-        },
-        {
-          "code": "00632R",
-          "name": "元大台灣50反1",
-          "net": 19800
+          "net": 9795
         },
         {
           "code": "00403A",
           "name": "主動統一升級50",
-          "net": 12298
+          "net": 9458
         },
         {
-          "code": "2882",
-          "name": "國泰金",
-          "net": 7709
+          "code": "00405A",
+          "name": "主動富邦台灣龍耀",
+          "net": 7185
         },
         {
-          "code": "1402",
-          "name": "遠東新",
-          "net": 6001
+          "code": "009836",
+          "name": "華南永昌娛樂科技",
+          "net": 6288
         },
         {
-          "code": "00830",
-          "name": "國泰費城半導體",
-          "net": 4772
+          "code": "009816",
+          "name": "凱基台灣TOP50",
+          "net": 6035
         }
       ]
     },
@@ -871,11 +871,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 822,
       "t5_samples": 762,
-      "reverse_dump_pct": 17.5,
+      "reverse_dump_pct": 17.8,
       "open_high_close_low_pct": 26.3,
       "t1_avg_ret": -0.48,
       "t3_avg_ret": -1.66,
@@ -889,44 +889,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "00631L",
-          "name": "元大台灣50正2",
-          "net": 2335
-        },
-        {
           "code": "00406A",
           "name": "主動中信台灣收益",
-          "net": 582
+          "net": 1226
         },
         {
-          "code": "00632R",
-          "name": "元大台灣50反1",
-          "net": 456
+          "code": "3481",
+          "name": "群創",
+          "net": 606
         },
         {
-          "code": "2540",
-          "name": "愛山林",
-          "net": 394
+          "code": "00671R",
+          "name": "富邦NASDAQ反1",
+          "net": 289
         },
         {
-          "code": "00878",
-          "name": "國泰永續高股息",
-          "net": 178
+          "code": "00984D",
+          "name": "主動聯博全球非投",
+          "net": 246
         },
         {
-          "code": "0056",
-          "name": "元大高股息",
-          "net": 128
+          "code": "2359",
+          "name": "所羅門",
+          "net": 160
         },
         {
-          "code": "2409",
-          "name": "友達",
-          "net": 125
+          "code": "00937B",
+          "name": "群益ESG投等債20",
+          "net": 143
         },
         {
-          "code": "2881",
-          "name": "富邦金",
-          "net": 74
+          "code": "2348",
+          "name": "海悅",
+          "net": 134
+        },
+        {
+          "code": "2374",
+          "name": "佳能",
+          "net": 123
         }
       ]
     },
@@ -939,8 +939,8 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 815,
       "t5_samples": 755,
       "reverse_dump_pct": 29.2,
@@ -957,44 +957,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "4540",
-          "name": "全球傳動",
-          "net": 335
+          "code": "00418A",
+          "name": "主動復華台灣新星",
+          "net": 4594
+        },
+        {
+          "code": "00991A",
+          "name": "主動復華未來50",
+          "net": 2346
+        },
+        {
+          "code": "4979",
+          "name": "華星光",
+          "net": 359
         },
         {
           "code": "00981A",
           "name": "主動統一台股增長",
-          "net": 283
+          "net": 281
         },
         {
-          "code": "2332",
-          "name": "友訊",
-          "net": 210
+          "code": "2427",
+          "name": "三商電",
+          "net": 220
         },
         {
-          "code": "2049",
-          "name": "上銀",
-          "net": 176
+          "code": "00632R",
+          "name": "元大台灣50反1",
+          "net": 200
         },
         {
-          "code": "2344",
-          "name": "華邦電",
-          "net": 153
+          "code": "8431",
+          "name": "匯鑽科",
+          "net": 170
         },
         {
-          "code": "3029",
-          "name": "零壹",
-          "net": 135
-        },
-        {
-          "code": "8150",
-          "name": "南茂",
-          "net": 121
-        },
-        {
-          "code": "5475",
-          "name": "德宏",
-          "net": 103
+          "code": "3189",
+          "name": "景碩",
+          "net": 148
         }
       ]
     },
@@ -1007,11 +1007,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 765,
-      "reverse_dump_pct": 18.1,
+      "reverse_dump_pct": 17.8,
       "open_high_close_low_pct": 24.6,
       "t1_avg_ret": -0.5,
       "t3_avg_ret": -1.72,
@@ -1025,44 +1025,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
+          "code": "00981A",
+          "name": "主動統一台股增長",
+          "net": 7498
+        },
+        {
+          "code": "2313",
+          "name": "華通",
+          "net": 2456
+        },
+        {
+          "code": "1815",
+          "name": "富喬",
+          "net": 614
+        },
+        {
+          "code": "5871",
+          "name": "中租-KY",
           "net": 499
         },
         {
-          "code": "2886",
-          "name": "兆豐金",
-          "net": 390
+          "code": "00406A",
+          "name": "主動中信台灣收益",
+          "net": 480
         },
         {
-          "code": "2880",
-          "name": "華南金",
-          "net": 271
+          "code": "6245",
+          "name": "立端",
+          "net": 456
         },
         {
-          "code": "2301",
-          "name": "光寶科",
-          "net": 264
+          "code": "3189",
+          "name": "景碩",
+          "net": 365
         },
         {
-          "code": "3711",
-          "name": "日月光投控",
-          "net": 261
-        },
-        {
-          "code": "2347",
-          "name": "聯強",
-          "net": 247
-        },
-        {
-          "code": "6706",
-          "name": "惠特",
-          "net": 239
-        },
-        {
-          "code": "5490",
-          "name": "同亨",
-          "net": 199
+          "code": "2480",
+          "name": "敦陽科",
+          "net": 333
         }
       ]
     },
@@ -1075,11 +1075,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 824,
       "t5_samples": 764,
-      "reverse_dump_pct": 21.3,
+      "reverse_dump_pct": 21.4,
       "open_high_close_low_pct": 26.5,
       "t1_avg_ret": -0.65,
       "t3_avg_ret": -1.75,
@@ -1093,44 +1093,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "1101",
-          "name": "台泥",
-          "net": 199
-        },
-        {
-          "code": "3596",
-          "name": "智易",
-          "net": 198
-        },
-        {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 119
-        },
-        {
           "code": "00632R",
           "name": "元大台灣50反1",
-          "net": 112
+          "net": 239
         },
         {
-          "code": "00943",
-          "name": "兆豐電子高息等權",
-          "net": 110
+          "code": "3711",
+          "name": "日月光投控",
+          "net": 95
         },
         {
-          "code": "00939",
-          "name": "統一台灣高息動能",
+          "code": "3081",
+          "name": "聯亞",
           "net": 61
         },
         {
-          "code": "2105",
-          "name": "正新",
-          "net": 60
+          "code": "6274",
+          "name": "台燿",
+          "net": 53
         },
         {
-          "code": "00934",
-          "name": "中信成長高股息",
-          "net": 53
+          "code": "1402",
+          "name": "遠東新",
+          "net": 44
+        },
+        {
+          "code": "3441",
+          "name": "聯一光",
+          "net": 39
+        },
+        {
+          "code": "2345",
+          "name": "智邦",
+          "net": 38
+        },
+        {
+          "code": "2308",
+          "name": "台達電",
+          "net": 36
         }
       ]
     },
@@ -1143,11 +1143,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "追高風險分點",
       "grade_code": "daytrade_warn",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 824,
       "t5_samples": 764,
-      "reverse_dump_pct": 35.6,
+      "reverse_dump_pct": 35.9,
       "open_high_close_low_pct": 27.2,
       "t1_avg_ret": -0.76,
       "t3_avg_ret": -2.37,
@@ -1161,44 +1161,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "6770",
-          "name": "力積電",
-          "net": 214
+          "code": "00632R",
+          "name": "元大台灣50反1",
+          "net": 1010
         },
         {
-          "code": "4540",
-          "name": "全球傳動",
-          "net": 106
+          "code": "3576",
+          "name": "聯合再生",
+          "net": 430
         },
         {
-          "code": "00631L",
-          "name": "元大台灣50正2",
-          "net": 100
+          "code": "6443",
+          "name": "元晶",
+          "net": 111
         },
         {
-          "code": "2049",
-          "name": "上銀",
-          "net": 98
-        },
-        {
-          "code": "2105",
-          "name": "正新",
-          "net": 57
-        },
-        {
-          "code": "2303",
-          "name": "聯電",
-          "net": 36
-        },
-        {
-          "code": "2382",
-          "name": "廣達",
-          "net": 25
+          "code": "8103",
+          "name": "瀚荃",
+          "net": 50
         },
         {
           "code": "3443",
           "name": "創意",
-          "net": 22
+          "net": 48
+        },
+        {
+          "code": "6697",
+          "name": "東捷資訊",
+          "net": 47
+        },
+        {
+          "code": "3305",
+          "name": "昇貿",
+          "net": 38
+        },
+        {
+          "code": "5475",
+          "name": "德宏",
+          "net": 28
         }
       ]
     },
@@ -1211,11 +1211,11 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "抗跌穩健分點",
       "grade_code": "swing_star",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 824,
       "t5_samples": 764,
-      "reverse_dump_pct": 14.8,
+      "reverse_dump_pct": 14.7,
       "open_high_close_low_pct": 21.4,
       "t1_avg_ret": -0.29,
       "t3_avg_ret": -1.17,
@@ -1229,44 +1229,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "3702",
-          "name": "大聯大",
-          "net": 13897
+          "code": "00632R",
+          "name": "元大台灣50反1",
+          "net": 24880
+        },
+        {
+          "code": "00685L",
+          "name": "群益臺灣加權正2",
+          "net": 24199
+        },
+        {
+          "code": "009816",
+          "name": "凱基台灣TOP50",
+          "net": 21447
         },
         {
           "code": "1402",
           "name": "遠東新",
-          "net": 9028
+          "net": 8031
         },
         {
-          "code": "3036",
-          "name": "文曄",
-          "net": 7710
+          "code": "00686R",
+          "name": "群益臺灣加權反1",
+          "net": 7639
         },
         {
-          "code": "2105",
-          "name": "正新",
-          "net": 7573
+          "code": "00631L",
+          "name": "元大台灣50正2",
+          "net": 6454
         },
         {
-          "code": "2382",
-          "name": "廣達",
-          "net": 5797
+          "code": "00919",
+          "name": "群益台灣精選高息",
+          "net": 4775
         },
         {
-          "code": "2376",
-          "name": "技嘉",
-          "net": 5355
-        },
-        {
-          "code": "00688L",
-          "name": "國泰20年美債正2",
-          "net": 5091
-        },
-        {
-          "code": "2451",
-          "name": "創見",
-          "net": 4095
+          "code": "2347",
+          "name": "聯強",
+          "net": 3891
         }
       ]
     },
@@ -1279,8 +1279,8 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 765,
       "reverse_dump_pct": 20.7,
@@ -1299,42 +1299,42 @@
         {
           "code": "2889",
           "name": "國票金",
+          "net": 200
+        },
+        {
+          "code": "00981A",
+          "name": "主動統一台股增長",
+          "net": 136
+        },
+        {
+          "code": "00985A",
+          "name": "主動野村台灣50",
           "net": 101
         },
         {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 98
+          "code": "00947",
+          "name": "台新臺灣IC設計",
+          "net": 94
         },
         {
-          "code": "1409",
-          "name": "新纖",
-          "net": 80
+          "code": "00631L",
+          "name": "元大台灣50正2",
+          "net": 76
         },
         {
-          "code": "1312",
-          "name": "國喬",
-          "net": 60
+          "code": "00993A",
+          "name": "主動安聯台灣",
+          "net": 51
         },
         {
-          "code": "3694",
-          "name": "海華",
-          "net": 50
+          "code": "2618",
+          "name": "長榮航",
+          "net": 47
         },
         {
-          "code": "009828",
-          "name": "中信台日韓PCB",
+          "code": "2395",
+          "name": "研華",
           "net": 45
-        },
-        {
-          "code": "4916",
-          "name": "事欣科",
-          "net": 31
-        },
-        {
-          "code": "9103",
-          "name": "美德醫療-DR",
-          "net": 30
         }
       ]
     },
@@ -1347,11 +1347,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 825,
       "t5_samples": 763,
-      "reverse_dump_pct": 34.0,
+      "reverse_dump_pct": 34.2,
       "open_high_close_low_pct": 26.2,
       "t1_avg_ret": -0.61,
       "t3_avg_ret": -1.77,
@@ -1365,44 +1365,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "00988A",
-          "name": "主動統一全球創新",
-          "net": 388
+          "code": "00953B",
+          "name": "群益優選非投等債",
+          "net": 500
         },
         {
-          "code": "3260",
-          "name": "威剛",
-          "net": 192
+          "code": "3189",
+          "name": "景碩",
+          "net": 369
         },
         {
-          "code": "8071",
-          "name": "能率網通",
-          "net": 151
+          "code": "7765",
+          "name": "中華資安",
+          "net": 280
         },
         {
-          "code": "009834",
-          "name": "貝萊德世界黃金",
-          "net": 90
-        },
-        {
-          "code": "0056",
-          "name": "元大高股息",
-          "net": 85
+          "code": "2426",
+          "name": "鼎元",
+          "net": 135
         },
         {
           "code": "00406A",
           "name": "主動中信台灣收益",
-          "net": 73
+          "net": 103
         },
         {
-          "code": "4540",
-          "name": "全球傳動",
-          "net": 65
+          "code": "00937B",
+          "name": "群益ESG投等債20",
+          "net": 80
         },
         {
-          "code": "5490",
-          "name": "同亨",
-          "net": 59
+          "code": "3260",
+          "name": "威剛",
+          "net": 60
+        },
+        {
+          "code": "00929",
+          "name": "復華台灣科技優息",
+          "net": 55
         }
       ]
     },
@@ -1415,11 +1415,11 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 825,
+      "active_days": 56,
+      "buy_events": 840,
       "t1_samples": 822,
       "t5_samples": 762,
-      "reverse_dump_pct": 18.8,
+      "reverse_dump_pct": 19.0,
       "open_high_close_low_pct": 29.0,
       "t1_avg_ret": -0.52,
       "t3_avg_ret": -1.51,
@@ -1433,44 +1433,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "1229",
-          "name": "聯華",
-          "net": 3502
-        },
-        {
-          "code": "00988A",
-          "name": "主動統一全球創新",
-          "net": 1588
-        },
-        {
-          "code": "009836",
-          "name": "華南永昌娛樂科技",
-          "net": 1500
-        },
-        {
-          "code": "2464",
-          "name": "盟立",
-          "net": 752
-        },
-        {
-          "code": "2607",
-          "name": "榮運",
-          "net": 660
-        },
-        {
-          "code": "3231",
-          "name": "緯創",
-          "net": 512
-        },
-        {
-          "code": "00953B",
-          "name": "群益優選非投等債",
-          "net": 504
+          "code": "00981A",
+          "name": "主動統一台股增長",
+          "net": 2387
         },
         {
           "code": "0050",
           "name": "元大台灣50",
-          "net": 468
+          "net": 1321
+        },
+        {
+          "code": "2610",
+          "name": "華航",
+          "net": 1233
+        },
+        {
+          "code": "1229",
+          "name": "聯華",
+          "net": 1103
+        },
+        {
+          "code": "2892",
+          "name": "第一金",
+          "net": 923
+        },
+        {
+          "code": "2313",
+          "name": "華通",
+          "net": 841
+        },
+        {
+          "code": "009828",
+          "name": "中信台日韓PCB",
+          "net": 704
+        },
+        {
+          "code": "00418A",
+          "name": "主動復華台灣新星",
+          "net": 594
         }
       ]
     },
@@ -1483,8 +1483,8 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 810,
+      "active_days": 55,
+      "buy_events": 825,
       "t1_samples": 807,
       "t5_samples": 747,
       "reverse_dump_pct": 19.9,
@@ -1501,44 +1501,44 @@
       "low_sample": false,
       "latest_buys": [
         {
+          "code": "2883",
+          "name": "凱基金",
+          "net": 4851
+        },
+        {
           "code": "2891",
           "name": "中信金",
-          "net": 4061
-        },
-        {
-          "code": "1303",
-          "name": "南亞",
-          "net": 3205
-        },
-        {
-          "code": "2885",
-          "name": "元大金",
-          "net": 2877
+          "net": 4616
         },
         {
           "code": "2303",
           "name": "聯電",
-          "net": 2540
+          "net": 2823
+        },
+        {
+          "code": "1326",
+          "name": "台化",
+          "net": 2363
+        },
+        {
+          "code": "2885",
+          "name": "元大金",
+          "net": 1344
         },
         {
           "code": "2317",
           "name": "鴻海",
-          "net": 2110
+          "net": 1187
         },
         {
-          "code": "2344",
-          "name": "華邦電",
-          "net": 1932
+          "code": "2382",
+          "name": "廣達",
+          "net": 1030
         },
         {
-          "code": "2883",
-          "name": "凱基金",
-          "net": 1899
-        },
-        {
-          "code": "3481",
-          "name": "群創",
-          "net": 1840
+          "code": "2409",
+          "name": "友達",
+          "net": 1005
         }
       ]
     },
@@ -1551,11 +1551,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 810,
+      "active_days": 55,
+      "buy_events": 825,
       "t1_samples": 810,
       "t5_samples": 750,
-      "reverse_dump_pct": 19.1,
+      "reverse_dump_pct": 19.5,
       "open_high_close_low_pct": 23.6,
       "t1_avg_ret": -0.54,
       "t3_avg_ret": -1.52,
@@ -1569,44 +1569,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 7916
+          "code": "2303",
+          "name": "聯電",
+          "net": 4930
         },
         {
-          "code": "2886",
-          "name": "兆豐金",
-          "net": 6399
+          "code": "2887",
+          "name": "台新新光金",
+          "net": 3359
         },
         {
-          "code": "2880",
-          "name": "華南金",
-          "net": 3896
+          "code": "1802",
+          "name": "台玻",
+          "net": 2749
         },
         {
-          "code": "3481",
-          "name": "群創",
-          "net": 2939
+          "code": "3231",
+          "name": "緯創",
+          "net": 2658
         },
         {
-          "code": "2845",
-          "name": "遠東銀",
-          "net": 2921
+          "code": "2313",
+          "name": "華通",
+          "net": 2611
         },
         {
-          "code": "5388",
-          "name": "中磊",
-          "net": 2177
-        },
-        {
-          "code": "4915",
-          "name": "致伸",
-          "net": 1941
+          "code": "2408",
+          "name": "南亞科",
+          "net": 2373
         },
         {
           "code": "4904",
           "name": "遠傳",
-          "net": 1850
+          "net": 2156
+        },
+        {
+          "code": "3481",
+          "name": "群創",
+          "net": 2118
         }
       ]
     },
@@ -1619,11 +1619,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 810,
+      "active_days": 55,
+      "buy_events": 825,
       "t1_samples": 810,
       "t5_samples": 750,
-      "reverse_dump_pct": 20.3,
+      "reverse_dump_pct": 20.5,
       "open_high_close_low_pct": 25.6,
       "t1_avg_ret": -0.46,
       "t3_avg_ret": -1.39,
@@ -1637,44 +1637,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 12571
+          "code": "00406A",
+          "name": "主動中信台灣收益",
+          "net": 24816
         },
         {
-          "code": "2618",
-          "name": "長榮航",
-          "net": 4525
+          "code": "00403A",
+          "name": "主動統一升級50",
+          "net": 5216
         },
         {
-          "code": "0050",
-          "name": "元大台灣50",
-          "net": 1943
+          "code": "2344",
+          "name": "華邦電",
+          "net": 1939
         },
         {
-          "code": "3045",
-          "name": "台灣大",
-          "net": 1803
+          "code": "2880",
+          "name": "華南金",
+          "net": 1784
         },
         {
-          "code": "1795",
-          "name": "美時",
-          "net": 1802
+          "code": "00999A",
+          "name": "主動野村臺灣高息",
+          "net": 1576
         },
         {
-          "code": "2409",
-          "name": "友達",
-          "net": 1454
+          "code": "2347",
+          "name": "聯強",
+          "net": 1470
         },
         {
-          "code": "2892",
-          "name": "第一金",
-          "net": 1261
+          "code": "00415A",
+          "name": "主動群益核心50",
+          "net": 1330
         },
         {
-          "code": "2881",
-          "name": "富邦金",
-          "net": 1186
+          "code": "5880",
+          "name": "合庫金",
+          "net": 1290
         }
       ]
     },
@@ -1687,11 +1687,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 810,
+      "active_days": 55,
+      "buy_events": 825,
       "t1_samples": 810,
       "t5_samples": 749,
-      "reverse_dump_pct": 17.7,
+      "reverse_dump_pct": 17.8,
       "open_high_close_low_pct": 25.3,
       "t1_avg_ret": -0.41,
       "t3_avg_ret": -1.6,
@@ -1705,44 +1705,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 9832
+          "code": "00406A",
+          "name": "主動中信台灣收益",
+          "net": 12384
+        },
+        {
+          "code": "2317",
+          "name": "鴻海",
+          "net": 8012
+        },
+        {
+          "code": "2303",
+          "name": "聯電",
+          "net": 7094
         },
         {
           "code": "2880",
           "name": "華南金",
-          "net": 5037
+          "net": 6787
         },
         {
-          "code": "2409",
-          "name": "友達",
-          "net": 3413
+          "code": "6770",
+          "name": "力積電",
+          "net": 3807
         },
         {
-          "code": "5388",
-          "name": "中磊",
-          "net": 2750
+          "code": "3481",
+          "name": "群創",
+          "net": 3616
         },
         {
-          "code": "2881",
-          "name": "富邦金",
-          "net": 2339
+          "code": "0050",
+          "name": "元大台灣50",
+          "net": 2942
         },
         {
-          "code": "2618",
-          "name": "長榮航",
-          "net": 2312
-        },
-        {
-          "code": "2886",
-          "name": "兆豐金",
-          "net": 2154
-        },
-        {
-          "code": "4915",
-          "name": "致伸",
-          "net": 1889
+          "code": "2885",
+          "name": "元大金",
+          "net": 2843
         }
       ]
     },
@@ -1755,11 +1755,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 810,
+      "active_days": 55,
+      "buy_events": 825,
       "t1_samples": 810,
       "t5_samples": 750,
-      "reverse_dump_pct": 25.3,
+      "reverse_dump_pct": 25.2,
       "open_high_close_low_pct": 26.2,
       "t1_avg_ret": -0.51,
       "t3_avg_ret": -1.49,
@@ -1773,44 +1773,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 38602
+          "code": "00988A",
+          "name": "主動統一全球創新",
+          "net": 4288
         },
         {
-          "code": "2618",
-          "name": "長榮航",
-          "net": 5186
+          "code": "00415A",
+          "name": "主動群益核心50",
+          "net": 2628
         },
         {
-          "code": "4904",
-          "name": "遠傳",
-          "net": 2270
+          "code": "00927",
+          "name": "群益半導體收益",
+          "net": 2426
+        },
+        {
+          "code": "00999A",
+          "name": "主動野村臺灣高息",
+          "net": 2027
+        },
+        {
+          "code": "00919",
+          "name": "群益台灣精選高息",
+          "net": 1940
+        },
+        {
+          "code": "3264",
+          "name": "欣銓",
+          "net": 1938
         },
         {
           "code": "2303",
           "name": "聯電",
-          "net": 2158
-        },
-        {
-          "code": "4915",
-          "name": "致伸",
-          "net": 1731
+          "net": 1779
         },
         {
           "code": "5388",
           "name": "中磊",
-          "net": 1370
-        },
-        {
-          "code": "2892",
-          "name": "第一金",
-          "net": 1253
-        },
-        {
-          "code": "00929",
-          "name": "復華台灣科技優息",
-          "net": 1080
+          "net": 1731
         }
       ]
     },
@@ -1823,11 +1823,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "追高風險分點",
       "grade_code": "daytrade_warn",
-      "active_days": 54,
-      "buy_events": 810,
+      "active_days": 55,
+      "buy_events": 825,
       "t1_samples": 810,
       "t5_samples": 750,
-      "reverse_dump_pct": 29.2,
+      "reverse_dump_pct": 29.0,
       "open_high_close_low_pct": 26.7,
       "t1_avg_ret": -0.69,
       "t3_avg_ret": -2.0,
@@ -1841,44 +1841,44 @@
       "low_sample": false,
       "latest_buys": [
         {
+          "code": "3105",
+          "name": "穩懋",
+          "net": 2377
+        },
+        {
+          "code": "3605",
+          "name": "宏致",
+          "net": 945
+        },
+        {
+          "code": "4931",
+          "name": "新盛力",
+          "net": 801
+        },
+        {
+          "code": "00991A",
+          "name": "主動復華未來50",
+          "net": 541
+        },
+        {
           "code": "5904",
           "name": "寶雅*",
-          "net": 1299
+          "net": 355
         },
         {
-          "code": "00632R",
-          "name": "元大台灣50反1",
-          "net": 794
+          "code": "6205",
+          "name": "詮欣",
+          "net": 352
         },
         {
-          "code": "1314",
-          "name": "中石化",
-          "net": 642
+          "code": "00992A",
+          "name": "主動群益科技創新",
+          "net": 303
         },
         {
-          "code": "6416",
-          "name": "瑞祺電通",
-          "net": 533
-        },
-        {
-          "code": "00406A",
-          "name": "主動中信台灣收益",
-          "net": 357
-        },
-        {
-          "code": "2254",
-          "name": "巨鎧精密-創",
-          "net": 300
-        },
-        {
-          "code": "6446",
-          "name": "藥華藥",
-          "net": 239
-        },
-        {
-          "code": "2890",
-          "name": "永豐金",
-          "net": 187
+          "code": "1519",
+          "name": "華城",
+          "net": 295
         }
       ]
     },
@@ -1891,11 +1891,11 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 810,
+      "active_days": 55,
+      "buy_events": 825,
       "t1_samples": 806,
       "t5_samples": 745,
-      "reverse_dump_pct": 16.2,
+      "reverse_dump_pct": 16.0,
       "open_high_close_low_pct": 22.5,
       "t1_avg_ret": -0.58,
       "t3_avg_ret": -1.68,
@@ -1909,44 +1909,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2301",
-          "name": "光寶科",
-          "net": 3076
+          "code": "00406A",
+          "name": "主動中信台灣收益",
+          "net": 4339
         },
         {
-          "code": "00400A",
-          "name": "主動國泰動能高息",
-          "net": 2296
+          "code": "009828",
+          "name": "中信台日韓PCB",
+          "net": 3823
         },
         {
-          "code": "8069",
-          "name": "元太",
-          "net": 1911
+          "code": "6182",
+          "name": "合晶",
+          "net": 3694
         },
         {
-          "code": "2376",
-          "name": "技嘉",
-          "net": 1160
+          "code": "00991A",
+          "name": "主動復華未來50",
+          "net": 3015
+        },
+        {
+          "code": "3189",
+          "name": "景碩",
+          "net": 2970
+        },
+        {
+          "code": "2353",
+          "name": "宏碁",
+          "net": 2458
         },
         {
           "code": "3036",
           "name": "文曄",
-          "net": 1131
+          "net": 1990
         },
         {
-          "code": "00953B",
-          "name": "群益優選非投等債",
-          "net": 1115
-        },
-        {
-          "code": "2412",
-          "name": "中華電",
-          "net": 1086
-        },
-        {
-          "code": "2891",
-          "name": "中信金",
-          "net": 1032
+          "code": "0050",
+          "name": "元大台灣50",
+          "net": 1941
         }
       ]
     }
@@ -1961,11 +1961,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 784,
+      "active_days": 55,
+      "buy_events": 799,
       "t1_samples": 784,
       "t5_samples": 724,
-      "reverse_dump_pct": 18.6,
+      "reverse_dump_pct": 19.0,
       "open_high_close_low_pct": 23.5,
       "t1_avg_ret": -0.5,
       "t3_avg_ret": -1.48,
@@ -1979,44 +1979,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 7916
+          "code": "2303",
+          "name": "聯電",
+          "net": 4930
         },
         {
-          "code": "2886",
-          "name": "兆豐金",
-          "net": 6399
+          "code": "2887",
+          "name": "台新新光金",
+          "net": 3359
         },
         {
-          "code": "2880",
-          "name": "華南金",
-          "net": 3896
+          "code": "1802",
+          "name": "台玻",
+          "net": 2749
         },
         {
-          "code": "3481",
-          "name": "群創",
-          "net": 2939
+          "code": "3231",
+          "name": "緯創",
+          "net": 2658
         },
         {
-          "code": "2845",
-          "name": "遠東銀",
-          "net": 2921
+          "code": "2313",
+          "name": "華通",
+          "net": 2611
         },
         {
-          "code": "5388",
-          "name": "中磊",
-          "net": 2177
-        },
-        {
-          "code": "4915",
-          "name": "致伸",
-          "net": 1941
+          "code": "2408",
+          "name": "南亞科",
+          "net": 2373
         },
         {
           "code": "4904",
           "name": "遠傳",
-          "net": 1850
+          "net": 2156
+        },
+        {
+          "code": "3481",
+          "name": "群創",
+          "net": 2118
         }
       ]
     },
@@ -2029,11 +2029,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 776,
+      "active_days": 55,
+      "buy_events": 791,
       "t1_samples": 776,
       "t5_samples": 715,
-      "reverse_dump_pct": 17.2,
+      "reverse_dump_pct": 17.3,
       "open_high_close_low_pct": 24.6,
       "t1_avg_ret": -0.37,
       "t3_avg_ret": -1.58,
@@ -2047,44 +2047,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 9832
+          "code": "2317",
+          "name": "鴻海",
+          "net": 8012
+        },
+        {
+          "code": "2303",
+          "name": "聯電",
+          "net": 7094
         },
         {
           "code": "2880",
           "name": "華南金",
-          "net": 5037
+          "net": 6787
+        },
+        {
+          "code": "6770",
+          "name": "力積電",
+          "net": 3807
+        },
+        {
+          "code": "3481",
+          "name": "群創",
+          "net": 3616
+        },
+        {
+          "code": "2885",
+          "name": "元大金",
+          "net": 2843
         },
         {
           "code": "2409",
           "name": "友達",
-          "net": 3413
+          "net": 2749
         },
         {
-          "code": "5388",
-          "name": "中磊",
-          "net": 2750
-        },
-        {
-          "code": "2881",
-          "name": "富邦金",
-          "net": 2339
-        },
-        {
-          "code": "2618",
-          "name": "長榮航",
-          "net": 2312
-        },
-        {
-          "code": "2886",
-          "name": "兆豐金",
-          "net": 2154
-        },
-        {
-          "code": "4915",
-          "name": "致伸",
-          "net": 1889
+          "code": "1303",
+          "name": "南亞",
+          "net": 2605
         }
       ]
     },
@@ -2097,11 +2097,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 731,
+      "active_days": 55,
+      "buy_events": 746,
       "t1_samples": 731,
       "t5_samples": 671,
-      "reverse_dump_pct": 17.9,
+      "reverse_dump_pct": 18.2,
       "open_high_close_low_pct": 24.2,
       "t1_avg_ret": -0.28,
       "t3_avg_ret": -1.27,
@@ -2115,44 +2115,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 12571
+          "code": "2344",
+          "name": "華邦電",
+          "net": 1939
         },
         {
-          "code": "2618",
-          "name": "長榮航",
-          "net": 4525
+          "code": "2880",
+          "name": "華南金",
+          "net": 1784
         },
         {
-          "code": "3045",
-          "name": "台灣大",
-          "net": 1803
+          "code": "2347",
+          "name": "聯強",
+          "net": 1470
         },
         {
-          "code": "1795",
-          "name": "美時",
-          "net": 1802
+          "code": "5880",
+          "name": "合庫金",
+          "net": 1290
+        },
+        {
+          "code": "2303",
+          "name": "聯電",
+          "net": 1145
+        },
+        {
+          "code": "4540",
+          "name": "全球傳動",
+          "net": 1130
         },
         {
           "code": "2409",
           "name": "友達",
-          "net": 1454
+          "net": 1051
         },
         {
-          "code": "2892",
-          "name": "第一金",
-          "net": 1261
-        },
-        {
-          "code": "2881",
-          "name": "富邦金",
-          "net": 1186
-        },
-        {
-          "code": "3231",
-          "name": "緯創",
-          "net": 1129
+          "code": "2379",
+          "name": "瑞昱",
+          "net": 1036
         }
       ]
     },
@@ -2165,11 +2165,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 709,
+      "active_days": 56,
+      "buy_events": 724,
       "t1_samples": 709,
       "t5_samples": 649,
-      "reverse_dump_pct": 20.0,
+      "reverse_dump_pct": 19.7,
       "open_high_close_low_pct": 24.3,
       "t1_avg_ret": -0.44,
       "t3_avg_ret": -1.62,
@@ -2183,44 +2183,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2886",
-          "name": "兆豐金",
-          "net": 390
+          "code": "2313",
+          "name": "華通",
+          "net": 2456
+        },
+        {
+          "code": "1815",
+          "name": "富喬",
+          "net": 614
+        },
+        {
+          "code": "5871",
+          "name": "中租-KY",
+          "net": 499
+        },
+        {
+          "code": "6245",
+          "name": "立端",
+          "net": 456
+        },
+        {
+          "code": "3189",
+          "name": "景碩",
+          "net": 365
+        },
+        {
+          "code": "2480",
+          "name": "敦陽科",
+          "net": 333
         },
         {
           "code": "2880",
           "name": "華南金",
-          "net": 271
+          "net": 281
         },
         {
-          "code": "2301",
-          "name": "光寶科",
-          "net": 264
-        },
-        {
-          "code": "3711",
-          "name": "日月光投控",
-          "net": 261
-        },
-        {
-          "code": "2347",
-          "name": "聯強",
-          "net": 247
-        },
-        {
-          "code": "6706",
-          "name": "惠特",
-          "net": 239
-        },
-        {
-          "code": "5490",
-          "name": "同亨",
-          "net": 199
-        },
-        {
-          "code": "2412",
-          "name": "中華電",
-          "net": 183
+          "code": "5388",
+          "name": "中磊",
+          "net": 232
         }
       ]
     },
@@ -2233,11 +2233,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 701,
+      "active_days": 55,
+      "buy_events": 716,
       "t1_samples": 699,
       "t5_samples": 639,
-      "reverse_dump_pct": 18.5,
+      "reverse_dump_pct": 18.6,
       "open_high_close_low_pct": 23.0,
       "t1_avg_ret": -0.51,
       "t3_avg_ret": -1.52,
@@ -2251,44 +2251,44 @@
       "low_sample": false,
       "latest_buys": [
         {
+          "code": "2883",
+          "name": "凱基金",
+          "net": 4851
+        },
+        {
           "code": "2891",
           "name": "中信金",
-          "net": 4061
-        },
-        {
-          "code": "1303",
-          "name": "南亞",
-          "net": 3205
-        },
-        {
-          "code": "2885",
-          "name": "元大金",
-          "net": 2877
+          "net": 4616
         },
         {
           "code": "2303",
           "name": "聯電",
-          "net": 2540
+          "net": 2823
+        },
+        {
+          "code": "1326",
+          "name": "台化",
+          "net": 2363
+        },
+        {
+          "code": "2885",
+          "name": "元大金",
+          "net": 1344
         },
         {
           "code": "2317",
           "name": "鴻海",
-          "net": 2110
+          "net": 1187
         },
         {
-          "code": "2344",
-          "name": "華邦電",
-          "net": 1932
+          "code": "2382",
+          "name": "廣達",
+          "net": 1030
         },
         {
-          "code": "2883",
-          "name": "凱基金",
-          "net": 1899
-        },
-        {
-          "code": "3481",
-          "name": "群創",
-          "net": 1840
+          "code": "2409",
+          "name": "友達",
+          "net": 1005
         }
       ]
     },
@@ -2301,11 +2301,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 669,
+      "active_days": 56,
+      "buy_events": 684,
       "t1_samples": 659,
       "t5_samples": 599,
-      "reverse_dump_pct": 32.1,
+      "reverse_dump_pct": 31.9,
       "open_high_close_low_pct": 23.5,
       "t1_avg_ret": -0.55,
       "t3_avg_ret": -1.7,
@@ -2319,44 +2319,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "4540",
-          "name": "全球傳動",
-          "net": 335
+          "code": "4979",
+          "name": "華星光",
+          "net": 359
         },
         {
-          "code": "2332",
-          "name": "友訊",
-          "net": 210
+          "code": "2427",
+          "name": "三商電",
+          "net": 220
         },
         {
-          "code": "2049",
-          "name": "上銀",
-          "net": 176
+          "code": "8431",
+          "name": "匯鑽科",
+          "net": 170
         },
         {
-          "code": "2344",
-          "name": "華邦電",
-          "net": 153
+          "code": "3189",
+          "name": "景碩",
+          "net": 148
         },
         {
-          "code": "3029",
-          "name": "零壹",
-          "net": 135
+          "code": "2105",
+          "name": "正新",
+          "net": 137
         },
         {
-          "code": "8150",
-          "name": "南茂",
-          "net": 121
+          "code": "6901",
+          "name": "鑽石投資",
+          "net": 125
         },
         {
-          "code": "5475",
-          "name": "德宏",
-          "net": 103
+          "code": "3450",
+          "name": "聯鈞",
+          "net": 119
         },
         {
-          "code": "6199",
-          "name": "天品",
-          "net": 97
+          "code": "7765",
+          "name": "中華資安",
+          "net": 114
         }
       ]
     },
@@ -2369,11 +2369,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "追高風險分點",
       "grade_code": "daytrade_warn",
-      "active_days": 55,
-      "buy_events": 657,
+      "active_days": 56,
+      "buy_events": 672,
       "t1_samples": 656,
       "t5_samples": 596,
-      "reverse_dump_pct": 40.8,
+      "reverse_dump_pct": 41.1,
       "open_high_close_low_pct": 28.5,
       "t1_avg_ret": -0.88,
       "t3_avg_ret": -2.53,
@@ -2387,44 +2387,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "6770",
-          "name": "力積電",
-          "net": 214
+          "code": "3576",
+          "name": "聯合再生",
+          "net": 430
         },
         {
-          "code": "4540",
-          "name": "全球傳動",
-          "net": 106
+          "code": "6443",
+          "name": "元晶",
+          "net": 111
         },
         {
-          "code": "2049",
-          "name": "上銀",
-          "net": 98
-        },
-        {
-          "code": "2105",
-          "name": "正新",
-          "net": 57
-        },
-        {
-          "code": "2303",
-          "name": "聯電",
-          "net": 36
-        },
-        {
-          "code": "2382",
-          "name": "廣達",
-          "net": 25
+          "code": "8103",
+          "name": "瀚荃",
+          "net": 50
         },
         {
           "code": "3443",
           "name": "創意",
-          "net": 22
+          "net": 48
         },
         {
-          "code": "4977",
-          "name": "眾達-KY",
-          "net": 20
+          "code": "6697",
+          "name": "東捷資訊",
+          "net": 47
+        },
+        {
+          "code": "3305",
+          "name": "昇貿",
+          "net": 38
+        },
+        {
+          "code": "5475",
+          "name": "德宏",
+          "net": 28
+        },
+        {
+          "code": "2374",
+          "name": "佳能",
+          "net": 27
         }
       ]
     },
@@ -2437,11 +2437,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "隔日沖警戒",
       "grade_code": "daytrade_warn",
-      "active_days": 55,
-      "buy_events": 634,
+      "active_days": 56,
+      "buy_events": 649,
       "t1_samples": 634,
       "t5_samples": 574,
-      "reverse_dump_pct": 49.6,
+      "reverse_dump_pct": 49.5,
       "open_high_close_low_pct": 29.2,
       "t1_avg_ret": -1.01,
       "t3_avg_ret": -2.31,
@@ -2455,44 +2455,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "9945",
-          "name": "潤泰新",
-          "net": 1139
+          "code": "8358",
+          "name": "金居",
+          "net": 1815
         },
         {
-          "code": "5353",
-          "name": "台林",
-          "net": 875
+          "code": "6173",
+          "name": "信昌電",
+          "net": 1092
         },
         {
-          "code": "2027",
-          "name": "大成鋼",
-          "net": 410
+          "code": "3189",
+          "name": "景碩",
+          "net": 752
+        },
+        {
+          "code": "3014",
+          "name": "聯陽",
+          "net": 557
+        },
+        {
+          "code": "3532",
+          "name": "台勝科",
+          "net": 449
+        },
+        {
+          "code": "6488",
+          "name": "環球晶",
+          "net": 424
         },
         {
           "code": "8415",
           "name": "大國鋼",
-          "net": 350
+          "net": 384
         },
         {
-          "code": "3036",
-          "name": "文曄",
-          "net": 129
-        },
-        {
-          "code": "6550",
-          "name": "北極星藥業-KY",
-          "net": 77
-        },
-        {
-          "code": "6691",
-          "name": "洋基工程",
-          "net": 52
-        },
-        {
-          "code": "2359",
-          "name": "所羅門",
-          "net": 43
+          "code": "6182",
+          "name": "合晶",
+          "net": 377
         }
       ]
     },
@@ -2505,8 +2505,8 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 629,
+      "active_days": 56,
+      "buy_events": 644,
       "t1_samples": 629,
       "t5_samples": 569,
       "reverse_dump_pct": 31.3,
@@ -2523,44 +2523,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "4931",
-          "name": "新盛力",
-          "net": 70
+          "code": "2313",
+          "name": "華通",
+          "net": 225
         },
         {
-          "code": "6472",
-          "name": "保瑞",
-          "net": 50
+          "code": "2471",
+          "name": "資通",
+          "net": 149
+        },
+        {
+          "code": "4924",
+          "name": "欣厚-KY",
+          "net": 112
+        },
+        {
+          "code": "2454",
+          "name": "聯發科",
+          "net": 66
         },
         {
           "code": "4916",
           "name": "事欣科",
-          "net": 27
+          "net": 65
         },
         {
-          "code": "3189",
-          "name": "景碩",
-          "net": 25
+          "code": "1513",
+          "name": "中興電",
+          "net": 31
+        },
+        {
+          "code": "6451",
+          "name": "訊芯-KY",
+          "net": 29
         },
         {
           "code": "8996",
           "name": "高力",
-          "net": 25
-        },
-        {
-          "code": "3147",
-          "name": "大綜",
-          "net": 15
-        },
-        {
-          "code": "3715",
-          "name": "定穎投控",
-          "net": 15
-        },
-        {
-          "code": "6285",
-          "name": "啟碁",
-          "net": 14
+          "net": 27
         }
       ]
     },
@@ -2573,11 +2573,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "抗跌穩健分點",
       "grade_code": "swing_star",
-      "active_days": 54,
-      "buy_events": 610,
+      "active_days": 55,
+      "buy_events": 625,
       "t1_samples": 610,
       "t5_samples": 550,
-      "reverse_dump_pct": 16.8,
+      "reverse_dump_pct": 17.0,
       "open_high_close_low_pct": 24.4,
       "t1_avg_ret": -0.38,
       "t3_avg_ret": -1.14,
@@ -2591,44 +2591,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 38602
-        },
-        {
-          "code": "2618",
-          "name": "長榮航",
-          "net": 5186
-        },
-        {
-          "code": "4904",
-          "name": "遠傳",
-          "net": 2270
+          "code": "3264",
+          "name": "欣銓",
+          "net": 1938
         },
         {
           "code": "2303",
           "name": "聯電",
-          "net": 2158
-        },
-        {
-          "code": "4915",
-          "name": "致伸",
-          "net": 1731
+          "net": 1779
         },
         {
           "code": "5388",
           "name": "中磊",
-          "net": 1370
+          "net": 1731
         },
         {
-          "code": "2892",
-          "name": "第一金",
-          "net": 1253
+          "code": "4540",
+          "name": "全球傳動",
+          "net": 1580
         },
         {
-          "code": "2881",
-          "name": "富邦金",
-          "net": 997
+          "code": "2886",
+          "name": "兆豐金",
+          "net": 1346
+        },
+        {
+          "code": "1326",
+          "name": "台化",
+          "net": 999
+        },
+        {
+          "code": "3704",
+          "name": "合勤控",
+          "net": 899
+        },
+        {
+          "code": "2049",
+          "name": "上銀",
+          "net": 894
         }
       ]
     },
@@ -2641,11 +2641,11 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 604,
+      "active_days": 56,
+      "buy_events": 619,
       "t1_samples": 601,
       "t5_samples": 541,
-      "reverse_dump_pct": 18.6,
+      "reverse_dump_pct": 18.8,
       "open_high_close_low_pct": 27.8,
       "t1_avg_ret": -0.44,
       "t3_avg_ret": -1.66,
@@ -2659,44 +2659,44 @@
       "low_sample": false,
       "latest_buys": [
         {
+          "code": "2610",
+          "name": "華航",
+          "net": 1233
+        },
+        {
           "code": "1229",
           "name": "聯華",
-          "net": 3502
+          "net": 1103
         },
         {
-          "code": "2464",
-          "name": "盟立",
-          "net": 752
-        },
-        {
-          "code": "2607",
-          "name": "榮運",
-          "net": 660
-        },
-        {
-          "code": "3231",
-          "name": "緯創",
-          "net": 512
-        },
-        {
-          "code": "7777",
-          "name": "能率亞洲",
-          "net": 405
-        },
-        {
-          "code": "3532",
-          "name": "台勝科",
-          "net": 227
-        },
-        {
-          "code": "9917",
-          "name": "中保科",
-          "net": 200
+          "code": "2892",
+          "name": "第一金",
+          "net": 923
         },
         {
           "code": "2313",
           "name": "華通",
-          "net": 170
+          "net": 841
+        },
+        {
+          "code": "2607",
+          "name": "榮運",
+          "net": 504
+        },
+        {
+          "code": "5871",
+          "name": "中租-KY",
+          "net": 501
+        },
+        {
+          "code": "2501",
+          "name": "國建",
+          "net": 464
+        },
+        {
+          "code": "3481",
+          "name": "群創",
+          "net": 459
         }
       ]
     },
@@ -2709,11 +2709,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 592,
+      "active_days": 56,
+      "buy_events": 607,
       "t1_samples": 592,
       "t5_samples": 530,
-      "reverse_dump_pct": 44.0,
+      "reverse_dump_pct": 44.1,
       "open_high_close_low_pct": 28.0,
       "t1_avg_ret": -0.77,
       "t3_avg_ret": -1.83,
@@ -2727,44 +2727,44 @@
       "low_sample": false,
       "latest_buys": [
         {
+          "code": "3189",
+          "name": "景碩",
+          "net": 369
+        },
+        {
+          "code": "7765",
+          "name": "中華資安",
+          "net": 280
+        },
+        {
+          "code": "2426",
+          "name": "鼎元",
+          "net": 135
+        },
+        {
           "code": "3260",
           "name": "威剛",
-          "net": 192
+          "net": 60
         },
         {
-          "code": "8071",
-          "name": "能率網通",
-          "net": 151
-        },
-        {
-          "code": "4540",
-          "name": "全球傳動",
-          "net": 65
-        },
-        {
-          "code": "5490",
-          "name": "同亨",
-          "net": 59
-        },
-        {
-          "code": "2886",
-          "name": "兆豐金",
+          "code": "1104",
+          "name": "環泥",
           "net": 50
         },
         {
-          "code": "6285",
-          "name": "啟碁",
-          "net": 46
+          "code": "3374",
+          "name": "精材",
+          "net": 40
         },
         {
-          "code": "5388",
-          "name": "中磊",
-          "net": 44
+          "code": "3016",
+          "name": "嘉晶",
+          "net": 40
         },
         {
-          "code": "2449",
-          "name": "京元電子",
-          "net": 41
+          "code": "1569",
+          "name": "濱川",
+          "net": 39
         }
       ]
     },
@@ -2777,11 +2777,11 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 545,
+      "active_days": 55,
+      "buy_events": 560,
       "t1_samples": 543,
       "t5_samples": 483,
-      "reverse_dump_pct": 17.4,
+      "reverse_dump_pct": 17.1,
       "open_high_close_low_pct": 23.6,
       "t1_avg_ret": -0.54,
       "t3_avg_ret": -1.98,
@@ -2795,44 +2795,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2301",
-          "name": "光寶科",
-          "net": 3076
+          "code": "6182",
+          "name": "合晶",
+          "net": 3694
         },
         {
-          "code": "8069",
-          "name": "元太",
-          "net": 1911
+          "code": "3189",
+          "name": "景碩",
+          "net": 2970
         },
         {
-          "code": "2376",
-          "name": "技嘉",
-          "net": 1160
+          "code": "2353",
+          "name": "宏碁",
+          "net": 2458
         },
         {
           "code": "3036",
           "name": "文曄",
-          "net": 1131
-        },
-        {
-          "code": "2412",
-          "name": "中華電",
-          "net": 1086
+          "net": 1990
         },
         {
           "code": "2891",
           "name": "中信金",
-          "net": 1032
+          "net": 1935
         },
         {
-          "code": "3005",
-          "name": "神基",
-          "net": 935
+          "code": "4938",
+          "name": "和碩",
+          "net": 1732
         },
         {
-          "code": "2883",
-          "name": "凱基金",
-          "net": 872
+          "code": "3231",
+          "name": "緯創",
+          "net": 1194
+        },
+        {
+          "code": "2301",
+          "name": "光寶科",
+          "net": 1066
         }
       ]
     },
@@ -2845,11 +2845,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 519,
+      "active_days": 56,
+      "buy_events": 534,
       "t1_samples": 519,
       "t5_samples": 459,
-      "reverse_dump_pct": 21.4,
+      "reverse_dump_pct": 21.6,
       "open_high_close_low_pct": 25.6,
       "t1_avg_ret": -0.46,
       "t3_avg_ret": -1.51,
@@ -2865,42 +2865,42 @@
         {
           "code": "2889",
           "name": "國票金",
-          "net": 101
+          "net": 200
         },
         {
-          "code": "1409",
-          "name": "新纖",
-          "net": 80
+          "code": "2618",
+          "name": "長榮航",
+          "net": 47
         },
         {
-          "code": "1312",
-          "name": "國喬",
-          "net": 60
+          "code": "2395",
+          "name": "研華",
+          "net": 45
         },
         {
-          "code": "3694",
-          "name": "海華",
-          "net": 50
+          "code": "2801",
+          "name": "彰銀",
+          "net": 40
         },
         {
-          "code": "4916",
-          "name": "事欣科",
-          "net": 31
+          "code": "6949",
+          "name": "沛爾*-創",
+          "net": 39
         },
         {
-          "code": "9103",
-          "name": "美德醫療-DR",
+          "code": "6576",
+          "name": "逸達",
           "net": 30
         },
         {
-          "code": "2882",
-          "name": "國泰金",
-          "net": 18
+          "code": "6245",
+          "name": "立端",
+          "net": 25
         },
         {
-          "code": "6919",
-          "name": "康霈*",
-          "net": 16
+          "code": "6163",
+          "name": "華電網",
+          "net": 24
         }
       ]
     },
@@ -2913,11 +2913,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 54,
-      "buy_events": 517,
+      "active_days": 55,
+      "buy_events": 532,
       "t1_samples": 517,
       "t5_samples": 457,
-      "reverse_dump_pct": 40.2,
+      "reverse_dump_pct": 39.7,
       "open_high_close_low_pct": 25.5,
       "t1_avg_ret": -0.79,
       "t3_avg_ret": -1.89,
@@ -2931,44 +2931,44 @@
       "low_sample": false,
       "latest_buys": [
         {
+          "code": "3105",
+          "name": "穩懋",
+          "net": 2377
+        },
+        {
+          "code": "3605",
+          "name": "宏致",
+          "net": 945
+        },
+        {
+          "code": "4931",
+          "name": "新盛力",
+          "net": 801
+        },
+        {
           "code": "5904",
           "name": "寶雅*",
-          "net": 1299
+          "net": 355
         },
         {
-          "code": "1314",
-          "name": "中石化",
-          "net": 642
+          "code": "6205",
+          "name": "詮欣",
+          "net": 352
         },
         {
-          "code": "6416",
-          "name": "瑞祺電通",
-          "net": 533
+          "code": "1519",
+          "name": "華城",
+          "net": 295
         },
         {
-          "code": "2254",
-          "name": "巨鎧精密-創",
-          "net": 300
-        },
-        {
-          "code": "6446",
-          "name": "藥華藥",
-          "net": 239
+          "code": "2312",
+          "name": "金寶",
+          "net": 269
         },
         {
           "code": "2890",
           "name": "永豐金",
-          "net": 187
-        },
-        {
-          "code": "2332",
-          "name": "友訊",
-          "net": 179
-        },
-        {
-          "code": "1591",
-          "name": "駿吉-KY",
-          "net": 104
+          "net": 213
         }
       ]
     },
@@ -2981,11 +2981,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 482,
+      "active_days": 56,
+      "buy_events": 497,
       "t1_samples": 482,
       "t5_samples": 421,
-      "reverse_dump_pct": 22.3,
+      "reverse_dump_pct": 22.8,
       "open_high_close_low_pct": 28.2,
       "t1_avg_ret": -0.48,
       "t3_avg_ret": -1.84,
@@ -3001,27 +3001,12 @@
         {
           "code": "1447",
           "name": "力鵬",
-          "net": 666
+          "net": 369
         },
         {
-          "code": "2845",
-          "name": "遠東銀",
-          "net": 49
-        },
-        {
-          "code": "2365",
-          "name": "昆盈",
-          "net": 36
-        },
-        {
-          "code": "2301",
-          "name": "光寶科",
-          "net": 34
-        },
-        {
-          "code": "1301",
-          "name": "台塑",
-          "net": 22
+          "code": "4763",
+          "name": "材料*-KY",
+          "net": 42
         },
         {
           "code": "3703",
@@ -3029,14 +3014,29 @@
           "net": 21
         },
         {
-          "code": "2359",
-          "name": "所羅門",
-          "net": 21
+          "code": "3707",
+          "name": "漢磊",
+          "net": 20
         },
         {
-          "code": "6285",
-          "name": "啟碁",
-          "net": 17
+          "code": "2327",
+          "name": "國巨*",
+          "net": 20
+        },
+        {
+          "code": "3090",
+          "name": "日電貿",
+          "net": 16
+        },
+        {
+          "code": "2347",
+          "name": "聯強",
+          "net": 14
+        },
+        {
+          "code": "2221",
+          "name": "大甲",
+          "net": 14
         }
       ]
     },
@@ -3049,11 +3049,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 470,
+      "active_days": 56,
+      "buy_events": 485,
       "t1_samples": 469,
       "t5_samples": 409,
-      "reverse_dump_pct": 17.6,
+      "reverse_dump_pct": 17.3,
       "open_high_close_low_pct": 25.2,
       "t1_avg_ret": -0.48,
       "t3_avg_ret": -1.42,
@@ -3067,44 +3067,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2049",
-          "name": "上銀",
-          "net": 98
+          "code": "3653",
+          "name": "健策",
+          "net": 27
         },
         {
-          "code": "6116",
-          "name": "彩晶",
-          "net": 50
-        },
-        {
-          "code": "2610",
-          "name": "華航",
-          "net": 40
-        },
-        {
-          "code": "1313",
-          "name": "聯成",
-          "net": 20
-        },
-        {
-          "code": "2880",
-          "name": "華南金",
+          "code": "3702",
+          "name": "大聯大",
           "net": 17
         },
         {
-          "code": "1808",
-          "name": "潤隆",
-          "net": 10
+          "code": "2049",
+          "name": "上銀",
+          "net": 16
         },
         {
           "code": "4147",
           "name": "中裕",
-          "net": 10
+          "net": 15
         },
         {
-          "code": "4916",
-          "name": "事欣科",
-          "net": 7
+          "code": "2834",
+          "name": "臺企銀",
+          "net": 12
+        },
+        {
+          "code": "6176",
+          "name": "瑞儀",
+          "net": 12
+        },
+        {
+          "code": "2330",
+          "name": "台積電",
+          "net": 11
+        },
+        {
+          "code": "6770",
+          "name": "力積電",
+          "net": 10
         }
       ]
     },
@@ -3117,11 +3117,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "抗跌穩健分點",
       "grade_code": "swing_star",
-      "active_days": 55,
-      "buy_events": 468,
+      "active_days": 56,
+      "buy_events": 483,
       "t1_samples": 468,
       "t5_samples": 408,
-      "reverse_dump_pct": 22.1,
+      "reverse_dump_pct": 23.1,
       "open_high_close_low_pct": 25.6,
       "t1_avg_ret": -0.54,
       "t3_avg_ret": -1.04,
@@ -3135,44 +3135,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2880",
-          "name": "華南金",
-          "net": 100
+          "code": "1229",
+          "name": "聯華",
+          "net": 66
         },
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 55
-        },
-        {
-          "code": "2610",
-          "name": "華航",
-          "net": 30
-        },
-        {
-          "code": "4526",
-          "name": "東台",
-          "net": 12
-        },
-        {
-          "code": "7710",
-          "name": "東擎科技",
-          "net": 10
-        },
-        {
-          "code": "1312",
-          "name": "國喬",
-          "net": 10
-        },
-        {
-          "code": "4714",
-          "name": "永捷",
-          "net": 10
+          "code": "1215",
+          "name": "卜蜂",
+          "net": 20
         },
         {
           "code": "9103",
           "name": "美德醫療-DR",
-          "net": 10
+          "net": 20
+        },
+        {
+          "code": "2409",
+          "name": "友達",
+          "net": 18
+        },
+        {
+          "code": "1720",
+          "name": "生達",
+          "net": 18
+        },
+        {
+          "code": "4104",
+          "name": "佳醫",
+          "net": 14
+        },
+        {
+          "code": "1802",
+          "name": "台玻",
+          "net": 13
+        },
+        {
+          "code": "9911",
+          "name": "櫻花",
+          "net": 12
         }
       ]
     },
@@ -3185,11 +3185,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 461,
+      "active_days": 56,
+      "buy_events": 476,
       "t1_samples": 460,
       "t5_samples": 400,
-      "reverse_dump_pct": 22.4,
+      "reverse_dump_pct": 22.6,
       "open_high_close_low_pct": 28.7,
       "t1_avg_ret": -0.53,
       "t3_avg_ret": -1.3,
@@ -3203,44 +3203,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "6715",
-          "name": "嘉基",
-          "net": 114
+          "code": "3037",
+          "name": "欣興",
+          "net": 475
         },
         {
-          "code": "2834",
-          "name": "臺企銀",
+          "code": "6776",
+          "name": "展碁國際",
+          "net": 43
+        },
+        {
+          "code": "8050",
+          "name": "廣積",
           "net": 31
         },
         {
-          "code": "1301",
-          "name": "台塑",
+          "code": "9105",
+          "name": "泰金寶-DR",
           "net": 30
         },
         {
-          "code": "2344",
-          "name": "華邦電",
-          "net": 21
+          "code": "1402",
+          "name": "遠東新",
+          "net": 30
         },
         {
-          "code": "2323",
-          "name": "中環",
-          "net": 20
-        },
-        {
-          "code": "2464",
-          "name": "盟立",
-          "net": 20
-        },
-        {
-          "code": "2038",
-          "name": "海光",
-          "net": 19
-        },
-        {
-          "code": "4916",
-          "name": "事欣科",
+          "code": "6163",
+          "name": "華電網",
           "net": 17
+        },
+        {
+          "code": "2374",
+          "name": "佳能",
+          "net": 15
+        },
+        {
+          "code": "6651",
+          "name": "全宇昕",
+          "net": 14
         }
       ]
     },
@@ -3253,11 +3253,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "抗跌穩健分點",
       "grade_code": "swing_star",
-      "active_days": 55,
-      "buy_events": 455,
+      "active_days": 56,
+      "buy_events": 470,
       "t1_samples": 455,
       "t5_samples": 395,
-      "reverse_dump_pct": 27.7,
+      "reverse_dump_pct": 28.1,
       "open_high_close_low_pct": 25.3,
       "t1_avg_ret": -0.36,
       "t3_avg_ret": -0.32,
@@ -3271,44 +3271,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2308",
-          "name": "台達電",
-          "net": 757
-        },
-        {
-          "code": "2330",
-          "name": "台積電",
-          "net": 750
-        },
-        {
-          "code": "3380",
-          "name": "明泰",
-          "net": 200
-        },
-        {
-          "code": "2454",
-          "name": "聯發科",
-          "net": 162
+          "code": "2880",
+          "name": "華南金",
+          "net": 1080
         },
         {
           "code": "3008",
           "name": "大立光",
-          "net": 97
+          "net": 91
         },
         {
-          "code": "5212",
-          "name": "凌網",
-          "net": 93
+          "code": "2812",
+          "name": "台中銀",
+          "net": 61
         },
         {
-          "code": "2059",
-          "name": "川湖",
-          "net": 80
+          "code": "6488",
+          "name": "環球晶",
+          "net": 49
+        },
+        {
+          "code": "3708",
+          "name": "上緯控股",
+          "net": 42
         },
         {
           "code": "7721",
           "name": "微程式",
-          "net": 66
+          "net": 41
+        },
+        {
+          "code": "2610",
+          "name": "華航",
+          "net": 31
+        },
+        {
+          "code": "3441",
+          "name": "聯一光",
+          "net": 31
         }
       ]
     },
@@ -3321,11 +3321,11 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "抗跌穩健分點",
       "grade_code": "swing_star",
-      "active_days": 55,
-      "buy_events": 440,
+      "active_days": 56,
+      "buy_events": 455,
       "t1_samples": 437,
       "t5_samples": 377,
-      "reverse_dump_pct": 12.1,
+      "reverse_dump_pct": 11.9,
       "open_high_close_low_pct": 22.0,
       "t1_avg_ret": -0.17,
       "t3_avg_ret": -1.06,
@@ -3341,42 +3341,42 @@
         {
           "code": "2891",
           "name": "中信金",
-          "net": 6813
+          "net": 8058
         },
         {
-          "code": "2356",
-          "name": "英業達",
-          "net": 4200
-        },
-        {
-          "code": "2353",
-          "name": "宏碁",
-          "net": 3573
-        },
-        {
-          "code": "5347",
-          "name": "世界",
-          "net": 3000
-        },
-        {
-          "code": "4938",
-          "name": "和碩",
-          "net": 2726
-        },
-        {
-          "code": "3036",
-          "name": "文曄",
-          "net": 2396
-        },
-        {
-          "code": "2890",
-          "name": "永豐金",
-          "net": 2342
+          "code": "2880",
+          "name": "華南金",
+          "net": 5510
         },
         {
           "code": "2886",
           "name": "兆豐金",
-          "net": 2098
+          "net": 4738
+        },
+        {
+          "code": "2890",
+          "name": "永豐金",
+          "net": 2529
+        },
+        {
+          "code": "2618",
+          "name": "長榮航",
+          "net": 1057
+        },
+        {
+          "code": "3037",
+          "name": "欣興",
+          "net": 1010
+        },
+        {
+          "code": "2002",
+          "name": "中鋼",
+          "net": 917
+        },
+        {
+          "code": "2313",
+          "name": "華通",
+          "net": 751
         }
       ]
     },
@@ -3389,11 +3389,11 @@
       "broker_tier_zh": "波段外資主力",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 430,
+      "active_days": 56,
+      "buy_events": 445,
       "t1_samples": 430,
       "t5_samples": 370,
-      "reverse_dump_pct": 22.2,
+      "reverse_dump_pct": 22.3,
       "open_high_close_low_pct": 25.8,
       "t1_avg_ret": -0.86,
       "t3_avg_ret": -1.56,
@@ -3407,44 +3407,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "6416",
-          "name": "瑞祺電通",
-          "net": 471
+          "code": "2890",
+          "name": "永豐金",
+          "net": 161
         },
         {
-          "code": "2002",
-          "name": "中鋼",
-          "net": 191
+          "code": "3051",
+          "name": "力特",
+          "net": 82
         },
         {
-          "code": "3028",
-          "name": "增你強",
-          "net": 71
+          "code": "8937",
+          "name": "合騏*",
+          "net": 64
         },
         {
-          "code": "2105",
-          "name": "正新",
-          "net": 45
+          "code": "8103",
+          "name": "瀚荃",
+          "net": 52
         },
         {
           "code": "2801",
           "name": "彰銀",
-          "net": 34
+          "net": 42
         },
         {
-          "code": "2347",
-          "name": "聯強",
-          "net": 33
+          "code": "2880",
+          "name": "華南金",
+          "net": 35
         },
         {
-          "code": "3030",
-          "name": "德律",
-          "net": 32
-        },
-        {
-          "code": "2634",
-          "name": "漢翔",
+          "code": "5212",
+          "name": "凌網",
           "net": 31
+        },
+        {
+          "code": "8926",
+          "name": "台汽電",
+          "net": 30
         }
       ]
     },
@@ -3457,11 +3457,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 429,
+      "active_days": 56,
+      "buy_events": 444,
       "t1_samples": 426,
       "t5_samples": 366,
-      "reverse_dump_pct": 20.4,
+      "reverse_dump_pct": 20.7,
       "open_high_close_low_pct": 28.2,
       "t1_avg_ret": -0.66,
       "t3_avg_ret": -1.38,
@@ -3475,44 +3475,44 @@
       "low_sample": false,
       "latest_buys": [
         {
+          "code": "3481",
+          "name": "群創",
+          "net": 606
+        },
+        {
+          "code": "2359",
+          "name": "所羅門",
+          "net": 160
+        },
+        {
+          "code": "2348",
+          "name": "海悅",
+          "net": 134
+        },
+        {
+          "code": "2374",
+          "name": "佳能",
+          "net": 123
+        },
+        {
+          "code": "9940",
+          "name": "信義",
+          "net": 80
+        },
+        {
           "code": "2540",
           "name": "愛山林",
-          "net": 394
-        },
-        {
-          "code": "2409",
-          "name": "友達",
-          "net": 125
-        },
-        {
-          "code": "2881",
-          "name": "富邦金",
           "net": 74
         },
         {
-          "code": "2105",
-          "name": "正新",
-          "net": 68
+          "code": "1569",
+          "name": "濱川",
+          "net": 64
         },
         {
-          "code": "2845",
-          "name": "遠東銀",
-          "net": 60
-        },
-        {
-          "code": "4904",
-          "name": "遠傳",
-          "net": 52
-        },
-        {
-          "code": "5212",
-          "name": "凌網",
-          "net": 50
-        },
-        {
-          "code": "9105",
-          "name": "泰金寶-DR",
-          "net": 50
+          "code": "6213",
+          "name": "聯茂",
+          "net": 56
         }
       ]
     },
@@ -3525,11 +3525,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "追高風險分點",
       "grade_code": "daytrade_warn",
-      "active_days": 55,
-      "buy_events": 429,
+      "active_days": 56,
+      "buy_events": 444,
       "t1_samples": 429,
       "t5_samples": 368,
-      "reverse_dump_pct": 30.7,
+      "reverse_dump_pct": 29.8,
       "open_high_close_low_pct": 26.3,
       "t1_avg_ret": -0.86,
       "t3_avg_ret": -2.07,
@@ -3543,44 +3543,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "1101",
-          "name": "台泥",
-          "net": 199
+          "code": "3711",
+          "name": "日月光投控",
+          "net": 95
         },
         {
-          "code": "3596",
-          "name": "智易",
-          "net": 198
+          "code": "3081",
+          "name": "聯亞",
+          "net": 61
         },
         {
-          "code": "2105",
-          "name": "正新",
-          "net": 60
+          "code": "6274",
+          "name": "台燿",
+          "net": 53
         },
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 48
+          "code": "1402",
+          "name": "遠東新",
+          "net": 44
         },
         {
-          "code": "6949",
-          "name": "沛爾*-創",
-          "net": 40
-        },
-        {
-          "code": "2464",
-          "name": "盟立",
+          "code": "3441",
+          "name": "聯一光",
           "net": 39
         },
         {
-          "code": "6005",
-          "name": "群益證",
-          "net": 30
+          "code": "2345",
+          "name": "智邦",
+          "net": 38
         },
         {
-          "code": "2820",
-          "name": "華票",
-          "net": 26
+          "code": "2308",
+          "name": "台達電",
+          "net": 36
+        },
+        {
+          "code": "6213",
+          "name": "聯茂",
+          "net": 34
         }
       ]
     },
@@ -3593,11 +3593,11 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "短線活躍分點",
       "grade_code": "neutral",
-      "active_days": 55,
-      "buy_events": 427,
+      "active_days": 56,
+      "buy_events": 442,
       "t1_samples": 427,
       "t5_samples": 367,
-      "reverse_dump_pct": 16.7,
+      "reverse_dump_pct": 16.4,
       "open_high_close_low_pct": 21.1,
       "t1_avg_ret": -0.44,
       "t3_avg_ret": -1.41,
@@ -3611,44 +3611,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "2887",
-          "name": "台新新光金",
-          "net": 23292
+          "code": "2344",
+          "name": "華邦電",
+          "net": 4755
         },
         {
-          "code": "2882",
-          "name": "國泰金",
-          "net": 7709
-        },
-        {
-          "code": "1402",
-          "name": "遠東新",
-          "net": 6001
-        },
-        {
-          "code": "2851",
-          "name": "中再保",
-          "net": 4231
+          "code": "2303",
+          "name": "聯電",
+          "net": 4281
         },
         {
           "code": "2609",
           "name": "陽明",
-          "net": 3468
+          "net": 3373
+        },
+        {
+          "code": "1326",
+          "name": "台化",
+          "net": 3252
+        },
+        {
+          "code": "2887",
+          "name": "台新新光金",
+          "net": 2890
         },
         {
           "code": "2027",
           "name": "大成鋼",
-          "net": 3157
+          "net": 2801
         },
         {
-          "code": "8926",
-          "name": "台汽電",
-          "net": 3011
+          "code": "2886",
+          "name": "兆豐金",
+          "net": 2659
         },
         {
-          "code": "3036",
-          "name": "文曄",
-          "net": 2772
+          "code": "3702",
+          "name": "大聯大",
+          "net": 2428
         }
       ]
     },
@@ -3661,11 +3661,11 @@
       "broker_tier_zh": "純隔日沖",
       "grade_label": "追高風險分點",
       "grade_code": "daytrade_warn",
-      "active_days": 49,
-      "buy_events": 333,
+      "active_days": 50,
+      "buy_events": 347,
       "t1_samples": 333,
       "t5_samples": 276,
-      "reverse_dump_pct": 20.8,
+      "reverse_dump_pct": 21.3,
       "open_high_close_low_pct": 25.8,
       "t1_avg_ret": -0.66,
       "t3_avg_ret": -2.23,
@@ -3679,44 +3679,44 @@
       "low_sample": false,
       "latest_buys": [
         {
+          "code": "3481",
+          "name": "群創",
+          "net": 5303
+        },
+        {
+          "code": "2409",
+          "name": "友達",
+          "net": 3546
+        },
+        {
+          "code": "6770",
+          "name": "力積電",
+          "net": 2821
+        },
+        {
+          "code": "2883",
+          "name": "凱基金",
+          "net": 2463
+        },
+        {
+          "code": "6505",
+          "name": "台塑化",
+          "net": 1876
+        },
+        {
           "code": "2880",
           "name": "華南金",
-          "net": 2080
+          "net": 1566
         },
         {
-          "code": "2881",
-          "name": "富邦金",
-          "net": 1867
+          "code": "3045",
+          "name": "台灣大",
+          "net": 1551
         },
         {
-          "code": "2891",
-          "name": "中信金",
-          "net": 1827
-        },
-        {
-          "code": "1815",
-          "name": "富喬",
-          "net": 1204
-        },
-        {
-          "code": "2377",
-          "name": "微星",
-          "net": 1172
-        },
-        {
-          "code": "4763",
-          "name": "材料*-KY",
-          "net": 1082
-        },
-        {
-          "code": "9904",
-          "name": "寶成",
-          "net": 997
-        },
-        {
-          "code": "2412",
-          "name": "中華電",
-          "net": 897
+          "code": "2892",
+          "name": "第一金",
+          "net": 1376
         }
       ]
     },
@@ -3729,11 +3729,11 @@
       "broker_tier_zh": "總公司避險單",
       "grade_label": "追高風險分點",
       "grade_code": "daytrade_warn",
-      "active_days": 43,
-      "buy_events": 231,
+      "active_days": 44,
+      "buy_events": 246,
       "t1_samples": 231,
       "t5_samples": 172,
-      "reverse_dump_pct": 14.8,
+      "reverse_dump_pct": 13.9,
       "open_high_close_low_pct": 24.7,
       "t1_avg_ret": -0.65,
       "t3_avg_ret": -2.35,
@@ -3747,44 +3747,44 @@
       "low_sample": false,
       "latest_buys": [
         {
-          "code": "3702",
-          "name": "大聯大",
-          "net": 13897
-        },
-        {
           "code": "1402",
           "name": "遠東新",
-          "net": 9028
+          "net": 8031
         },
         {
-          "code": "3036",
-          "name": "文曄",
-          "net": 7710
+          "code": "2347",
+          "name": "聯強",
+          "net": 3891
         },
         {
-          "code": "2105",
-          "name": "正新",
-          "net": 7573
+          "code": "6505",
+          "name": "台塑化",
+          "net": 3118
         },
         {
-          "code": "2382",
-          "name": "廣達",
-          "net": 5797
+          "code": "2887",
+          "name": "台新新光金",
+          "net": 3030
         },
         {
-          "code": "2376",
-          "name": "技嘉",
-          "net": 5355
+          "code": "2353",
+          "name": "宏碁",
+          "net": 2701
         },
         {
-          "code": "2451",
-          "name": "創見",
-          "net": 4095
+          "code": "1815",
+          "name": "富喬",
+          "net": 2148
         },
         {
-          "code": "2548",
-          "name": "華固",
-          "net": 3903
+          "code": "2883",
+          "name": "凱基金",
+          "net": 1991
+        },
+        {
+          "code": "3706",
+          "name": "神達",
+          "net": 1977
         }
       ]
     }
@@ -3792,7 +3792,7 @@
   "cobuy_top": [
     {
       "pair": "富邦-建國 ＋ 富邦-新店",
-      "count": 347,
+      "count": 348,
       "t1_avg_ret": -0.29,
       "t3_avg_ret": -1.38,
       "t3_win_rate": 34.4,
@@ -3800,7 +3800,7 @@
     },
     {
       "pair": "大摩-摩根士丹利 ＋ 高盛",
-      "count": 328,
+      "count": 334,
       "t1_avg_ret": -0.29,
       "t3_avg_ret": -1.4,
       "t3_win_rate": 40.3,
@@ -3808,7 +3808,7 @@
     },
     {
       "pair": "元大-土城永寧 ＋ 富邦-建國",
-      "count": 324,
+      "count": 325,
       "t1_avg_ret": -0.34,
       "t3_avg_ret": -1.49,
       "t3_win_rate": 34.9,
@@ -3816,7 +3816,7 @@
     },
     {
       "pair": "元大-土城永寧 ＋ 富邦-新店",
-      "count": 316,
+      "count": 318,
       "t1_avg_ret": -0.42,
       "t3_avg_ret": -1.49,
       "t3_win_rate": 34.3,
@@ -3824,7 +3824,7 @@
     },
     {
       "pair": "凱基-市政 ＋ 富邦-新店",
-      "count": 315,
+      "count": 318,
       "t1_avg_ret": -0.38,
       "t3_avg_ret": -1.34,
       "t3_win_rate": 35.4,
@@ -3840,7 +3840,7 @@
     },
     {
       "pair": "凱基-永和 ＋ 富邦-建國",
-      "count": 313,
+      "count": 314,
       "t1_avg_ret": -0.34,
       "t3_avg_ret": -1.51,
       "t3_win_rate": 34.6,
@@ -3848,7 +3848,7 @@
     },
     {
       "pair": "富邦-新店 ＋ 永豐金-敦北",
-      "count": 310,
+      "count": 311,
       "t1_avg_ret": -0.34,
       "t3_avg_ret": -1.37,
       "t3_win_rate": 35.9,
@@ -3856,7 +3856,7 @@
     },
     {
       "pair": "富邦-建國 ＋ 永豐金-敦北",
-      "count": 304,
+      "count": 306,
       "t1_avg_ret": -0.33,
       "t3_avg_ret": -1.45,
       "t3_win_rate": 33.6,
@@ -3872,15 +3872,23 @@
     },
     {
       "pair": "凱基-市政 ＋ 富邦-建國",
-      "count": 300,
+      "count": 302,
       "t1_avg_ret": -0.39,
       "t3_avg_ret": -1.5,
       "t3_win_rate": 34.5,
       "low_sample": false
     },
     {
+      "pair": "小摩-摩根大通 ＋ 高盛",
+      "count": 297,
+      "t1_avg_ret": -0.36,
+      "t3_avg_ret": -1.41,
+      "t3_win_rate": 38.0,
+      "low_sample": false
+    },
+    {
       "pair": "元大-土城永寧 ＋ 永豐金-敦北",
-      "count": 295,
+      "count": 297,
       "t1_avg_ret": -0.52,
       "t3_avg_ret": -1.79,
       "t3_win_rate": 33.3,
@@ -3888,18 +3896,10 @@
     },
     {
       "pair": "凱基-松山 ＋ 富邦-新店",
-      "count": 292,
+      "count": 294,
       "t1_avg_ret": -0.44,
       "t3_avg_ret": -1.55,
       "t3_win_rate": 33.6,
-      "low_sample": false
-    },
-    {
-      "pair": "小摩-摩根大通 ＋ 高盛",
-      "count": 291,
-      "t1_avg_ret": -0.36,
-      "t3_avg_ret": -1.41,
-      "t3_win_rate": 38.0,
       "low_sample": false
     },
     {
@@ -3914,7 +3914,7 @@
   "cobuy_no_etf": [
     {
       "pair": "大摩-摩根士丹利 ＋ 高盛",
-      "count": 330,
+      "count": 337,
       "t1_avg_ret": -0.21,
       "t3_avg_ret": -1.18,
       "t3_win_rate": 41.1,
@@ -3922,7 +3922,7 @@
     },
     {
       "pair": "小摩-摩根大通 ＋ 高盛",
-      "count": 280,
+      "count": 286,
       "t1_avg_ret": -0.21,
       "t3_avg_ret": -1.34,
       "t3_win_rate": 37.5,
@@ -3930,7 +3930,7 @@
     },
     {
       "pair": "大摩-摩根士丹利 ＋ 小摩-摩根大通",
-      "count": 265,
+      "count": 269,
       "t1_avg_ret": -0.32,
       "t3_avg_ret": -0.83,
       "t3_win_rate": 42.5,
@@ -3938,7 +3938,7 @@
     },
     {
       "pair": "瑞銀 ＋ 高盛",
-      "count": 260,
+      "count": 264,
       "t1_avg_ret": -0.29,
       "t3_avg_ret": -1.35,
       "t3_win_rate": 40.6,
@@ -3946,7 +3946,7 @@
     },
     {
       "pair": "大摩-摩根士丹利 ＋ 瑞銀",
-      "count": 239,
+      "count": 242,
       "t1_avg_ret": -0.45,
       "t3_avg_ret": -1.39,
       "t3_win_rate": 42.0,
@@ -3954,7 +3954,7 @@
     },
     {
       "pair": "美林 ＋ 高盛",
-      "count": 215,
+      "count": 220,
       "t1_avg_ret": -0.19,
       "t3_avg_ret": -0.62,
       "t3_win_rate": 43.4,
@@ -3962,7 +3962,7 @@
     },
     {
       "pair": "小摩-摩根大通 ＋ 瑞銀",
-      "count": 214,
+      "count": 220,
       "t1_avg_ret": -0.02,
       "t3_avg_ret": -0.92,
       "t3_win_rate": 41.6,
@@ -3970,7 +3970,7 @@
     },
     {
       "pair": "小摩-摩根大通 ＋ 美林",
-      "count": 208,
+      "count": 212,
       "t1_avg_ret": -0.57,
       "t3_avg_ret": -1.49,
       "t3_win_rate": 36.7,
@@ -3978,7 +3978,7 @@
     },
     {
       "pair": "大摩-摩根士丹利 ＋ 美林",
-      "count": 200,
+      "count": 202,
       "t1_avg_ret": -0.34,
       "t3_avg_ret": -1.23,
       "t3_win_rate": 41.1,
@@ -3986,7 +3986,7 @@
     },
     {
       "pair": "瑞銀 ＋ 美林",
-      "count": 153,
+      "count": 158,
       "t1_avg_ret": -0.33,
       "t3_avg_ret": -1.12,
       "t3_win_rate": 46.8,
@@ -3994,7 +3994,7 @@
     },
     {
       "pair": "凱基-台北 ＋ 高盛",
-      "count": 150,
+      "count": 154,
       "t1_avg_ret": -0.41,
       "t3_avg_ret": -2.17,
       "t3_win_rate": 37.7,
@@ -4002,7 +4002,7 @@
     },
     {
       "pair": "凱基-台北 ＋ 大摩-摩根士丹利",
-      "count": 141,
+      "count": 144,
       "t1_avg_ret": -0.38,
       "t3_avg_ret": -1.95,
       "t3_win_rate": 34.4,
@@ -4010,7 +4010,7 @@
     },
     {
       "pair": "元大 ＋ 高盛",
-      "count": 133,
+      "count": 140,
       "t1_avg_ret": -0.42,
       "t3_avg_ret": -1.82,
       "t3_win_rate": 34.1,
@@ -4018,7 +4018,7 @@
     },
     {
       "pair": "凱基-台北 ＋ 小摩-摩根大通",
-      "count": 130,
+      "count": 133,
       "t1_avg_ret": -0.38,
       "t3_avg_ret": -2.07,
       "t3_win_rate": 39.5,
@@ -4026,7 +4026,7 @@
     },
     {
       "pair": "凱基-台北 ＋ 瑞銀",
-      "count": 114,
+      "count": 117,
       "t1_avg_ret": -0.39,
       "t3_avg_ret": -2.65,
       "t3_win_rate": 34.6,
@@ -4071,86 +4071,97 @@
   "sector_attribution": {
     "window_days": 22,
     "days_evaluated": 22,
-    "verifiable_t5_days": 18,
-    "sector_coverage_days": 15,
+    "verifiable_t5_days": 17,
+    "sector_coverage_days": 16,
     "date_range": [
-      "2026-11-26",
-      "2026-12-28"
+      "2026-11-27",
+      "2026-12-29"
     ],
-    "total_events": 5748,
-    "total_t5_samples": 4430,
+    "total_events": 5992,
+    "total_t5_samples": 4316,
     "sectors": [
       {
         "sector": "數位雲端",
-        "events": 91,
-        "t5_samples": 61,
+        "events": 98,
+        "t5_samples": 60,
         "active_days": 21,
-        "t5_avg_ret": 6.96,
-        "t5_win_rate": 68.9,
-        "t5_alpha_pct": 6.14,
-        "beat_market_rate": 73.8,
-        "low_sample": false
-      },
-      {
-        "sector": "資訊服務業",
-        "events": 199,
-        "t5_samples": 148,
-        "active_days": 21,
-        "t5_avg_ret": 5.19,
-        "t5_win_rate": 60.8,
-        "t5_alpha_pct": 4.72,
-        "beat_market_rate": 58.1,
+        "t5_avg_ret": 6.73,
+        "t5_win_rate": 68.3,
+        "t5_alpha_pct": 5.99,
+        "beat_market_rate": 73.3,
         "low_sample": false
       },
       {
         "sector": "生技醫療業",
-        "events": 222,
-        "t5_samples": 159,
+        "events": 236,
+        "t5_samples": 157,
         "active_days": 22,
-        "t5_avg_ret": 4.91,
-        "t5_win_rate": 63.5,
+        "t5_avg_ret": 4.84,
+        "t5_win_rate": 63.1,
         "t5_alpha_pct": 4.67,
-        "beat_market_rate": 61.0,
+        "beat_market_rate": 61.1,
+        "low_sample": false
+      },
+      {
+        "sector": "資訊服務業",
+        "events": 210,
+        "t5_samples": 147,
+        "active_days": 21,
+        "t5_avg_ret": 5.09,
+        "t5_win_rate": 60.5,
+        "t5_alpha_pct": 4.66,
+        "beat_market_rate": 57.8,
         "low_sample": false
       },
       {
         "sector": "通信網路業",
-        "events": 408,
-        "t5_samples": 299,
+        "events": 422,
+        "t5_samples": 290,
         "active_days": 22,
-        "t5_avg_ret": 2.62,
-        "t5_win_rate": 54.5,
-        "t5_alpha_pct": 2.3,
-        "beat_market_rate": 54.8,
+        "t5_avg_ret": 2.26,
+        "t5_win_rate": 53.8,
+        "t5_alpha_pct": 2.09,
+        "beat_market_rate": 54.1,
         "low_sample": false
       },
       {
         "sector": "汽車工業",
-        "events": 93,
-        "t5_samples": 69,
+        "events": 96,
+        "t5_samples": 67,
         "active_days": 22,
-        "t5_avg_ret": 2.41,
-        "t5_win_rate": 65.2,
-        "t5_alpha_pct": 1.78,
-        "beat_market_rate": 53.6,
+        "t5_avg_ret": 2.09,
+        "t5_win_rate": 64.2,
+        "t5_alpha_pct": 1.62,
+        "beat_market_rate": 52.2,
         "low_sample": false
       },
       {
         "sector": "電腦及週邊設備業",
-        "events": 457,
-        "t5_samples": 341,
+        "events": 478,
+        "t5_samples": 334,
         "active_days": 22,
-        "t5_avg_ret": 1.46,
-        "t5_win_rate": 53.1,
-        "t5_alpha_pct": 1.28,
+        "t5_avg_ret": 1.32,
+        "t5_win_rate": 52.4,
+        "t5_alpha_pct": 1.25,
         "beat_market_rate": 56.3,
         "low_sample": false
       },
       {
+        "sector": "鋼鐵工業",
+        "events": 124,
+        "t5_samples": 92,
+        "active_days": 22,
+        "t5_avg_ret": 0.65,
+        "t5_win_rate": 52.2,
+        "t5_alpha_pct": 0.98,
+        "beat_market_rate": 58.7,
+        "low_sample": false
+      },
+      {
         "sector": "運動休閒",
-        "events": 49,
+        "events": 52,
         "t5_samples": 34,
-        "active_days": 19,
+        "active_days": 20,
         "t5_avg_ret": 1.71,
         "t5_win_rate": 52.9,
         "t5_alpha_pct": 0.97,
@@ -4158,21 +4169,10 @@
         "low_sample": false
       },
       {
-        "sector": "電機機械",
-        "events": 229,
-        "t5_samples": 169,
-        "active_days": 22,
-        "t5_avg_ret": 1.07,
-        "t5_win_rate": 56.2,
-        "t5_alpha_pct": 0.96,
-        "beat_market_rate": 54.4,
-        "low_sample": false
-      },
-      {
         "sector": "油電燃氣業",
-        "events": 33,
+        "events": 35,
         "t5_samples": 25,
-        "active_days": 16,
+        "active_days": 17,
         "t5_avg_ret": 1.65,
         "t5_win_rate": 64.0,
         "t5_alpha_pct": 0.96,
@@ -4180,54 +4180,54 @@
         "low_sample": false
       },
       {
-        "sector": "鋼鐵工業",
-        "events": 121,
-        "t5_samples": 94,
+        "sector": "電機機械",
+        "events": 248,
+        "t5_samples": 165,
         "active_days": 22,
-        "t5_avg_ret": 0.68,
-        "t5_win_rate": 53.2,
-        "t5_alpha_pct": 0.88,
-        "beat_market_rate": 57.4,
+        "t5_avg_ret": 0.89,
+        "t5_win_rate": 55.8,
+        "t5_alpha_pct": 0.91,
+        "beat_market_rate": 54.5,
         "low_sample": false
       },
       {
         "sector": "電子通路業",
-        "events": 110,
-        "t5_samples": 82,
+        "events": 115,
+        "t5_samples": 80,
         "active_days": 22,
-        "t5_avg_ret": 0.49,
-        "t5_win_rate": 51.2,
-        "t5_alpha_pct": 0.41,
-        "beat_market_rate": 52.4,
+        "t5_avg_ret": 0.34,
+        "t5_win_rate": 50.0,
+        "t5_alpha_pct": 0.39,
+        "beat_market_rate": 52.5,
         "low_sample": false
       },
       {
         "sector": "紡織纖維",
-        "events": 102,
-        "t5_samples": 87,
+        "events": 104,
+        "t5_samples": 86,
         "active_days": 22,
-        "t5_avg_ret": 0.16,
-        "t5_win_rate": 35.6,
-        "t5_alpha_pct": 0.29,
-        "beat_market_rate": 50.6,
+        "t5_avg_ret": 0.12,
+        "t5_win_rate": 34.9,
+        "t5_alpha_pct": 0.31,
+        "beat_market_rate": 51.2,
         "low_sample": false
       },
       {
         "sector": "航運業",
-        "events": 176,
-        "t5_samples": 134,
+        "events": 182,
+        "t5_samples": 132,
         "active_days": 22,
-        "t5_avg_ret": 0.71,
-        "t5_win_rate": 54.5,
-        "t5_alpha_pct": 0.26,
-        "beat_market_rate": 50.7,
+        "t5_avg_ret": 0.65,
+        "t5_win_rate": 53.8,
+        "t5_alpha_pct": 0.27,
+        "beat_market_rate": 50.8,
         "low_sample": false
       },
       {
         "sector": "食品工業",
-        "events": 53,
+        "events": 56,
         "t5_samples": 41,
-        "active_days": 20,
+        "active_days": 21,
         "t5_avg_ret": 0.3,
         "t5_win_rate": 48.8,
         "t5_alpha_pct": -0.18,
@@ -4236,9 +4236,9 @@
       },
       {
         "sector": "綠能環保",
-        "events": 52,
+        "events": 57,
         "t5_samples": 41,
-        "active_days": 21,
+        "active_days": 22,
         "t5_avg_ret": -0.01,
         "t5_win_rate": 41.5,
         "t5_alpha_pct": -0.19,
@@ -4257,32 +4257,21 @@
         "low_sample": false
       },
       {
-        "sector": "其他電子業",
-        "events": 214,
-        "t5_samples": 165,
-        "active_days": 22,
-        "t5_avg_ret": -0.01,
-        "t5_win_rate": 52.7,
-        "t5_alpha_pct": -0.3,
-        "beat_market_rate": 52.7,
-        "low_sample": false
-      },
-      {
         "sector": "建材營造業",
-        "events": 182,
-        "t5_samples": 139,
+        "events": 188,
+        "t5_samples": 137,
         "active_days": 22,
-        "t5_avg_ret": 0.54,
-        "t5_win_rate": 52.5,
-        "t5_alpha_pct": -0.31,
-        "beat_market_rate": 44.6,
+        "t5_avg_ret": 0.52,
+        "t5_win_rate": 51.8,
+        "t5_alpha_pct": -0.27,
+        "beat_market_rate": 45.3,
         "low_sample": false
       },
       {
         "sector": "上市一般",
-        "events": 21,
+        "events": 23,
         "t5_samples": 16,
-        "active_days": 17,
+        "active_days": 18,
         "t5_avg_ret": -0.86,
         "t5_win_rate": 37.5,
         "t5_alpha_pct": -0.5,
@@ -4290,43 +4279,54 @@
         "low_sample": false
       },
       {
+        "sector": "其他電子業",
+        "events": 222,
+        "t5_samples": 159,
+        "active_days": 22,
+        "t5_avg_ret": -0.49,
+        "t5_win_rate": 50.9,
+        "t5_alpha_pct": -0.57,
+        "beat_market_rate": 52.2,
+        "low_sample": false
+      },
+      {
         "sector": "電器電纜",
         "events": 26,
-        "t5_samples": 22,
+        "t5_samples": 21,
         "active_days": 17,
-        "t5_avg_ret": -0.09,
-        "t5_win_rate": 45.5,
-        "t5_alpha_pct": -0.67,
-        "beat_market_rate": 36.4,
+        "t5_avg_ret": -0.26,
+        "t5_win_rate": 42.9,
+        "t5_alpha_pct": -0.6,
+        "beat_market_rate": 38.1,
         "low_sample": false
       },
       {
         "sector": "其他業",
-        "events": 205,
-        "t5_samples": 160,
+        "events": 218,
+        "t5_samples": 158,
         "active_days": 22,
-        "t5_avg_ret": -0.79,
-        "t5_win_rate": 47.5,
-        "t5_alpha_pct": -0.91,
-        "beat_market_rate": 46.2,
+        "t5_avg_ret": -0.76,
+        "t5_win_rate": 48.1,
+        "t5_alpha_pct": -0.81,
+        "beat_market_rate": 46.8,
         "low_sample": false
       },
       {
         "sector": "水泥工業",
         "events": 47,
-        "t5_samples": 39,
+        "t5_samples": 37,
         "active_days": 22,
-        "t5_avg_ret": -0.67,
-        "t5_win_rate": 38.5,
-        "t5_alpha_pct": -1.1,
-        "beat_market_rate": 28.2,
+        "t5_avg_ret": -0.7,
+        "t5_win_rate": 37.8,
+        "t5_alpha_pct": -0.85,
+        "beat_market_rate": 29.7,
         "low_sample": false
       },
       {
         "sector": "橡膠工業",
-        "events": 28,
+        "events": 30,
         "t5_samples": 22,
-        "active_days": 18,
+        "active_days": 19,
         "t5_avg_ret": -0.54,
         "t5_win_rate": 36.4,
         "t5_alpha_pct": -1.14,
@@ -4335,9 +4335,9 @@
       },
       {
         "sector": "貿易百貨業",
-        "events": 32,
+        "events": 33,
         "t5_samples": 26,
-        "active_days": 17,
+        "active_days": 18,
         "t5_avg_ret": -0.53,
         "t5_win_rate": 46.2,
         "t5_alpha_pct": -1.61,
@@ -4346,9 +4346,9 @@
       },
       {
         "sector": "居家生活",
-        "events": 20,
+        "events": 24,
         "t5_samples": 15,
-        "active_days": 12,
+        "active_days": 13,
         "t5_avg_ret": -0.88,
         "t5_win_rate": 53.3,
         "t5_alpha_pct": -1.9,
@@ -4357,79 +4357,79 @@
       },
       {
         "sector": "半導體業",
-        "events": 713,
-        "t5_samples": 557,
+        "events": 745,
+        "t5_samples": 540,
         "active_days": 22,
-        "t5_avg_ret": -1.75,
-        "t5_win_rate": 36.8,
-        "t5_alpha_pct": -1.99,
-        "beat_market_rate": 33.4,
+        "t5_avg_ret": -2.22,
+        "t5_win_rate": 34.8,
+        "t5_alpha_pct": -2.29,
+        "beat_market_rate": 31.5,
         "low_sample": false
       },
       {
         "sector": "金融保險業",
-        "events": 395,
-        "t5_samples": 315,
+        "events": 403,
+        "t5_samples": 303,
         "active_days": 22,
-        "t5_avg_ret": -2.05,
-        "t5_win_rate": 26.7,
-        "t5_alpha_pct": -2.42,
-        "beat_market_rate": 27.9,
+        "t5_avg_ret": -2.13,
+        "t5_win_rate": 26.4,
+        "t5_alpha_pct": -2.3,
+        "beat_market_rate": 28.7,
         "low_sample": false
       },
       {
         "sector": "化學工業",
-        "events": 116,
-        "t5_samples": 96,
+        "events": 118,
+        "t5_samples": 94,
         "active_days": 22,
-        "t5_avg_ret": -2.02,
-        "t5_win_rate": 34.4,
-        "t5_alpha_pct": -2.46,
-        "beat_market_rate": 25.0,
-        "low_sample": false
-      },
-      {
-        "sector": "光電業",
-        "events": 371,
-        "t5_samples": 298,
-        "active_days": 22,
-        "t5_avg_ret": -2.69,
-        "t5_win_rate": 32.9,
-        "t5_alpha_pct": -2.69,
-        "beat_market_rate": 30.2,
+        "t5_avg_ret": -2.22,
+        "t5_win_rate": 33.0,
+        "t5_alpha_pct": -2.56,
+        "beat_market_rate": 24.5,
         "low_sample": false
       },
       {
         "sector": "塑膠工業",
         "events": 135,
-        "t5_samples": 108,
+        "t5_samples": 102,
         "active_days": 22,
-        "t5_avg_ret": -2.05,
-        "t5_win_rate": 40.7,
-        "t5_alpha_pct": -2.69,
-        "beat_market_rate": 25.9,
+        "t5_avg_ret": -2.42,
+        "t5_win_rate": 38.2,
+        "t5_alpha_pct": -2.77,
+        "beat_market_rate": 26.5,
+        "low_sample": false
+      },
+      {
+        "sector": "光電業",
+        "events": 394,
+        "t5_samples": 290,
+        "active_days": 22,
+        "t5_avg_ret": -3.07,
+        "t5_win_rate": 31.0,
+        "t5_alpha_pct": -2.92,
+        "beat_market_rate": 29.0,
         "low_sample": false
       },
       {
         "sector": "電子零組件業",
-        "events": 773,
-        "t5_samples": 614,
+        "events": 795,
+        "t5_samples": 593,
         "active_days": 22,
-        "t5_avg_ret": -3.51,
-        "t5_win_rate": 34.7,
-        "t5_alpha_pct": -3.8,
-        "beat_market_rate": 28.8,
+        "t5_avg_ret": -4.26,
+        "t5_win_rate": 32.5,
+        "t5_alpha_pct": -4.36,
+        "beat_market_rate": 27.2,
         "low_sample": false
       },
       {
         "sector": "玻璃陶瓷",
         "events": 27,
-        "t5_samples": 22,
+        "t5_samples": 21,
         "active_days": 22,
-        "t5_avg_ret": -4.67,
-        "t5_win_rate": 22.7,
-        "t5_alpha_pct": -5.28,
-        "beat_market_rate": 18.2,
+        "t5_avg_ret": -5.67,
+        "t5_win_rate": 19.0,
+        "t5_alpha_pct": -6.06,
+        "beat_market_rate": 14.3,
         "low_sample": false
       },
       {
@@ -4445,13 +4445,13 @@
       },
       {
         "sector": "觀光餐旅",
-        "events": 8,
-        "t5_samples": 5,
+        "events": 11,
+        "t5_samples": 4,
         "active_days": 8,
-        "t5_avg_ret": -0.08,
-        "t5_win_rate": 80.0,
-        "t5_alpha_pct": -2.41,
-        "beat_market_rate": 20.0,
+        "t5_avg_ret": -0.22,
+        "t5_win_rate": 75.0,
+        "t5_alpha_pct": -1.77,
+        "beat_market_rate": 25.0,
         "low_sample": true
       },
       {
@@ -4468,18 +4468,18 @@
     ]
   },
   "derivatives_env": {
-    "days_count": 15,
-    "archive_days_count": 15,
+    "days_count": 16,
+    "archive_days_count": 16,
     "latest": {
-      "date": "2026-12-28",
-      "taiex": 37870.34,
-      "taiexPct": -0.45,
-      "otc": 288.87,
-      "otcPct": -0.47,
-      "txForeignOiNet": -99484.0,
-      "mtxRetailRatio": 20.96,
-      "tmfRetailRatio": 19.16,
-      "top10SpecNearNet": 12954.0
+      "date": "2026-12-29",
+      "taiex": 38774.44,
+      "taiexPct": 2.39,
+      "otc": 300.75,
+      "otcPct": 4.11,
+      "txForeignOiNet": -98632.0,
+      "mtxRetailRatio": 21.43,
+      "tmfRetailRatio": 24.25,
+      "top10SpecNearNet": 15768.0
     },
     "trend_20d": [
       {
@@ -4646,21 +4646,32 @@
         "mtxRetailRatio": 20.96,
         "tmfRetailRatio": 19.16,
         "top10SpecNearNet": 12954.0
+      },
+      {
+        "date": "2026-12-29",
+        "taiex": 38774.44,
+        "taiexPct": 2.39,
+        "otc": 300.75,
+        "otcPct": 4.11,
+        "txForeignOiNet": -98632.0,
+        "mtxRetailRatio": 21.43,
+        "tmfRetailRatio": 24.25,
+        "top10SpecNearNet": 15768.0
       }
     ],
     "field_coverage": {
-      "taiex": 15,
-      "taiexPct": 15,
-      "otc": 15,
-      "otcPct": 15,
-      "txForeignOiNet": 15,
-      "mtxRetailRatio": 15,
-      "tmfRetailRatio": 15,
-      "top10SpecNearNet": 4
+      "taiex": 16,
+      "taiexPct": 16,
+      "otc": 16,
+      "otcPct": 16,
+      "txForeignOiNet": 16,
+      "mtxRetailRatio": 16,
+      "tmfRetailRatio": 16,
+      "top10SpecNearNet": 5
     },
     "stock_meta_coverage": {
-      "days_with_stock_meta": 15,
-      "latest_stock_meta_count": 2324
+      "days_with_stock_meta": 16,
+      "latest_stock_meta_count": 2337
     }
   },
   "sbl_tracker": {
@@ -4670,8 +4681,8 @@
       "2026-12-29"
     ],
     "latest_date": "2026-12-29",
-    "latest_stocks_count": 1957,
-    "total_samples": 11235,
+    "latest_stocks_count": 2337,
+    "total_samples": 11615,
     "unlock_target_days": 20,
     "ready": false,
     "fin_days_count": 4,
@@ -4681,8 +4692,170 @@
       "2026 Q1–Q3 累計"
     ],
     "three_rates_up_count": 0,
-    "top_sbl_increase": [],
-    "top_sbl_cover": []
+    "top_sbl_increase": [
+      {
+        "code": "00937B",
+        "name": "群益ESG投等債20+",
+        "sbl_balance": 22612,
+        "sbl_chg": 8009,
+        "sbl_sell": 8009,
+        "sbl_return": 0
+      },
+      {
+        "code": "00685L",
+        "name": "群益臺灣加權正2",
+        "sbl_balance": 790747,
+        "sbl_chg": 6175,
+        "sbl_sell": 6175,
+        "sbl_return": 0
+      },
+      {
+        "code": "00406A",
+        "name": "主動中信台灣收益",
+        "sbl_balance": 510690,
+        "sbl_chg": 2791,
+        "sbl_sell": 2791,
+        "sbl_return": 0
+      },
+      {
+        "code": "00680L",
+        "name": "元大美債20正2",
+        "sbl_balance": 4837,
+        "sbl_chg": 1933,
+        "sbl_sell": 1933,
+        "sbl_return": 0
+      },
+      {
+        "code": "1802",
+        "name": "台玻",
+        "sbl_balance": 68751,
+        "sbl_chg": 1916,
+        "sbl_sell": 1966,
+        "sbl_return": 50
+      },
+      {
+        "code": "00950B",
+        "name": "凱基A級公司債",
+        "sbl_balance": 11754,
+        "sbl_chg": 1890,
+        "sbl_sell": 1890,
+        "sbl_return": 0
+      },
+      {
+        "code": "00984D",
+        "name": "主動聯博全球非投",
+        "sbl_balance": 20303,
+        "sbl_chg": 1791,
+        "sbl_sell": 1791,
+        "sbl_return": 0
+      },
+      {
+        "code": "2892",
+        "name": "第一金",
+        "sbl_balance": 15379,
+        "sbl_chg": 1532,
+        "sbl_sell": 1532,
+        "sbl_return": 0
+      },
+      {
+        "code": "00662",
+        "name": "富邦NASDAQ",
+        "sbl_balance": 18570,
+        "sbl_chg": 1434,
+        "sbl_sell": 1434,
+        "sbl_return": 0
+      },
+      {
+        "code": "00637L",
+        "name": "元大滬深300正2",
+        "sbl_balance": 5303,
+        "sbl_chg": 1312,
+        "sbl_sell": 1321,
+        "sbl_return": 9
+      }
+    ],
+    "top_sbl_cover": [
+      {
+        "code": "2880",
+        "name": "華南金",
+        "sbl_balance": 275135,
+        "sbl_chg": -12475,
+        "sbl_sell": 18,
+        "sbl_return": 12493
+      },
+      {
+        "code": "2891",
+        "name": "中信金",
+        "sbl_balance": 216460,
+        "sbl_chg": -8503,
+        "sbl_sell": 31,
+        "sbl_return": 8534
+      },
+      {
+        "code": "6770",
+        "name": "力積電",
+        "sbl_balance": 278579,
+        "sbl_chg": -6134,
+        "sbl_sell": 589,
+        "sbl_return": 6723
+      },
+      {
+        "code": "00981A",
+        "name": "主動統一台股增長",
+        "sbl_balance": 133184,
+        "sbl_chg": -5148,
+        "sbl_sell": 1949,
+        "sbl_return": 7097
+      },
+      {
+        "code": "00992A",
+        "name": "主動群益科技創新",
+        "sbl_balance": 36006,
+        "sbl_chg": -4706,
+        "sbl_sell": 294,
+        "sbl_return": 5000
+      },
+      {
+        "code": "00918",
+        "name": "大華優利高填息30",
+        "sbl_balance": 60460,
+        "sbl_chg": -2647,
+        "sbl_sell": 353,
+        "sbl_return": 3000
+      },
+      {
+        "code": "009821",
+        "name": "野村稀土關鍵資源",
+        "sbl_balance": 701,
+        "sbl_chg": -2536,
+        "sbl_sell": 0,
+        "sbl_return": 2536
+      },
+      {
+        "code": "00990A",
+        "name": "主動元大AI新經濟",
+        "sbl_balance": 8950,
+        "sbl_chg": -2379,
+        "sbl_sell": 41,
+        "sbl_return": 2420
+      },
+      {
+        "code": "00919",
+        "name": "群益台灣精選高息",
+        "sbl_balance": 237079,
+        "sbl_chg": -1929,
+        "sbl_sell": 0,
+        "sbl_return": 1929
+      },
+      {
+        "code": "0052",
+        "name": "富邦科技",
+        "sbl_balance": 32684,
+        "sbl_chg": -1661,
+        "sbl_sell": 39,
+        "sbl_return": 1700
+      }
+    ]
   },
   "financial_snapshot": {
     "fields": [
@@ -4705,7 +4878,7 @@
   "events": {
     "notice": {
       "label": "注意股",
-      "count": 408,
+      "count": 430,
       "t1_samples": 408,
       "t1_avg_ret": 0.25,
       "t3_avg_ret": 2.09,
@@ -4714,7 +4887,7 @@
     },
     "disposal": {
       "label": "處置股",
-      "count": 212,
+      "count": 222,
       "t1_samples": 212,
       "t1_avg_ret": 0.81,
       "t3_avg_ret": 1.91,
@@ -4760,76 +4933,76 @@
   },
   "etf_anomalies": [
     {
-      "code": "00885",
-      "name": "富邦越南",
-      "nav": 16.05,
-      "premium_pct": 2.49
-    },
-    {
-      "code": "009825",
-      "name": "聯邦美國金融創新",
-      "nav": 9.3,
-      "premium_pct": -2.37
-    },
-    {
-      "code": "00909",
-      "name": "國泰數位支付服務",
-      "nav": 29.97,
-      "premium_pct": -1.87
-    },
-    {
-      "code": "009832",
-      "name": "兆豐美國黃金",
-      "nav": 9.5,
-      "premium_pct": -1.79
-    },
-    {
-      "code": "009822",
-      "name": "華南永昌未來金融",
-      "nav": 8.2,
-      "premium_pct": -1.71
-    },
-    {
-      "code": "00830",
-      "name": "國泰費城半導體",
-      "nav": 71.16,
-      "premium_pct": -1.63
-    },
-    {
-      "code": "009818",
-      "name": "華南永昌NASDAQxT",
-      "nav": 19.05,
-      "premium_pct": -1.63
-    },
-    {
       "code": "00771",
       "name": "元大US高息特別股",
-      "nav": 14.82,
-      "premium_pct": -1.55
+      "nav": 14.8,
+      "premium_pct": -1.96
     },
     {
       "code": "00651R",
       "name": "復華香港反1",
-      "nav": 5.86,
-      "premium_pct": -1.54
+      "nav": 5.83,
+      "premium_pct": -1.72
     },
     {
-      "code": "009836",
-      "name": "華南永昌娛樂科技",
-      "nav": 10.14,
-      "premium_pct": -1.38
+      "code": "009822",
+      "name": "華南永昌未來金融",
+      "nav": 8.15,
+      "premium_pct": -1.6
+    },
+    {
+      "code": "009825",
+      "name": "聯邦美國金融創新",
+      "nav": 9.25,
+      "premium_pct": -1.51
+    },
+    {
+      "code": "00982B",
+      "name": "FT投資級債20+",
+      "nav": 9.56,
+      "premium_pct": -1.24
+    },
+    {
+      "code": "00951",
+      "name": "台新日本半導體",
+      "nav": 10.89,
+      "premium_pct": -1.16
+    },
+    {
+      "code": "00634R",
+      "name": "富邦上証反1",
+      "nav": 3.49,
+      "premium_pct": -1.15
     },
     {
       "code": "00736",
       "name": "國泰新興市場",
-      "nav": 29.39,
-      "premium_pct": -1.22
+      "nav": 29.53,
+      "premium_pct": -1.15
     },
     {
-      "code": "009831",
-      "name": "FT核心AI電力算力",
-      "nav": 9.08,
-      "premium_pct": -1.21
+      "code": "0061",
+      "name": "元大寶滬深",
+      "nav": 21.86,
+      "premium_pct": -1.14
+    },
+    {
+      "code": "00641R",
+      "name": "富邦日本反1",
+      "nav": 3.72,
+      "premium_pct": 1.08
+    },
+    {
+      "code": "009830",
+      "name": "中信金屬及礦業",
+      "nav": 10.19,
+      "premium_pct": -1.08
+    },
+    {
+      "code": "00702",
+      "name": "國泰標普低波高息",
+      "nav": 25.87,
+      "premium_pct": -1.01
     }
   ],
   "tdcc": {
