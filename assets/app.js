@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.5 四站生態系合體＋Pulse v2.0＋基本面定性微標籤＋長波段 T+40/60/90＋ex_top5 集中度＋精確 2× 滑價＋RP_rolling60) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.6 變更面額換發新股還原＋跨停牌安全網＋2026–2027 休市勘誤同步＋軌道 B 14/5/8 分點切割) */
 (function () {
   "use strict";
 
@@ -53,6 +53,7 @@
     lockSuccessRate: 65,
     tradeQuery: "",
     brokerQuery: "",
+    brokerTierFilter: "all", // all | pure_daytrade | hq_hedging | swing_inst
     brokerRoleFilter: "全部",
     brokerSortBy: "t5_alpha", // t5_alpha | t5_ret | buy_events
     excludeEtf: true,
@@ -1344,7 +1345,7 @@
     if (!yearlyList || !yearlyList.length) {
       const msg = loading
         ? "⏳ 載入逐年成績單中..."
-        : "待下一次 v5.4 回測重算後顯示歷史多年度逐年多空成績單";
+        : "待下一次 v5.6 回測重算後顯示歷史多年度逐年多空成績單";
       tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">${msg}</td></tr>`;
       return;
     }
@@ -1881,7 +1882,7 @@
   function renderRiskSensitivityHtml(list, loading = false) {
     const arr = Array.isArray(list) ? list : [];
     if (!arr.length) {
-      return `<div class="text-xs text-slate-400 py-4 text-center">${loading ? "⏳ 載入風控敏感度對照表中..." : "待下一次 v5.4 回測重算後顯示 7 組 T+60 長波段風控與精確 2× 滑價對照"}</div>`;
+      return `<div class="text-xs text-slate-400 py-4 text-center">${loading ? "⏳ 載入風控敏感度對照表中..." : "待下一次 v5.6 回測重算後顯示 7 組 T+60 長波段風控與精確 2× 滑價對照"}</div>`;
     }
     const { bestMddKey, bestSharpeKey } = analyzeRiskSensitivity(arr);
     const rowsHtml = arr.map((r) => {
@@ -2059,7 +2060,7 @@
     URL.revokeObjectURL(url);
   }
 
-  /* ---------------- 分頁 3：多策略混搭室（v5.4 19×19 相關性＋靜態／滾動 60 日風險平價 RP_rolling60） ---------------- */
+  /* ---------------- 分頁 3：多策略混搭室（v5.6 19×19 相關性＋靜態／滾動 60 日風險平價 RP_rolling60） ---------------- */
   function pearsonCorr(a, b) {
     const n = Math.min(a.length, b.length);
     if (n < 5) return 0;
@@ -2639,7 +2640,7 @@
       return;
     }
     if (state.sandboxLoaded && !sbIds) {
-      wrap.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400">目前股池為舊版格式（未含策略位元遮罩），待下次 v5.4 回測重算後啟用多策略交集疊加；仍可使用下方價量／籌碼條件。</span>`;
+      wrap.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400">目前股池為舊版格式（未含策略位元遮罩），待下次 v5.6 回測重算後啟用多策略交集疊加；仍可使用下方價量／籌碼條件。</span>`;
       return;
     }
     const selectable = sbIds
@@ -2963,12 +2964,238 @@
     renderDerivativesEnv();
     renderSblTracker();
     renderLimitUpBrokerCompare();
+    renderBrokerTierSummary();
     renderBrokerSortPills();
+    renderBrokerTierPills();
     renderBrokerRolePills();
     renderBrokerTable();
     renderSectorAttribution();
     renderTdcc();
     renderCobuyAndEvents();
+  }
+
+  const BROKER_TIER_META = {
+    pure_daytrade: {
+      key: "pure_daytrade",
+      shortLabel: "純隔日沖",
+      label: "純隔日沖",
+      desc: "經典 14 家隔日沖分點（排除總公司 ETF／權證避險雜訊）",
+      badgeCls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30",
+      activeBtnCls: "bg-emerald-600 text-white shadow-sm",
+      cardRingCls: "border-emerald-500/70 ring-1 ring-emerald-500/30",
+    },
+    hq_hedging: {
+      key: "hq_hedging",
+      shortLabel: "總公司避險",
+      label: "總公司避險單",
+      desc: "5 家券商總公司帳戶（常混入權證／ETF 造市與避險單）",
+      badgeCls: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30",
+      activeBtnCls: "bg-amber-600 text-white shadow-sm",
+      cardRingCls: "border-amber-500/70 ring-1 ring-amber-500/30",
+    },
+    swing_inst: {
+      key: "swing_inst",
+      shortLabel: "波段外資",
+      label: "波段外資主力",
+      desc: "5 家外資券商 ＋ 3 家波段型代表分點（凱基信義／三多／富邦新店）",
+      badgeCls: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30",
+      activeBtnCls: "bg-rose-600 text-white shadow-sm",
+      cardRingCls: "border-rose-500/70 ring-1 ring-rose-500/30",
+    },
+  };
+  const BROKER_TIER_ORDER = ["pure_daytrade", "hq_hedging", "swing_inst"];
+  const PURE_DAYTRADE_SET = new Set([
+    "凱基台北", "凱基松山", "凱基市政", "凱基站前", "凱基永和", "凱基城中",
+    "元大土城永寧", "富邦建國", "國票安和", "國票敦北法人",
+    "永豐金敦北", "群益金鼎大安", "統一台中", "統一城中",
+  ]);
+  const HQ_HEDGING_SET = new Set(["凱基", "元大", "富邦", "統一", "群益金鼎"]);
+  const SWING_INST_SET = new Set([
+    "美林", "大摩摩根士丹利", "小摩摩根大通", "高盛", "瑞銀",
+    "凱基信義", "富邦新店", "凱基三多",
+  ]);
+
+  function inferBrokerTier(br) {
+    if (br?.broker_tier && BROKER_TIER_META[br.broker_tier]) {
+      return {
+        key: br.broker_tier,
+        zh: br.broker_tier_zh || BROKER_TIER_META[br.broker_tier].label,
+      };
+    }
+    const norm = String(br?.name || "")
+      .replace(/（示範）|\(示範\)/g, "")
+      .replace(/[\s\-－—–_]+/g, "")
+      .trim();
+    let key = "pure_daytrade";
+    if (HQ_HEDGING_SET.has(norm)) key = "hq_hedging";
+    else if (PURE_DAYTRADE_SET.has(norm)) key = "pure_daytrade";
+    else if (SWING_INST_SET.has(norm)) key = "swing_inst";
+    else if (br?.role === "外資券商" || br?.role === "波段型分點") key = "swing_inst";
+    return { key, zh: BROKER_TIER_META[key].label };
+  }
+
+  function computeBrokerTierSummaryFallback(list) {
+    const arr = Array.isArray(list) ? list : [];
+    const wAvg = (rows, valKey, wKey, dec = 2) => {
+      let num = 0;
+      let den = 0;
+      rows.forEach((r) => {
+        const v = r?.[valKey];
+        const w = Number(r?.[wKey] || 0);
+        if (typeof v === "number" && Number.isFinite(v) && w > 0) {
+          num += v * w;
+          den += w;
+        }
+      });
+      return den > 0 ? +(num / den).toFixed(dec) : null;
+    };
+    const out = {};
+    BROKER_TIER_ORDER.forEach((tk) => {
+      const grp = arr.filter((x) => inferBrokerTier(x).key === tk);
+      out[tk] = {
+        broker_tier: tk,
+        broker_tier_zh: BROKER_TIER_META[tk].label,
+        broker_count: grp.length,
+        buy_events: grp.reduce((acc, x) => acc + Number(x.buy_events || 0), 0),
+        t1_samples: grp.reduce((acc, x) => acc + Number(x.t1_samples || 0), 0),
+        t5_samples: grp.reduce((acc, x) => acc + Number(x.t5_samples || 0), 0),
+        t1_avg_ret: wAvg(grp, "t1_avg_ret", "t1_samples", 2),
+        t5_avg_ret: wAvg(grp, "t5_avg_ret", "t5_samples", 2),
+        t5_alpha_pct: wAvg(grp, "t5_alpha_pct", "t5_samples", 2),
+        t5_win_rate: wAvg(grp, "t5_win_rate", "t5_samples", 1),
+        beat_market_rate: wAvg(grp, "beat_market_rate", "t5_samples", 1),
+        reverse_dump_pct: wAvg(grp, "reverse_dump_pct", "t1_samples", 1),
+      };
+    });
+    return out;
+  }
+
+  function filterBrokersList(list, opts = {}) {
+    const arr = Array.isArray(list) ? list : [];
+    const tierF = opts.tierFilter || "all";
+    const roleF = opts.roleFilter || "全部";
+    const q = String(opts.query || "").trim().toLowerCase();
+    return arr.filter((x) => {
+      const tier = inferBrokerTier(x);
+      if (tierF !== "all" && tier.key !== tierF) return false;
+      if (roleF !== "全部" && x.role !== roleF) return false;
+      if (q && !`${x.name} ${x.role} ${tier.zh} ${x.grade_label || ""} ${x.hq || ""}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  function renderBrokerTierPillsHtml(list, activeTier = "all", tierSummary = null) {
+    const arr = Array.isArray(list) ? list : [];
+    const counts = { all: arr.length, pure_daytrade: 0, hq_hedging: 0, swing_inst: 0 };
+    arr.forEach((x) => {
+      const k = inferBrokerTier(x).key;
+      if (k in counts) counts[k] += 1;
+    });
+    const opts = [
+      { key: "all", label: "全部", cnt: counts.all, activeCls: "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm" },
+      ...BROKER_TIER_ORDER.map((tk) => ({
+        key: tk,
+        label: BROKER_TIER_META[tk].shortLabel,
+        cnt: counts[tk] || Number(tierSummary?.[tk]?.broker_count || 0),
+        activeCls: BROKER_TIER_META[tk].activeBtnCls,
+      })),
+    ];
+    return opts.map((o) => {
+      const active = activeTier === o.key;
+      const cls = active
+        ? `min-h-[32px] px-3 py-1 rounded-full text-xs font-semibold ${o.activeCls}`
+        : "min-h-[32px] px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
+      return `<button type="button" data-btier="${esc(o.key)}" aria-pressed="${active ? "true" : "false"}" class="${cls} transition">${esc(o.label)} <span class="opacity-80 font-mono">(${o.cnt})</span></button>`;
+    }).join("");
+  }
+
+  function renderBrokerTierSummaryHtml(tierSummary, activeTier = "all") {
+    const ts = tierSummary || {};
+    return BROKER_TIER_ORDER.map((tk) => {
+      const meta = BROKER_TIER_META[tk];
+      const row = ts[tk] || {};
+      const active = activeTier === tk;
+      const samples = Number(row.t1_samples ?? 0);
+      const t5Samples = Number(row.t5_samples ?? 0);
+      const brCnt = Number(row.broker_count ?? 0);
+      const dumpPct = row.reverse_dump_pct;
+      const ring = active ? meta.cardRingCls : "border-slate-200/80 dark:border-slate-800";
+      return `
+        <div class="rounded-xl border ${ring} bg-slate-50/70 dark:bg-slate-950/50 p-3 space-y-2 transition">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${meta.badgeCls}">${esc(row.broker_tier_zh || meta.label)}</span>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">${esc(meta.desc)}</div>
+            </div>
+            <button type="button" data-btier-card="${esc(tk)}" aria-pressed="${active ? "true" : "false"}"
+                    class="shrink-0 min-h-[28px] px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition ${active ? meta.activeBtnCls + " border-transparent" : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}">
+              ${active ? "顯示全部" : "篩選此組"}
+            </button>
+          </div>
+          <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            分點 <strong>${brCnt}</strong> 家 · T+1 樣本 <strong>${samples.toLocaleString()}</strong> / T+5 <strong>${t5Samples.toLocaleString()}</strong>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+            <div class="rounded-lg bg-white dark:bg-slate-900 px-2 py-1.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[10px] text-slate-400">T+1 均報</div>
+              <div class="font-bold ${twCls(row.t1_avg_ret)}">${fmtPct(row.t1_avg_ret)}</div>
+            </div>
+            <div class="rounded-lg bg-white dark:bg-slate-900 px-2 py-1.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[10px] text-slate-400">T+5 均報</div>
+              <div class="font-bold ${twCls(row.t5_avg_ret)}">${fmtPct(row.t5_avg_ret)}</div>
+            </div>
+            <div class="rounded-lg bg-white dark:bg-slate-900 px-2 py-1.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[10px] text-slate-400">T+5 Alpha</div>
+              <div class="font-bold ${twCls(row.t5_alpha_pct)}">${fmtPct(row.t5_alpha_pct)}</div>
+            </div>
+            <div class="rounded-lg bg-white dark:bg-slate-900 px-2 py-1.5 border border-slate-200/60 dark:border-slate-800">
+              <div class="text-[10px] text-slate-400">T+5 勝率</div>
+              <div class="font-bold ${(Number(row.t5_win_rate || 0) >= 50) ? "tw-up" : "tw-down"}">${fmtRate(row.t5_win_rate)}</div>
+            </div>
+            <div class="rounded-lg bg-white dark:bg-slate-900 px-2 py-1.5 border border-slate-200/60 dark:border-slate-800 col-span-2">
+              <div class="text-[10px] text-slate-400">隔日反手倒貨率</div>
+              <div class="font-bold ${(typeof dumpPct === "number" && dumpPct >= 55) ? "text-amber-600 dark:text-amber-400" : "text-slate-700 dark:text-slate-200"}">${fmtRate(dumpPct)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function applyBrokerTierFilter(nextTier) {
+    state.brokerTierFilter = nextTier;
+    state.brokerRoleFilter = "全部";
+    renderBrokerTierSummary();
+    renderBrokerTierPills();
+    renderBrokerRolePills();
+    renderBrokerTable();
+  }
+
+  function renderBrokerTierSummary() {
+    const b = state.trackB;
+    const box = document.getElementById("brokerTierSummaryBox");
+    if (!box || !b) return;
+    const rawList = (state.excludeEtf && b.brokers_no_etf) ? b.brokers_no_etf : (b.brokers || []);
+    const ts = state.excludeEtf
+      ? (b.tier_summary || computeBrokerTierSummaryFallback(rawList))
+      : (b.tier_summary_all || b.tier_summary || computeBrokerTierSummaryFallback(rawList));
+    box.innerHTML = renderBrokerTierSummaryHtml(ts, state.brokerTierFilter);
+    box.querySelectorAll("button[data-btier-card]").forEach((btn) => btn.addEventListener("click", () => {
+      const tk = btn.getAttribute("data-btier-card") || "all";
+      applyBrokerTierFilter(state.brokerTierFilter === tk ? "all" : tk);
+    }));
+  }
+
+  function renderBrokerTierPills() {
+    const b = state.trackB;
+    const wrap = document.getElementById("brokerTierPills");
+    if (!wrap || !b) return;
+    const rawList = (state.excludeEtf && b.brokers_no_etf) ? b.brokers_no_etf : (b.brokers || []);
+    const ts = state.excludeEtf ? b.tier_summary : (b.tier_summary_all || b.tier_summary);
+    wrap.innerHTML = renderBrokerTierPillsHtml(rawList, state.brokerTierFilter, ts);
+    wrap.querySelectorAll("button[data-btier]").forEach((btn) => btn.addEventListener("click", () => {
+      applyBrokerTierFilter(btn.getAttribute("data-btier") || "all");
+    }));
   }
 
   function renderBrokerSortPills() {
@@ -3063,7 +3290,7 @@
       const cls = active
         ? "px-3 py-1 rounded-full text-xs font-semibold bg-rose-600 text-white shadow-sm"
         : "px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
-      return `<button type="button" data-brole="${esc(r)}" class="${cls} transition">${esc(r)} <span class="opacity-75 font-mono">(${cnt})</span></button>`;
+      return `<button type="button" data-brole="${esc(r)}" aria-pressed="${active ? "true" : "false"}" class="${cls} transition">${esc(r)} <span class="opacity-75 font-mono">(${cnt})</span></button>`;
     }).join("");
 
     wrap.querySelectorAll("button[data-brole]").forEach((btn) => btn.addEventListener("click", () => {
@@ -3086,12 +3313,10 @@
   function renderBrokerTable() {
     const b = state.trackB;
     const rawList = (state.excludeEtf && b.brokers_no_etf) ? b.brokers_no_etf : (b.brokers || []);
-    const q = state.brokerQuery.trim().toLowerCase();
-    const roleF = state.brokerRoleFilter;
-    const filtered = rawList.filter((x) => {
-      if (roleF !== "全部" && x.role !== roleF) return false;
-      if (q && !`${x.name} ${x.role} ${x.grade_label || ""} ${x.hq || ""}`.toLowerCase().includes(q)) return false;
-      return true;
+    const filtered = filterBrokersList(rawList, {
+      tierFilter: state.brokerTierFilter,
+      roleFilter: state.brokerRoleFilter,
+      query: state.brokerQuery,
     });
     const list = sortBrokers(filtered, state.brokerSortBy);
 
@@ -3100,6 +3325,8 @@
 
     tbody.innerHTML = list.map((br) => {
       const codeStr = (br.hq || br.b) ? `<span class="text-[11px] font-mono text-slate-400 ml-1">${esc(br.hq)}-${esc(br.b)}</span>` : "";
+      const tier = inferBrokerTier(br);
+      const tierMeta = BROKER_TIER_META[tier.key];
       const dumpCls = br.reverse_dump_pct !== null && br.reverse_dump_pct >= 55 ? "text-amber-600 dark:text-amber-400 font-bold" : "";
       const isExp = state.expandedBroker === br.name;
       const buys = br.latest_buys || [];
@@ -3117,7 +3344,7 @@
       return `
         <tr data-bname="${esc(br.name)}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
           <td class="py-2.5 px-2 font-semibold whitespace-nowrap">${isExp ? "▾" : "▸"} ${esc(br.name)}${codeStr}</td>
-          <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 whitespace-nowrap">${esc(br.role)}</span></td>
+          <td class="py-2.5 px-2"><div class="flex flex-wrap items-center gap-1"><span class="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 whitespace-nowrap">${esc(br.role)}</span><span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap ${tierMeta.badgeCls}">${esc(tier.zh)}</span></div></td>
           <td class="py-2.5 px-2 text-center">${gradeBadgeHtml(br.grade_code, br.grade_label)}</td>
           <td class="py-2.5 px-2 font-mono text-right">${br.buy_events} 筆 <span class="text-slate-400 text-[11px]">/ ${br.active_days ?? "—"}天</span></td>
           <td class="py-2.5 px-2 font-mono text-right ${dumpCls}">${fmtRate(br.reverse_dump_pct)}</td>
@@ -3279,6 +3506,8 @@
     });
     document.getElementById("brokerExcludeEtf")?.addEventListener("change", (e) => {
       state.excludeEtf = e.target.checked;
+      renderBrokerTierSummary();
+      renderBrokerTierPills();
       renderBrokerRolePills();
       renderBrokerTable();
       renderCobuyAndEvents();
@@ -3336,6 +3565,10 @@
     selectLowCorrPack,
     calcPortfolioStats,
     sortBrokers,
+    inferBrokerTier,
+    filterBrokersList,
+    renderBrokerTierPillsHtml,
+    renderBrokerTierSummaryHtml,
     renderSectorAttributionHtml,
     _getState: () => state,
   };

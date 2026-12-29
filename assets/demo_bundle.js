@@ -1,4 +1,4 @@
-/* v5.4 離線示範資料包（當真實資料尚未產出時自動啟用預覽；8 年 2019–2026、19 策略含 chip_squeeze_clean、8 持有期 T+1..T+90、7 組 T+60 風控含無封頂寬幅移動停利與精確 2×／ex_top5、75 日 RP_rolling60 序列） */
+/* v5.6 離線示範資料包（當真實資料尚未產出時自動啟用預覽；8 年 2019–2026、變更面額 par_value_split 還原、19 策略、8 持有期、7 組 T+60 風控、75 日 RP_rolling60 序列與軌道 B 14/5/8 分點切割） */
 (function () {
   function makeCurve(points, baseRet, ddFloor) {
     const out = [];
@@ -292,7 +292,7 @@
   });
 
   window.DEMO_TRACK_A = {
-    engine_version: "5.4",
+    engine_version: "5.6",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 1940,
     span_years: 8.0,
@@ -300,7 +300,7 @@
     current_regime: "bear",
     current_regime_zh: "空頭",
     data_health: { days_count: 1940, target_days: 1940, five_year_target: 1220, two_year_target: 490, one_year_target: 245, target_start_date: "2019-01-01", progress_pct: 100.0, extra_days_count: 1940, date_range: ["2019-01-02", "2026-12-23"] },
-    corp_actions_meta: { loaded: true, events_count: 17619, date_range: ["2019-01-02", "2026-12-24"] },
+    corp_actions_meta: { loaded: true, events_count: 17644, par_value_split_count: 25, date_range: ["2019-01-02", "2026-12-28"] },
     benchmark_total_ret: 118.4, config: cfg,
     portfolio: {
       horizon: "T+5",
@@ -318,7 +318,7 @@
   };
 
   window.DEMO_SANDBOX = {
-    engine_version: "5.4",
+    engine_version: "5.6",
     data_version: "2.0",
     schema: "compact_v51",
     generated_at: "離線示範", date_range: ["2026-08-11", "2026-12-21"],
@@ -335,22 +335,37 @@
     ],
   };
 
+  const demoTierSummaryNoEtf = {
+    pure_daytrade: { broker_tier: "pure_daytrade", broker_tier_zh: "純隔日沖", broker_count: 14, buy_events: 640, t1_samples: 560, t5_samples: 500, t1_avg_ret: -1.15, t5_avg_ret: 0.12, t5_alpha_pct: -0.62, t5_win_rate: 43.2, beat_market_rate: 40.6, reverse_dump_pct: 76.5, open_high_close_low_pct: 68.2 },
+    hq_hedging: { broker_tier: "hq_hedging", broker_tier_zh: "總公司避險單", broker_count: 5, buy_events: 280, t1_samples: 245, t5_samples: 220, t1_avg_ret: -0.08, t5_avg_ret: 0.72, t5_alpha_pct: -0.04, t5_win_rate: 49.1, beat_market_rate: 48.2, reverse_dump_pct: 42.0, open_high_close_low_pct: 49.5 },
+    swing_inst: { broker_tier: "swing_inst", broker_tier_zh: "波段外資主力", broker_count: 8, buy_events: 390, t1_samples: 340, t5_samples: 305, t1_avg_ret: 0.56, t5_avg_ret: 2.34, t5_alpha_pct: 1.58, t5_win_rate: 62.6, beat_market_rate: 61.3, reverse_dump_pct: 29.4, open_high_close_low_pct: 43.1 },
+  };
+  const demoTierSummaryAll = {
+    pure_daytrade: { broker_tier: "pure_daytrade", broker_tier_zh: "純隔日沖", broker_count: 14, buy_events: 690, t1_samples: 600, t5_samples: 535, t1_avg_ret: -1.02, t5_avg_ret: 0.18, t5_alpha_pct: -0.55, t5_win_rate: 44.1, beat_market_rate: 41.5, reverse_dump_pct: 74.8, open_high_close_low_pct: 66.8 },
+    hq_hedging: { broker_tier: "hq_hedging", broker_tier_zh: "總公司避險單", broker_count: 5, buy_events: 360, t1_samples: 315, t5_samples: 280, t1_avg_ret: 0.02, t5_avg_ret: 0.65, t5_alpha_pct: -0.09, t5_win_rate: 50.0, beat_market_rate: 47.9, reverse_dump_pct: 44.6, open_high_close_low_pct: 50.4 },
+    swing_inst: { broker_tier: "swing_inst", broker_tier_zh: "波段外資主力", broker_count: 8, buy_events: 430, t1_samples: 375, t5_samples: 335, t1_avg_ret: 0.51, t5_avg_ret: 2.15, t5_alpha_pct: 1.42, t5_win_rate: 61.2, beat_market_rate: 59.7, reverse_dump_pct: 31.2, open_high_close_low_pct: 44.0 },
+  };
+
   window.DEMO_TRACK_B = {
-    engine_version: "5.4",
+    engine_version: "5.6",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 52,
     archive_days_count: 12, broker_backfill_days: 40, broker_count: 27,
     roles: ["外資券商", "波段型分點", "隔日沖"],
     date_range: ["2026-10-07", "2026-12-22"], unlock_target_days: 30, sample_warning: false,
+    tier_summary: demoTierSummaryNoEtf,
+    tier_summary_all: demoTierSummaryAll,
     brokers: [
-      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 51, buy_events: 45, t1_samples: 36, t5_samples: 32, reverse_dump_pct: 48.0, open_high_close_low_pct: 51.0, t1_avg_ret: 0.25, t3_avg_ret: 0.9, t5_avg_ret: 1.4, t5_win_rate: 56.3, t5_alpha_pct: 0.65, alpha_pct: 0.65, beat_market_rate: 56.2, t3_win_rate: 54.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
-      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", grade_label: "波段護盤主力", grade_code: "swing_star", active_days: 52, buy_events: 40, t1_samples: 34, t5_samples: 30, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t5_win_rate: 66.7, t5_alpha_pct: 2.35, alpha_pct: 2.35, beat_market_rate: 66.7, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
-      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", active_days: 52, buy_events: 55, t1_samples: 45, t5_samples: 40, reverse_dump_pct: 78.0, open_high_close_low_pct: 68.0, t1_avg_ret: -1.1, t3_avg_ret: -0.5, t5_avg_ret: 0.2, t5_win_rate: 45.0, t5_alpha_pct: -0.55, alpha_pct: -0.55, beat_market_rate: 42.5, t3_win_rate: 40.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
+      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", broker_tier: "swing_inst", broker_tier_zh: "波段外資主力", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 51, buy_events: 45, t1_samples: 36, t5_samples: 32, reverse_dump_pct: 48.0, open_high_close_low_pct: 51.0, t1_avg_ret: 0.25, t3_avg_ret: 0.9, t5_avg_ret: 1.4, t5_win_rate: 56.3, t5_alpha_pct: 0.65, alpha_pct: 0.65, beat_market_rate: 56.2, t3_win_rate: 54.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
+      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", broker_tier: "swing_inst", broker_tier_zh: "波段外資主力", grade_label: "波段護盤主力", grade_code: "swing_star", active_days: 52, buy_events: 40, t1_samples: 34, t5_samples: 30, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t5_win_rate: 66.7, t5_alpha_pct: 2.35, alpha_pct: 2.35, beat_market_rate: 66.7, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
+      { name: "凱基（示範）", hq: "9200", b: "9200", role: "隔日沖", broker_tier: "hq_hedging", broker_tier_zh: "總公司避險單", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 52, buy_events: 58, t1_samples: 49, t5_samples: 44, reverse_dump_pct: 42.0, open_high_close_low_pct: 49.5, t1_avg_ret: -0.05, t3_avg_ret: 0.4, t5_avg_ret: 0.72, t5_win_rate: 49.1, t5_alpha_pct: -0.04, alpha_pct: -0.04, beat_market_rate: 48.2, t3_win_rate: 47.0, low_sample: false, latest_buys: [{ code: "2317", name: "鴻海", net: 910 }] },
+      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", broker_tier: "pure_daytrade", broker_tier_zh: "純隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", active_days: 52, buy_events: 55, t1_samples: 45, t5_samples: 40, reverse_dump_pct: 78.0, open_high_close_low_pct: 68.0, t1_avg_ret: -1.1, t3_avg_ret: -0.5, t5_avg_ret: 0.2, t5_win_rate: 45.0, t5_alpha_pct: -0.55, alpha_pct: -0.55, beat_market_rate: 42.5, t3_win_rate: 40.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
     ],
     brokers_no_etf: [
-      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 51, buy_events: 40, t1_samples: 32, t5_samples: 28, reverse_dump_pct: 46.0, open_high_close_low_pct: 50.0, t1_avg_ret: 0.30, t3_avg_ret: 1.0, t5_avg_ret: 1.6, t5_win_rate: 57.1, t5_alpha_pct: 0.85, alpha_pct: 0.85, beat_market_rate: 57.1, t3_win_rate: 55.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
-      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", grade_label: "波段護盤主力", grade_code: "swing_star", active_days: 52, buy_events: 36, t1_samples: 32, t5_samples: 28, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t5_win_rate: 67.9, t5_alpha_pct: 2.35, alpha_pct: 2.35, beat_market_rate: 67.9, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
-      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", active_days: 52, buy_events: 50, t1_samples: 42, t5_samples: 38, reverse_dump_pct: 80.0, open_high_close_low_pct: 70.0, t1_avg_ret: -1.25, t3_avg_ret: -0.6, t5_avg_ret: 0.1, t5_win_rate: 42.1, t5_alpha_pct: -0.65, alpha_pct: -0.65, beat_market_rate: 39.5, t3_win_rate: 38.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
+      { name: "美林（示範）", hq: "1440", b: "1440", role: "外資券商", broker_tier: "swing_inst", broker_tier_zh: "波段外資主力", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 51, buy_events: 40, t1_samples: 32, t5_samples: 28, reverse_dump_pct: 46.0, open_high_close_low_pct: 50.0, t1_avg_ret: 0.30, t3_avg_ret: 1.0, t5_avg_ret: 1.6, t5_win_rate: 57.1, t5_alpha_pct: 0.85, alpha_pct: 0.85, beat_market_rate: 57.1, t3_win_rate: 55.0, low_sample: false, latest_buys: [{ code: "2330", name: "台積電", net: 1850 }] },
+      { name: "凱基-信義（示範）", hq: "9200", b: "9216", role: "波段型分點", broker_tier: "swing_inst", broker_tier_zh: "波段外資主力", grade_label: "波段護盤主力", grade_code: "swing_star", active_days: 52, buy_events: 36, t1_samples: 32, t5_samples: 28, reverse_dump_pct: 18.0, open_high_close_low_pct: 37.5, t1_avg_ret: 0.82, t3_avg_ret: 2.2, t5_avg_ret: 3.1, t5_win_rate: 67.9, t5_alpha_pct: 2.35, alpha_pct: 2.35, beat_market_rate: 67.9, t3_win_rate: 62.5, low_sample: false, latest_buys: [{ code: "2454", name: "聯發科", net: 420 }] },
+      { name: "凱基（示範）", hq: "9200", b: "9200", role: "隔日沖", broker_tier: "hq_hedging", broker_tier_zh: "總公司避險單", grade_label: "短線活躍分點", grade_code: "neutral", active_days: 52, buy_events: 50, t1_samples: 42, t5_samples: 38, reverse_dump_pct: 42.0, open_high_close_low_pct: 49.5, t1_avg_ret: -0.08, t3_avg_ret: 0.35, t5_avg_ret: 0.72, t5_win_rate: 49.1, t5_alpha_pct: -0.04, alpha_pct: -0.04, beat_market_rate: 48.2, t3_win_rate: 46.5, low_sample: false, latest_buys: [{ code: "2317", name: "鴻海", net: 910 }] },
+      { name: "凱基-台北（示範）", hq: "9200", b: "9268", role: "隔日沖", broker_tier: "pure_daytrade", broker_tier_zh: "純隔日沖", grade_label: "隔日沖警戒", grade_code: "daytrade_warn", active_days: 52, buy_events: 50, t1_samples: 42, t5_samples: 38, reverse_dump_pct: 80.0, open_high_close_low_pct: 70.0, t1_avg_ret: -1.25, t3_avg_ret: -0.6, t5_avg_ret: 0.1, t5_win_rate: 42.1, t5_alpha_pct: -0.65, alpha_pct: -0.65, beat_market_rate: 39.5, t3_win_rate: 38.0, low_sample: false, latest_buys: [{ code: "3231", name: "緯創", net: 680 }] },
     ],
     cobuy_top: [{ pair: "美林 ＋ 凱基-信義", count: 6, t1_avg_ret: 0.9, t3_avg_ret: 2.1, t3_win_rate: 66.7, low_sample: true }],
     cobuy_no_etf: [{ pair: "美林 ＋ 凱基-信義", count: 5, t1_avg_ret: 1.1, t3_avg_ret: 2.4, t3_win_rate: 66.7, low_sample: true }],
