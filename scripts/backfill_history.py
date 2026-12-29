@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.6 8 年長週期 2019–2026 回補、自癒、2026–2027 休市勘誤同步與上櫃當沖輕量補丁版）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動回補腳本（免金鑰）
-v5.6 關鍵升級：
+軌道 A（v5.7 8 年長週期 2019–2026 回補、自癒、2026–2027 休市勘誤同步與上櫃當沖輕量補丁版）：可續傳的台股上市櫃日 K、三大法人、融資融券與當沖比自動回補腳本（免金鑰）
+v5.7 關鍵升級：
   1. 同步 tw-macro-pulse v2.0 校對之 2026–2027 年全部 36 處台灣官方休市日勘誤（2026 18 日＋2027 18 日），透過 sync_known_holidays() 與 holidays.json 合併去重，不誤判缺漏或觸發熔斷。
   2. 支援自 2019-01-01 疫情前起算回補 8 年無倖存偏差長週期（保留 --lookback-days / --days 向下相容）與 TPEx dailyQuotes 17/19 欄動態對齊。
   3. 維持自營商恆等式 d = tot - f - t、21:00 切點、嚴格區分休市與失敗、時間預算、連續失敗熔斷與 --patch-tpex-dt 輕量單欄補丁。
@@ -21,7 +21,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.6"
+ENGINE_VERSION = "5.7"
 TZ_TW = timezone(timedelta(hours=8))
 ROOT_DIR = Path(__file__).resolve().parent.parent
 HISTORY_DIR = ROOT_DIR / "data" / "history"

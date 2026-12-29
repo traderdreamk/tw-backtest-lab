@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.6 變更面額換發新股還原＋跨停牌安全網＋2026–2027 休市勘誤同步＋軌道 B 14/5/8 分點切割) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.7 無 +15% 封頂＋寬幅災難停損 catastrophe_sl20 / catastrophe_sl15) */
 (function () {
   "use strict";
 
@@ -47,7 +47,7 @@
     rankSortBy: "total_ret", // total_ret | sharpe | calmar | oos_cagr
     useRegimeFilter: false,
     sizingMode: "whole_lot", // whole_lot | whole_lot_10m | research_equal
-    exitMode: "fixed",       // fixed | trailing | r7105
+    exitMode: "fixed",       // fixed | trailing | catastrophe_sl20 | r7105
     feeDiscount: 2.8,
     slippagePct: 0.2,
     lockSuccessRate: 65,
@@ -956,6 +956,18 @@
       const hit = pick("horizons_r7105_filtered", "horizons_r7105");
       if (hit) return hit;
     }
+    if (exitMode === "catastrophe_sl20") {
+      if (sizingMode === "whole_lot_10m") {
+        const hit = pick("horizons_catastrophe_sl20_10m_filtered", "horizons_catastrophe_sl20_10m");
+        if (hit) return hit;
+      }
+      if (sizingMode === "research_equal") {
+        const hit = pick("horizons_catastrophe_sl20_research_filtered", "horizons_catastrophe_sl20_research");
+        if (hit) return hit;
+      }
+      const hit = pick("horizons_catastrophe_sl20_filtered", "horizons_catastrophe_sl20");
+      if (hit) return hit;
+    }
     if (exitMode === "trailing") {
       if (sizingMode === "whole_lot_10m") {
         const hit = pick("horizons_trailing_10m_filtered", "horizons_trailing_10m");
@@ -995,6 +1007,29 @@
     return s.horizons?.[horizonKey] || null;
   }
 
+  function renderExitPillsHtml(activeMode = state.exitMode) {
+    const exitOpts = [
+      { key: "fixed", label: "固定停損利(T+1)", title: "T+1 開盤進場，固定停損 -7% / 停利 +15% ＋ 到期出場" },
+      { key: "trailing", label: "移動停利(-10%)", title: "T+1 開盤進場，初始停損 -8% / 高點回落 -10% 移動停利" },
+      {
+        key: "catastrophe_sl20",
+        label: "🛡️ 寬停損無封頂 (-20%)",
+        title: "8 年實證推薦：解除 +15% 封頂、保留右尾主升飆股（T+1 開盤進場，-20% 災難停損＋到期出場）",
+      },
+      { key: "r7105", label: "🔥 7-10-5發動日", title: "T 日收盤進場，次日開盤賣半＋移動停利（盤後籌碼策略含前視偏差）" },
+    ];
+    return exitOpts.map((o) => {
+      const active = activeMode === o.key;
+      const activeCls = o.key === "catastrophe_sl20"
+        ? "bg-sky-600 text-white shadow-sm"
+        : "bg-emerald-600 text-white shadow-sm";
+      const cls = active
+        ? `px-2.5 py-1 rounded-lg text-xs font-semibold ${activeCls}`
+        : "px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
+      return `<button type="button" data-emode="${esc(o.key)}" aria-pressed="${active ? "true" : "false"}" title="${esc(o.title)}" class="${cls} whitespace-nowrap transition">${esc(o.label)}</button>`;
+    }).join("");
+  }
+
   function renderSizingPills() {
     const opts = [
       { key: "whole_lot", label: "100萬整張" },
@@ -1018,20 +1053,10 @@
         renderPortfolio();
       }));
     });
-    const exitOpts = [
-      { key: "fixed", label: "固定停損利(T+1)" },
-      { key: "trailing", label: "移動停利(-10%)" },
-      { key: "r7105", label: "🔥 7-10-5發動日" },
-    ];
     ["globalExitPills", "deepExitPills"].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.innerHTML = exitOpts.map((o) => {
-        const cls = state.exitMode === o.key
-          ? "px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow-sm"
-          : "px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white";
-        return `<button type="button" data-emode="${o.key}" class="${cls} transition">${o.label}</button>`;
-      }).join("");
+      el.innerHTML = renderExitPillsHtml(state.exitMode);
       el.querySelectorAll("button[data-emode]").forEach((btn) => btn.addEventListener("click", () => {
         state.exitMode = btn.getAttribute("data-emode");
         renderSizingPills();
@@ -1213,10 +1238,13 @@
     if (rNotice) {
       if (state.exitMode === "r7105") {
         const pcCnt = a.strategies.filter(usesPostCloseDataStrat).length;
-        rNotice.classList.remove("hidden");
-        rNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利校準版）：</strong>以發動當天（T 日 13:30 收盤）切入（排除一字鎖），次日開盤賣 50%、剩餘採 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。<strong>誠實偏差揭露：</strong>本模式採固定基準本金（單利不滾雪球）；標註「<strong>含鎖板偏差</strong>」之漲停策略請至深檢頁拖動鎖板成功率滑桿；標註「<strong>含盤後籌碼前視</strong>」之 ${pcCnt} 組策略條件包含盤後 15:00+ 才公布之法人／當沖／融資資料，於 T 日收盤進場屬<strong>理論上限（含隔夜跳空前視）</strong>，零前視實戰評估請切換回「固定停損利(T+1)」或「移動停利(-10%)」。`;
+        rNotice.className = "rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm text-amber-800 dark:text-amber-200";
+        rNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利校準版）：</strong>以發動當天（T 日 13:30 收盤）切入（排除一字鎖），次日開盤賣 50%、剩餘採 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。<strong>誠實偏差揭露：</strong>本模式採固定基準本金（單利不滾雪球）；標註「<strong>含鎖板偏差</strong>」之漲停策略請至深檢頁拖動鎖板成功率滑桿；標註「<strong>含盤後籌碼前視</strong>」之 ${pcCnt} 組策略條件包含盤後 15:00+ 才公布之法人／當沖／融資資料，於 T 日收盤進場屬<strong>理論上限（含隔夜跳空前視）</strong>，零前視實戰評估請切換回「固定停損利(T+1)」、「移動停利(-10%)」或「寬停損無封頂 (-20%)」。`;
+      } else if (state.exitMode === "catastrophe_sl20") {
+        rNotice.className = "rounded-xl border border-sky-300 dark:border-sky-700/70 bg-sky-50 dark:bg-sky-950/40 px-4 py-2.5 text-xs sm:text-sm text-sky-800 dark:text-sky-200";
+        rNotice.innerHTML = `<strong>🛡️ 寬停損無封頂 (-20%) — 8 年實證推薦：</strong>解除 +15% 停利封頂、保留右尾主升飆股（T+1 開盤零前視進場，僅於觸及 -20% 災難停損或持有期屆滿出場，維持一字漲停排除與一字跌停順延砍倉及精確 2× 滑價）。可點選任一策略至「單一策略深度檢驗」查看 9 組出場變體對照表（含 <code>catastrophe_sl15</code> -15% 寬停損）。`;
       } else {
-        rNotice.classList.add("hidden");
+        rNotice.className = "hidden";
       }
     }
     renderScatterChart();
@@ -1345,7 +1373,7 @@
     if (!yearlyList || !yearlyList.length) {
       const msg = loading
         ? "⏳ 載入逐年成績單中..."
-        : "待下一次 v5.6 回測重算後顯示歷史多年度逐年多空成績單";
+        : "待下一次 v5.7 回測重算後顯示歷史多年度逐年多空成績單";
       tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">${msg}</td></tr>`;
       return;
     }
@@ -1424,13 +1452,16 @@
     const rDeepNotice = document.getElementById("r7105NoticeDeep");
     if (rDeepNotice) {
       if (state.exitMode === "r7105") {
-        rDeepNotice.classList.remove("hidden");
+        rDeepNotice.className = "rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm text-amber-800 dark:text-amber-200";
         const extraBiasNote = isPostCloseR7105
-          ? `<strong>⚠️ 盤後籌碼前視揭露：</strong>本策略包含須待盤後 15:00～21:00 才公布之三大法人／當沖／融資條件，在 7-10-5 模式於 T 日 13:30 收盤進場屬<strong>含隔夜跳空前視之理論上限</strong>，不可當作即時實盤績效，零前視評估請切回「固定停損利(T+1)」或「移動停利(-10%)」。`
+          ? `<strong>⚠️ 盤後籌碼前視揭露：</strong>本策略包含須待盤後 15:00～21:00 才公布之三大法人／當沖／融資條件，在 7-10-5 模式於 T 日 13:30 收盤進場屬<strong>含隔夜跳空前視之理論上限</strong>，不可當作即時實盤績效，零前視評估請切回「固定停損利(T+1)」、「移動停利(-10%)」或「寬停損無封頂 (-20%)」。`
           : `若檢視漲停類策略，請使用上方「盤中鎖板成功率」滑桿評估假突破 -2% 試錯耗損。`;
         rDeepNotice.innerHTML = `<strong>🔥 7-10-5 發動日模式（固定本金單利＋同倉合併統計）：</strong>T 日非一字鎖切入 → 次日開盤賣 50% → 剩餘部位 +10%／回落 -5%／破 5MA 或前低／硬停損 -7%。每筆進場（含賣半＋尾倉）合併計算為 1 筆部位層級交易，消除筆數與 t 值膨脹。${extraBiasNote}`;
+      } else if (state.exitMode === "catastrophe_sl20") {
+        rDeepNotice.className = "rounded-xl border border-sky-300 dark:border-sky-700/70 bg-sky-50 dark:bg-sky-950/40 px-4 py-2.5 text-xs sm:text-sm text-sky-800 dark:text-sky-200";
+        rDeepNotice.innerHTML = `<strong>🛡️ 寬停損無封頂 (-20%) — 8 年實證推薦：</strong>解除 +15% 封頂、保留右尾主升飆股（T+1 開盤零前視進場，僅在觸及 -20% 災難停損或持有期屆滿出場；維持一字漲停跳過進場、一字跌停延後出場、除權息／減資／面額分割精準還原與精確 2× 滑價）。下方「出場變體與風控參數敏感度比較」表並列 <code>catastrophe_sl15</code> (-15%)、<code>catastrophe_sl20</code> (-20%) 與 <code>fixed_sl7</code> (-7%/+15%)。`;
       } else {
-        rDeepNotice.classList.add("hidden");
+        rDeepNotice.className = "hidden";
       }
     }
     const warnEl = document.getElementById("sampleWarningA");
@@ -1643,7 +1674,9 @@
           : "基準資金 100 萬元 · 嚴格整張最多 5 檔");
       const entryLabel = state.exitMode === "r7105"
         ? "T 日發動日切入（固定本金單利・7-10-5 同倉合併統計）"
-        : (state.exitMode === "trailing" ? "T+1 開盤進場（移動停利 -10%）" : "T+1 開盤進場（固定停損利）");
+        : (state.exitMode === "catastrophe_sl20"
+          ? "T+1 開盤進場（寬停損 -20% 無 +15% 封頂）"
+          : (state.exitMode === "trailing" ? "T+1 開盤進場（移動停利 -10%）" : "T+1 開盤進場（固定停損利）"));
       eqSub.textContent = `${capLabel} · ${entryLabel} · 官方除權息／減資精準還原（±10.5% 安全網）＆一字跌停延後出場`;
     }
     const entryCol = document.getElementById("entryDateColHead");
@@ -1882,12 +1915,13 @@
   function renderRiskSensitivityHtml(list, loading = false) {
     const arr = Array.isArray(list) ? list : [];
     if (!arr.length) {
-      return `<div class="text-xs text-slate-400 py-4 text-center">${loading ? "⏳ 載入風控敏感度對照表中..." : "待下一次 v5.6 回測重算後顯示 7 組 T+60 長波段風控與精確 2× 滑價對照"}</div>`;
+      return `<div class="text-xs text-slate-400 py-4 text-center">${loading ? "⏳ 載入風控敏感度對照表中..." : "待下一次 v5.7 回測重算後顯示 9 組 T+60 長波段風控與精確 2× 滑價對照"}</div>`;
     }
     const { bestMddKey, bestSharpeKey } = analyzeRiskSensitivity(arr);
     const rowsHtml = arr.map((r) => {
       const idKey = r.key || r.label;
       const isAtr = String(r.label || "").includes("ATR");
+      const isCat = idKey === "catastrophe_sl20" || idKey === "catastrophe_sl15" || String(r.label || "").includes("災難停損");
       const mddBadge = (bestMddKey && idKey === bestMddKey)
         ? ` <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 whitespace-nowrap">🛡 最抗回撤</span>`
         : "";
@@ -1911,11 +1945,15 @@
       const top5Html = hasTop5
         ? `<span class="${highTop5 ? "text-amber-600 dark:text-amber-300 font-bold" : "text-slate-700 dark:text-slate-200"}">${Number(r.top5_pnl_share_pct).toFixed(1)}%</span>${top5Warn}`
         : `<span class="text-slate-400">—</span>`;
-      const rowBg = (mddBadge || shBadge) ? "bg-slate-50/90 dark:bg-slate-800/40" : "";
-      const atrCls = isAtr ? "text-violet-700 dark:text-violet-300" : "text-slate-800 dark:text-slate-100";
+      const rowBg = (mddBadge || shBadge)
+        ? "bg-slate-50/90 dark:bg-slate-800/40"
+        : (isCat ? "bg-sky-50/50 dark:bg-sky-950/20" : "");
+      const labelCls = isCat
+        ? "text-sky-700 dark:text-sky-300"
+        : (isAtr ? "text-violet-700 dark:text-violet-300" : "text-slate-800 dark:text-slate-100");
       return `
         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition ${rowBg}">
-          <td class="py-2 px-2 font-semibold whitespace-nowrap ${atrCls}">${esc(r.label)}${mddBadge}${shBadge}</td>
+          <td class="sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200/60 dark:border-slate-800/70 py-2 px-2 font-semibold whitespace-nowrap ${labelCls}">${esc(r.label)}${mddBadge}${shBadge}</td>
           <td class="py-2 px-2 font-mono font-bold text-right ${twCls(r.cagr)}">${fmtPct(r.cagr)}</td>
           <td class="py-2 px-2 font-mono text-right whitespace-nowrap">${exact2xHtml}</td>
           <td class="py-2 px-2 font-mono font-semibold text-right tw-down">${fmtPct(r.mdd, false)}</td>
@@ -1931,7 +1969,7 @@
       <table class="w-full text-xs sm:text-sm text-left border-collapse min-w-[920px]">
         <thead>
           <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-            <th class="py-2 px-2">風控設定（基準：100萬整張・T+60・空手避險・T+1開）</th>
+            <th class="sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200/60 dark:border-slate-800/70 py-2 px-2">風控設定（基準：100萬整張・T+60・空手避險・T+1開）</th>
             <th class="py-2 px-2 text-right">年化 CAGR</th>
             <th class="py-2 px-2 text-right">精確 2× CAGR</th>
             <th class="py-2 px-2 text-right">最大回撤 MDD</th>
@@ -2060,7 +2098,7 @@
     URL.revokeObjectURL(url);
   }
 
-  /* ---------------- 分頁 3：多策略混搭室（v5.6 19×19 相關性＋靜態／滾動 60 日風險平價 RP_rolling60） ---------------- */
+  /* ---------------- 分頁 3：多策略混搭室（v5.7 19×19 相關性＋靜態／滾動 60 日風險平價 RP_rolling60） ---------------- */
   function pearsonCorr(a, b) {
     const n = Math.min(a.length, b.length);
     if (n < 5) return 0;
@@ -2640,7 +2678,7 @@
       return;
     }
     if (state.sandboxLoaded && !sbIds) {
-      wrap.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400">目前股池為舊版格式（未含策略位元遮罩），待下次 v5.6 回測重算後啟用多策略交集疊加；仍可使用下方價量／籌碼條件。</span>`;
+      wrap.innerHTML = `<span class="text-[11px] text-amber-600 dark:text-amber-400">目前股池為舊版格式（未含策略位元遮罩），待下次 v5.7 回測重算後啟用多策略交集疊加；仍可使用下方價量／籌碼條件。</span>`;
       return;
     }
     const selectable = sbIds
@@ -3544,6 +3582,7 @@
     calcLockStressMetrics,
     getStratHorizonRes,
     getFixedBaselineHorizonRes,
+    renderExitPillsHtml,
     formatPositionQty,
     parseOptionalNum,
     isLimitUpHindsightStrat,

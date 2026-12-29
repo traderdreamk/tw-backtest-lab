@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.6 變更面額換發新股 par_value_split 還原＋跨停牌最後有效價安全網＋長波段 T+40/60/90＋ex_top5＋精確 2× 滑價重跑）：寫實台股策略回測引擎
-v5.6 關鍵升級：
-  1. load_corp_actions()、apply_corp_actions_to_position() 與 _resolve_corp_action_ref() 完整支援 type == "par_value_split"（變更面額換發新股）。
-  2. 復牌前後之 RS Rating、MA20、20日高低點、Wilder ATR14 與 MA5 同步前向還原，徹底消除復牌後 20～60 天指標中毒。
-  3. 強化跨停牌最後有效收盤價安全網（last_valid_close[code]），遇未收錄之跨停牌異常跳空安全結算、隔離指標污染，並輸出 detect_unrecorded_split_warnings() 告警。
-  4. 維持 summary_index.json 輕量（< 2.0 MB raw / < 300 KB gzip）與 strategy_scorecard_api.json < 50 KB 向下相容主站 v7.11。
+軌道 A（v5.7 無 +15% 封頂＋寬幅災難停損 -15%/-20%＋變更面額 par_value_split 還原＋長波段 T+40/60/90＋ex_top5＋精確 2× 滑價重跑）：寫實台股策略回測引擎
+v5.7 關鍵升級：
+  1. 新增兩種 8 年實證寬幅災難停損模式（嚴格解除 +15% 停利封頂、take_profit_pct=None）：
+     catastrophe_sl20（-20% 災難停損＋到期出場）與 catastrophe_sl15（-15% 災難停損＋到期出場）。
+  2. 新增頂層可切換出場模式 catastrophe_sl20（6 桶 × 8 持有期，全站擴充為 19 × 24 × 8 = 3,648 組合），
+     並將出場變體風控敏感度對照表擴充為 9 組（含 catastrophe_sl15 與 catastrophe_sl20 並列對照）。
+  3. 維持 fixed / trailing / r7105 舊結構、summary_index.json < 2.0 MB raw / < 300 KB gzip 與 strategy_scorecard_api.json < 50 KB 100% 向下相容。
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "5.6"
+ENGINE_VERSION = "5.7"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -48,6 +49,12 @@ HORIZON_BUCKET_SPECS: tuple[tuple[str, str, str, bool], ...] = (
     ("horizons_trailing_10m_filtered", "whole_lot_10m", "trailing", True),
     ("horizons_trailing_research", "research_equal", "trailing", False),
     ("horizons_trailing_research_filtered", "research_equal", "trailing", True),
+    ("horizons_catastrophe_sl20", "whole_lot", "catastrophe_sl20", False),
+    ("horizons_catastrophe_sl20_filtered", "whole_lot", "catastrophe_sl20", True),
+    ("horizons_catastrophe_sl20_10m", "whole_lot_10m", "catastrophe_sl20", False),
+    ("horizons_catastrophe_sl20_10m_filtered", "whole_lot_10m", "catastrophe_sl20", True),
+    ("horizons_catastrophe_sl20_research", "research_equal", "catastrophe_sl20", False),
+    ("horizons_catastrophe_sl20_research_filtered", "research_equal", "catastrophe_sl20", True),
     ("horizons_r7105", "whole_lot", "r7105", False),
     ("horizons_r7105_filtered", "whole_lot", "r7105", True),
     ("horizons_r7105_10m", "whole_lot_10m", "r7105", False),
@@ -60,7 +67,7 @@ HORIZON_BUCKET_KEYS: tuple[str, ...] = tuple(spec[0] for spec in HORIZON_BUCKET_
 
 REGIME_ZH_TO_EN: dict[str, str] = {"多頭": "bull", "盤整": "sideways", "空頭": "bear"}
 
-# v5.3 精簡首頁索引 KPI（支援 19 策略 × 18 桶 × 8 持有期 = 2,736 組合維持 < 2.0 MB raw / < 300 KB gzip）
+# v5.7 精簡首頁索引 KPI（支援 19 策略 × 24 桶 × 8 持有期 = 3,648 組合維持 < 2.0 MB raw / < 300 KB gzip）
 INDEX_KPI_KEYS: tuple[str, ...] = (
     "total_ret_pct", "cagr_pct", "mdd_pct", "calmar_ratio", "sharpe_est",
     "win_rate_pct", "profit_factor", "trades", "missed_limit_up", "low_sample",
@@ -84,6 +91,8 @@ DEFAULT_CONFIG = {
     "slippage": 0.002,
     "stop_loss_pct": -7.0,
     "take_profit_pct": 15.0,
+    "catastrophe_sl20_pct": -20.0,
+    "catastrophe_sl15_pct": -15.0,
     "min_price": 10.0,
     "min_turnover_twd": 20_000_000,
     "corp_action_gap_pct": -10.5,
@@ -1296,6 +1305,8 @@ def _evaluate_exit_on_bar(
       - 優先使用 adj_entry_px（除權息／減資還原後成本基準）判定停損與停利，消除假停損。
       - take_profit_pct=None 代表無停利天花板（v5.3 支援無 +15% 封頂長波段對照）。
       - exit_mode == "fixed"：固定停損（-7%）／固定停利（+15% 或無上限）／到期收盤
+      - exit_mode == "catastrophe_sl20"：無 +15% 停利封頂＋寬幅災難停損（-20%）／到期收盤
+      - exit_mode == "catastrophe_sl15"：無 +15% 停利封頂＋寬幅災難停損（-15%）／到期收盤
       - exit_mode == "trailing"：初始保護停損（-8%/-10%）＋不設上限移動停利（自波段高點回落 -10%/-15%/-20% 出場）／到期收盤
       - exit_mode == "atr_fixed"：以進場前一日 ATR14 × atr_mult 計算固定動態停損＋固定停利（+15% 或無上限）／到期收盤
       - exit_mode == "atr_trailing"：以進場前一日 ATR14 × atr_mult 自波段高點動態移動停損／到期收盤
@@ -1381,14 +1392,20 @@ def _evaluate_exit_on_bar(
                 exit_px = bar["c"]
                 reason = f"T+{horizon}收盤"
     else:
-        if low_pct <= stop_loss_pct:
-            target_sl = entry_px * (1.0 + stop_loss_pct / 100.0)
+        if exit_mode == "catastrophe_sl20":
+            eff_sl, eff_tp = -20.0, None
+        elif exit_mode == "catastrophe_sl15":
+            eff_sl, eff_tp = -15.0, None
+        else:
+            eff_sl, eff_tp = stop_loss_pct, take_profit_pct
+        if low_pct <= eff_sl:
+            target_sl = entry_px * (1.0 + eff_sl / 100.0)
             exit_px = target_sl if is_entry_day else min(bar["o"], target_sl)
-            reason = f"停損({stop_loss_pct:.0f}%)"
-        elif take_profit_pct is not None and high_pct >= take_profit_pct:
-            target_tp = entry_px * (1.0 + take_profit_pct / 100.0)
+            reason = f"停損({eff_sl:.0f}%)"
+        elif eff_tp is not None and high_pct >= eff_tp:
+            target_tp = entry_px * (1.0 + eff_tp / 100.0)
             exit_px = target_tp if is_entry_day else max(bar["o"], target_tp)
-            reason = f"停利(+{take_profit_pct:.0f}%)"
+            reason = f"停利(+{eff_tp:.0f}%)"
         elif pos["held_days"] >= horizon:
             exit_px = bar["c"]
             reason = f"T+{horizon}收盤"
@@ -1429,6 +1446,15 @@ def simulate_strategy(
     r7105_tp_pct = float(cfg.get("r7105_tp_pct", 10.0))
     r7105_trail_dd_pct = float(cfg.get("r7105_trail_dd_pct", 5.0))
     r7105_hard_sl_pct = float(cfg.get("r7105_hard_sl_pct", -7.0))
+    if exit_mode == "catastrophe_sl20":
+        eff_sl_pct = float(cfg.get("catastrophe_sl20_pct", -20.0))
+        eff_tp_pct: float | None = None
+    elif exit_mode == "catastrophe_sl15":
+        eff_sl_pct = float(cfg.get("catastrophe_sl15_pct", -15.0))
+        eff_tp_pct = None
+    else:
+        eff_sl_pct = stop_loss_pct
+        eff_tp_pct = take_profit_pct
     rf_annual_pct = float(cfg.get("risk_free_rate_pct", 1.5))
     is_end_date = str(cfg.get("is_end_date", "2024-12-31"))
     oos_start_date = str(cfg.get("oos_start_date", "2025-01-01"))
@@ -1663,7 +1689,7 @@ def simulate_strategy(
                     ma5_val = sum(recent_closes[code]) / 5.0
 
             exit_px, reason, delayed = _evaluate_exit_on_bar(
-                pos, bar, prev_bar, horizon, stop_loss_pct, take_profit_pct,
+                pos, bar, prev_bar, horizon, eff_sl_pct, eff_tp_pct,
                 is_entry_day=False, exit_mode=exit_mode,
                 trailing_dd_pct=trailing_dd_pct, trailing_init_sl_pct=trailing_init_sl_pct,
                 r7105_tp_pct=r7105_tp_pct, r7105_trail_dd_pct=r7105_trail_dd_pct,
@@ -1831,7 +1857,7 @@ def simulate_strategy(
                     }
                     # 進場當日盤中即時檢查停損／停利／T+1 到期（賣出所得延後至當日收盤入帳，避免同日重複動用資金）
                     exit_px, reason, delayed = _evaluate_exit_on_bar(
-                        new_pos, bar, prev_bar, horizon, stop_loss_pct, take_profit_pct,
+                        new_pos, bar, prev_bar, horizon, eff_sl_pct, eff_tp_pct,
                         is_entry_day=True, exit_mode=exit_mode,
                         trailing_dd_pct=trailing_dd_pct, trailing_init_sl_pct=trailing_init_sl_pct,
                         eff_prev_close=ent_ref_c, atr_mult=atr_mult,
@@ -2348,8 +2374,8 @@ def compute_risk_sensitivity(
     avoid_bear: bool = True,
 ) -> list[dict[str, Any]]:
     """
-    v5.3 風控參數敏感度掃描（嚴格零前視 whole_lot / T+60 長波段 / avoid_bear=True / T+1 開盤進場基準）：
-      比較 7 組風控設定（含無 +15% 封頂寬幅移動停利／固定停損），並對全部 7 組執行精確 2× 滑價重跑與前 5 股集中度計算。
+    v5.7 出場變體與風控參數敏感度掃描（嚴格零前視 whole_lot / T+60 長波段 / avoid_bear=True / T+1 開盤進場基準）：
+      比較 9 組風控設定（新增無 +15% 封頂之寬停損 -15%/-20% 並列對照），並對全部 9 組執行精確 2× 滑價重跑與前 5 股集中度計算。
     """
     reused_map = reused or {}
     presets: list[tuple[str, str, str, float, float | None, float, float, float]] = [
@@ -2360,6 +2386,8 @@ def compute_risk_sensitivity(
         ("trailing_15_uncapped", "寬幅移動停利 -15% / 初始 -8%（無 +15% 封頂）", "trailing", -7.0, None, 2.0, 15.0, -8.0),
         ("trailing_20_uncapped", "寬幅移動停利 -20% / 初始 -10%（無 +15% 封頂）", "trailing", -7.0, None, 2.0, 20.0, -10.0),
         ("fixed_sl7_uncapped", "固定停損 -7%（無 +15% 封頂）", "fixed", -7.0, None, 2.0, 10.0, -8.0),
+        ("catastrophe_sl15", "🛡️ 時間出場＋寬停損 -15%（無 +15% 封頂）", "fixed", -15.0, None, 2.0, 10.0, -8.0),
+        ("catastrophe_sl20", "🛡️ 時間出場＋寬停損 -20%（無 +15% 封頂・8年實證推薦）", "fixed", -20.0, None, 2.0, 10.0, -8.0),
     ]
     out: list[dict[str, Any]] = []
     for key, label, ex_mode, sl_pct, tp_pct, atr_m, tr_dd, tr_init in presets:
@@ -2951,7 +2979,7 @@ _RUN_CTX: dict[str, Any] = {}
 def _compute_single_strategy_bundle(
     meta: dict[str, Any],
 ) -> tuple[dict[str, Any], list[float], list[float], list[float]]:
-    """計算單一策略在全 18 桶 × 8 持有期、2D 熱力圖與 7 組 T+60 風控敏感度（供單進程或 fork 多進程共用）。"""
+    """計算單一策略在全 24 桶 × 8 持有期、2D 熱力圖與 9 組 T+60 出場變體風控敏感度（供單進程或 fork 多進程共用）。"""
     ctx = _RUN_CTX
     dates = ctx["dates"]
     market_data = ctx["market_data"]
@@ -2985,6 +3013,12 @@ def _compute_single_strategy_bundle(
     horizons_trailing_10m_filtered = {}
     horizons_trailing_research = {}
     horizons_trailing_research_filtered = {}
+    horizons_catastrophe_sl20 = {}
+    horizons_catastrophe_sl20_filtered = {}
+    horizons_catastrophe_sl20_10m = {}
+    horizons_catastrophe_sl20_10m_filtered = {}
+    horizons_catastrophe_sl20_research = {}
+    horizons_catastrophe_sl20_research_filtered = {}
     horizons_r7105 = {}
     horizons_r7105_filtered = {}
     horizons_r7105_10m = {}
@@ -2993,6 +3027,7 @@ def _compute_single_strategy_bundle(
     horizons_r7105_research_filtered = {}
 
     uses_pc_flag = bool(meta.get("uses_post_close_data", False))
+    cat20_sl = float(base_cfg.get("catastrophe_sl20_pct", -20.0))
     for h in h_grid:
         res_raw = simulate_strategy(
             dates, market_data, regime, bench_ret, signals[sid],
@@ -3107,6 +3142,56 @@ def _compute_single_strategy_bundle(
             turnover5_table=turnover5_table,
         )
 
+        # v5.7 寬幅災難停損無封頂模式（時間出場＋-20% 災難停損、無 +15% 停利封頂）
+        horizons_catastrophe_sl20[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=cat20_sl,
+            take_profit_pct=None, cfg=base_cfg,
+            avoid_bear=False, sizing_mode="whole_lot", exit_mode="catastrophe_sl20",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_catastrophe_sl20_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=cat20_sl,
+            take_profit_pct=None, cfg=base_cfg,
+            avoid_bear=True, sizing_mode="whole_lot", exit_mode="catastrophe_sl20",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_catastrophe_sl20_10m[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=cat20_sl,
+            take_profit_pct=None, cfg=cfg_10m,
+            avoid_bear=False, sizing_mode="whole_lot_10m", exit_mode="catastrophe_sl20",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_catastrophe_sl20_10m_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=cat20_sl,
+            take_profit_pct=None, cfg=cfg_10m,
+            avoid_bear=True, sizing_mode="whole_lot_10m", exit_mode="catastrophe_sl20",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_catastrophe_sl20_research[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=cat20_sl,
+            take_profit_pct=None, cfg=base_cfg,
+            avoid_bear=False, sizing_mode="research_equal", exit_mode="catastrophe_sl20",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+        horizons_catastrophe_sl20_research_filtered[f"T+{h}"] = simulate_strategy(
+            dates, market_data, regime, bench_ret, signals[sid],
+            horizon=h, stop_loss_pct=cat20_sl,
+            take_profit_pct=None, cfg=base_cfg,
+            avoid_bear=True, sizing_mode="research_equal", exit_mode="catastrophe_sl20",
+            bench_daily=bench_daily, corp_actions=corp_actions,
+            turnover5_table=turnover5_table,
+        )
+
         # v5.0.1 7-10-5 發動日模式（含預計算 ma5_table 加速＋同倉分批合併統計＋含／不含空手避險濾網全聯動＋盤後籌碼前視標記）
         horizons_r7105[f"T+{h}"] = simulate_strategy(
             dates, market_data, regime, bench_ret, signals[sid],
@@ -3174,7 +3259,7 @@ def _compute_single_strategy_bundle(
             row_vals.append({"ret": r["total_ret_pct"], "mdd": r["mdd_pct"], "trades": r["trades"]})
         heatmap_rows.append({"stop_loss": sl, "cells": row_vals})
 
-    # v5.3 風控參數敏感度矩陣（T+60・avoid_bear=True・7 組對照含無 +15% 封頂與精確 2× 滑價重跑，僅寫入 details/<sid>.json）
+    # v5.7 出場變體與風控參數敏感度矩陣（T+60・avoid_bear=True・9 組對照含無 +15% 封頂寬停損 -15%/-20% 與精確 2× 滑價重跑，僅寫入 details/<sid>.json）
     risk_sensitivity = compute_risk_sensitivity(
         dates, market_data, regime, bench_ret, signals[sid], base_cfg,
         bench_daily=bench_daily, corp_actions=corp_actions,
@@ -3182,6 +3267,7 @@ def _compute_single_strategy_bundle(
         reused={
             "fixed_sl7": horizons_filtered.get("T+60"),
             "trailing_10": horizons_trailing_filtered.get("T+60"),
+            "catastrophe_sl20": horizons_catastrophe_sl20_filtered.get("T+60"),
         },
         horizon=60,
         avoid_bear=True,
@@ -3201,6 +3287,12 @@ def _compute_single_strategy_bundle(
         "horizons_trailing_10m_filtered": horizons_trailing_10m_filtered,
         "horizons_trailing_research": horizons_trailing_research,
         "horizons_trailing_research_filtered": horizons_trailing_research_filtered,
+        "horizons_catastrophe_sl20": horizons_catastrophe_sl20,
+        "horizons_catastrophe_sl20_filtered": horizons_catastrophe_sl20_filtered,
+        "horizons_catastrophe_sl20_10m": horizons_catastrophe_sl20_10m,
+        "horizons_catastrophe_sl20_10m_filtered": horizons_catastrophe_sl20_10m_filtered,
+        "horizons_catastrophe_sl20_research": horizons_catastrophe_sl20_research,
+        "horizons_catastrophe_sl20_research_filtered": horizons_catastrophe_sl20_research_filtered,
         "horizons_r7105": horizons_r7105,
         "horizons_r7105_filtered": horizons_r7105_filtered,
         "horizons_r7105_10m": horizons_r7105_10m,
@@ -3450,8 +3542,18 @@ def main() -> None:
     ) -> dict[str, Any]:
         base_cfg = cfg_10m if sizing_mode == "whole_lot_10m" else DEFAULT_CONFIG
         cfg_2x = {**base_cfg, "slippage": float(base_cfg.get("slippage", 0.002)) * 2.0}
-        sl_val = DEFAULT_CONFIG["r7105_hard_sl_pct"] if exit_mode == "r7105" else DEFAULT_CONFIG["stop_loss_pct"]
-        tp_val = DEFAULT_CONFIG["r7105_tp_pct"] if exit_mode == "r7105" else DEFAULT_CONFIG["take_profit_pct"]
+        if exit_mode == "r7105":
+            sl_val = DEFAULT_CONFIG["r7105_hard_sl_pct"]
+            tp_val: float | None = DEFAULT_CONFIG["r7105_tp_pct"]
+        elif exit_mode == "catastrophe_sl20":
+            sl_val = DEFAULT_CONFIG["catastrophe_sl20_pct"]
+            tp_val = None
+        elif exit_mode == "catastrophe_sl15":
+            sl_val = DEFAULT_CONFIG["catastrophe_sl15_pct"]
+            tp_val = None
+        else:
+            sl_val = DEFAULT_CONFIG["stop_loss_pct"]
+            tp_val = DEFAULT_CONFIG["take_profit_pct"]
         uses_pc = bool(meta_by_id.get(sid, {}).get("uses_post_close_data", False))
         return simulate_strategy(
             dates, market_data, regime, bench_ret, signals[sid],

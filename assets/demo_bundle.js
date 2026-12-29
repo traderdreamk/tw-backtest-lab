@@ -1,4 +1,4 @@
-/* v5.6 離線示範資料包（當真實資料尚未產出時自動啟用預覽；8 年 2019–2026、變更面額 par_value_split 還原、19 策略、8 持有期、7 組 T+60 風控、75 日 RP_rolling60 序列與軌道 B 14/5/8 分點切割） */
+/* v5.7 離線示範資料包（當真實資料尚未產出時自動啟用預覽；8 年 2019–2026、無封頂寬停損 catastrophe_sl20/sl15、變更面額 par_value_split 還原、19 策略、8 持有期、9 組 T+60 風控、75 日 RP_rolling60 序列與軌道 B 14/5/8 分點切割） */
 (function () {
   function makeCurve(points, baseRet, ddFloor) {
     const out = [];
@@ -18,7 +18,8 @@
     initial_capital: 1000000, max_positions: 5, lot_mode: "whole_lot",
     fee_rate: 0.001425, fee_discount: 0.28, min_fee: 20, min_fee_odd: 1, min_odd_order_twd: 5000,
     max_participation_pct: 0.03, capital_10m: 10000000, tax_stock: 0.003, tax_etf: 0.001, slippage: 0.002,
-    stop_loss_pct: -7.0, take_profit_pct: 15.0, min_price: 10.0, min_turnover_twd: 20000000,
+    stop_loss_pct: -7.0, take_profit_pct: 15.0, catastrophe_sl20_pct: -20.0, catastrophe_sl15_pct: -15.0,
+    min_price: 10.0, min_turnover_twd: 20000000,
     corp_action_gap_pct: -10.5, horizons: [1, 3, 5, 10, 20, 40, 60, 90],
     trailing_dd_pct: 10.0, trailing_init_sl_pct: -8.0,
     r7105_tp_pct: 10.0, r7105_trail_dd_pct: 5.0, r7105_hard_sl_pct: -7.0,
@@ -28,14 +29,15 @@
   const horizonsList = [1, 3, 5, 10, 20, 40, 60, 90];
 
   function makeHorizon(base, h, idx, filtered, sizingMode, exitMode, usesPostCloseData = false) {
-    const mult = [0.42, 0.82, 1.0, 1.22, 1.45, 1.62, 1.85, 2.05][idx] * (filtered ? 0.92 : 1.0);
+    const isCat20 = exitMode === "catastrophe_sl20";
+    const mult = [0.42, 0.82, 1.0, 1.22, 1.45, 1.62, 1.85, 2.05][idx] * (filtered ? 0.92 : 1.0) * (isCat20 ? 1.32 : 1.0);
     const total = +(base.ret * mult).toFixed(2);
-    const mdd = +(base.mdd * (0.65 + Math.min(idx, 5) * 0.12) * (filtered ? 0.72 : 1.0)).toFixed(2);
-    const trades = Math.max(15, Math.round(base.trades * (1.25 - idx * 0.08) * (filtered ? 0.82 : 1.0)));
+    const mdd = +(base.mdd * (0.65 + Math.min(idx, 5) * 0.12) * (filtered ? 0.72 : 1.0) * (isCat20 ? 1.08 : 1.0)).toFixed(2);
+    const trades = Math.max(15, Math.round(base.trades * (1.25 - idx * 0.08) * (filtered ? 0.82 : 1.0) * (isCat20 ? 0.86 : 1.0)));
     const cagr = +(total * 0.25).toFixed(2);
     const calmar = mdd < -0.1 ? +(cagr / Math.abs(mdd)).toFixed(2) : 0;
     const avgRet = +(total / trades * 4.5).toFixed(2);
-    const sharpe = +(1.05 + idx * 0.09 + (filtered ? 0.22 : 0)).toFixed(2);
+    const sharpe = +(1.05 + idx * 0.09 + (filtered ? 0.22 : 0) + (isCat20 ? 0.24 : 0)).toFixed(2);
     const sortino = +(sharpe * 1.38).toFixed(2);
     const oosCagr = +(cagr * 0.82).toFixed(2);
     const fdrQ = idx >= 2 ? 0.018 : 0.085;
@@ -69,9 +71,9 @@
       avg_ret_pct: avgRet,
       expectancy_pct: avgRet,
       raw_avg_ret_pct: +(avgRet + 0.78).toFixed(2),
-      avg_win_pct: 4.8,
-      avg_loss_pct: -3.1,
-      profit_factor: +(base.pf + (idx - 2) * 0.05 + (filtered ? 0.14 : 0)).toFixed(2),
+      avg_win_pct: isCat20 ? 11.4 : 4.8,
+      avg_loss_pct: isCat20 ? -6.8 : -3.1,
+      profit_factor: +(base.pf + (idx - 2) * 0.05 + (filtered ? 0.14 : 0) + (isCat20 ? 0.18 : 0)).toFixed(2),
       sharpe_est: sharpe,
       sharpe: sharpe,
       sortino: sortino,
@@ -86,7 +88,7 @@
       beta_est: 0.78,
       annual_alpha_pct: +(cagr - 3.5).toFixed(2),
       info_ratio: 0.65,
-      exit_breakdown: { stop_loss: Math.round(trades * 0.28), take_profit: Math.round(trades * 0.2), trailing_stop: exitMode === "trailing" ? Math.round(trades * 0.3) : 0, ma5_break: exitMode === "r7105" ? Math.round(trades * 0.22) : 0, split_t1: exitMode === "r7105" ? Math.round(trades * 0.35) : 0, horizon_close: Math.round(trades * 0.3), corp_action: 1 },
+      exit_breakdown: { stop_loss: Math.round(trades * (isCat20 ? 0.09 : 0.28)), take_profit: isCat20 ? 0 : Math.round(trades * 0.2), trailing_stop: exitMode === "trailing" ? Math.round(trades * 0.3) : 0, ma5_break: exitMode === "r7105" ? Math.round(trades * 0.22) : 0, split_t1: exitMode === "r7105" ? Math.round(trades * 0.35) : 0, horizon_close: Math.round(trades * (isCat20 ? 0.88 : 0.3)), corp_action: 1 },
       max_losing_streak: Math.max(2, 5 - (filtered ? 1 : 0)),
       max_consecutive_losses: Math.max(2, 5 - (filtered ? 1 : 0)),
       half_kelly_pct: +(Math.max(4, Math.min(22, (base.wr - 42) * 0.9))).toFixed(1),
@@ -228,6 +230,12 @@
       horizons_research_filtered: makeHorizonSet(base, true, "research_equal", "fixed", usesPostCloseData),
       horizons_trailing: makeHorizonSet(base, false, "whole_lot", "trailing", usesPostCloseData),
       horizons_trailing_filtered: makeHorizonSet(base, true, "whole_lot", "trailing", usesPostCloseData),
+      horizons_catastrophe_sl20: makeHorizonSet(base, false, "whole_lot", "catastrophe_sl20", usesPostCloseData),
+      horizons_catastrophe_sl20_filtered: makeHorizonSet(base, true, "whole_lot", "catastrophe_sl20", usesPostCloseData),
+      horizons_catastrophe_sl20_10m: makeHorizonSet(base, false, "whole_lot_10m", "catastrophe_sl20", usesPostCloseData),
+      horizons_catastrophe_sl20_10m_filtered: makeHorizonSet(base, true, "whole_lot_10m", "catastrophe_sl20", usesPostCloseData),
+      horizons_catastrophe_sl20_research: makeHorizonSet(base, false, "research_equal", "catastrophe_sl20", usesPostCloseData),
+      horizons_catastrophe_sl20_research_filtered: makeHorizonSet(base, true, "research_equal", "catastrophe_sl20", usesPostCloseData),
       horizons_r7105: makeHorizonSet(base, false, "whole_lot", "r7105", usesPostCloseData),
       horizons_r7105_filtered: makeHorizonSet(base, true, "whole_lot", "r7105", usesPostCloseData),
       heatmap: {
@@ -249,6 +257,8 @@
         { key: "trailing_15_uncapped", label: "寬幅移動停利 -15% / 初始 -8%（無 +15% 封頂）", cagr: +(base.ret * 0.58).toFixed(2), mdd: +(base.mdd * 0.88).toFixed(2), sharpe: 1.24, win_rate: +(base.wr - 0.8).toFixed(1), stop_rate: 34.5, trades: Math.max(15, base.trades - 8), exact_2x_cagr: +(base.ret * 0.52).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 66.8, high_top5_reliance: false },
         { key: "trailing_20_uncapped", label: "寬幅移動停利 -20% / 初始 -10%（無 +15% 封頂）", cagr: +(base.ret * 0.55).toFixed(2), mdd: +(base.mdd * 1.02).toFixed(2), sharpe: 1.18, win_rate: +(base.wr + 0.4).toFixed(1), stop_rate: 26.2, trades: Math.max(15, base.trades - 10), exact_2x_cagr: +(base.ret * 0.49).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 71.2, high_top5_reliance: false },
         { key: "fixed_sl7_uncapped", label: "固定停損 -7%（無 +15% 封頂）", cagr: +(base.ret * 0.51).toFixed(2), mdd: +(base.mdd * 0.96).toFixed(2), sharpe: 1.12, win_rate: +(base.wr - 2.2).toFixed(1), stop_rate: 42.1, trades: Math.max(15, base.trades - 6), exact_2x_cagr: +(base.ret * 0.45).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 68.4, high_top5_reliance: false },
+        { key: "catastrophe_sl15", label: "🛡️ 時間出場＋寬停損 -15%（無 +15% 封頂）", cagr: +(base.ret * 0.64).toFixed(2), mdd: +(base.mdd * 0.99).toFixed(2), sharpe: 1.30, win_rate: +(base.wr + 1.4).toFixed(1), stop_rate: 16.5, trades: Math.max(15, base.trades - 12), exact_2x_cagr: +(base.ret * 0.58).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 63.0, high_top5_reliance: false },
+        { key: "catastrophe_sl20", label: "🛡️ 時間出場＋寬停損 -20%（無 +15% 封頂・8年實證推薦）", cagr: +(base.ret * 0.72).toFixed(2), mdd: +(base.mdd * 1.05).toFixed(2), sharpe: 1.38, win_rate: +(base.wr + 2.1).toFixed(1), stop_rate: 9.8, trades: Math.max(15, base.trades - 14), exact_2x_cagr: +(base.ret * 0.66).toFixed(2), exact_2x_positive: true, top5_pnl_share_pct: 64.5, high_top5_reliance: false },
       ],
     };
   }
@@ -292,7 +302,7 @@
   });
 
   window.DEMO_TRACK_A = {
-    engine_version: "5.6",
+    engine_version: "5.7",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, ready: true, days_count: 1940,
     span_years: 8.0,
@@ -318,7 +328,7 @@
   };
 
   window.DEMO_SANDBOX = {
-    engine_version: "5.6",
+    engine_version: "5.7",
     data_version: "2.0",
     schema: "compact_v51",
     generated_at: "離線示範", date_range: ["2026-08-11", "2026-12-21"],
@@ -347,7 +357,7 @@
   };
 
   window.DEMO_TRACK_B = {
-    engine_version: "5.6",
+    engine_version: "5.7",
     data_version: "2.0",
     generated_at: "離線示範資料", is_demo: true, sync_ok: false, days_count: 52,
     archive_days_count: 12, broker_backfill_days: 40, broker_count: 27,

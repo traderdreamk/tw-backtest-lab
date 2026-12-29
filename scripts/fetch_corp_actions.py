@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-軌道 A（v5.6）：官方 8 年（2019–2026）上市櫃除權息、減資恢復買賣與變更面額換發新股（par_value_split）抓取腳本（100% 免費官方 API）
+軌道 A（v5.7）：官方 8 年（2019–2026）上市櫃除權息、減資恢復買賣與變更面額換發新股（par_value_split）抓取腳本（100% 免費官方 API）
 
 抓取 6 支官方端點：
   1. 證交所除權息結果：GET  https://www.twse.com.tw/rwd/zh/exRight/TWT49U
@@ -31,7 +31,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.6"
+ENGINE_VERSION = "5.7"
 SCHEMA_VERSION = "1.0"
 DEFAULT_START_YEAR = 2019
 

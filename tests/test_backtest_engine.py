@@ -1640,7 +1640,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             }],
         }
         api_doc = run_backtest.build_strategy_scorecard_api(fake_full)
-        self.assertEqual(api_doc["schema_version"], "5.6")
+        self.assertEqual(api_doc["schema_version"], "5.7")
         self.assertEqual(api_doc["strategy_count"], 1)
         st = api_doc["strategies"]["rs_leader_breakout"]
         for k in (
@@ -1713,7 +1713,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "brokers_no_etf": brokers,
         }
         b_api = sync_archive.build_broker_dna_api(report)
-        self.assertEqual(b_api["schema_version"], "5.6")
+        self.assertEqual(b_api["schema_version"], "5.7")
         b_entry = b_api["brokers"]["摩根大通"]
         for k in ("style_tag", "samples", "t5_win_rate", "t5_avg_ret", "t5_alpha_pct", "alpha_pct", "beat_market_rate"):
             self.assertIn(k, b_entry)
@@ -2101,7 +2101,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             dates, mkt, regime, bench, sigs, self.cfg,
             atr14_table=atr_tbl, horizon=60, avoid_bear=True,
         )
-        self.assertEqual(len(rs_list), 7)
+        self.assertEqual(len(rs_list), 9)
         self.assertEqual(
             [x["key"] for x in rs_list],
             [
@@ -2112,6 +2112,8 @@ class TestBacktestEngineV40(unittest.TestCase):
                 "trailing_15_uncapped",
                 "trailing_20_uncapped",
                 "fixed_sl7_uncapped",
+                "catastrophe_sl15",
+                "catastrophe_sl20",
             ],
         )
         for item in rs_list:
@@ -2131,7 +2133,7 @@ class TestBacktestEngineV40(unittest.TestCase):
         }
         idx_doc, det_map, _ = run_backtest.build_split_outputs(fake_full)
         self.assertNotIn("risk_sensitivity", idx_doc["strategies"][0])
-        self.assertEqual(len(det_map["rs_trust_combo"]["risk_sensitivity"]), 7)
+        self.assertEqual(len(det_map["rs_trust_combo"]["risk_sensitivity"]), 9)
 
     def test_v51_18x18_correlation_matrix_and_compact_sandbox_v51(self) -> None:
         """v5.3: 19×19 策略相關矩陣嚴格對稱，且 compact_v51 沙盒輸出 sm/rs/date_regimes/strategy_ids。"""
@@ -2414,8 +2416,8 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(q_bad, {})
 
     def test_v52_fetch_corp_actions_2019_default_and_auto_full_vs_incremental(self) -> None:
-        """v5.3/v5.6: fetch_corp_actions 預設 2019 起算，且既有最早年份 > 2019 時自動切回全量補齊。"""
-        self.assertEqual(fetch_corp_actions.ENGINE_VERSION, "5.6")
+        """v5.3/v5.6/v5.7: fetch_corp_actions 預設 2019 起算，且既有最早年份 > 2019 時自動切回全量補齊。"""
+        self.assertEqual(fetch_corp_actions.ENGINE_VERSION, "5.7")
         self.assertEqual(fetch_corp_actions.DEFAULT_START_YEAR, 2019)
 
         existing_5y = [{"date": f"{y}-07-01"} for y in (2022, 2023, 2024, 2025, 2026)]
@@ -2432,8 +2434,8 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(yrs_empty, [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026])
 
     def test_v52_scorecard_api_span_years_and_backward_compat_keys(self) -> None:
-        """v5.3/v5.6: compute_span_years 正確計算 5.0 / 8.0 年，scorecard API 保留 benchmark_5y_pct 並新增 span_years / benchmark_total_pct。"""
-        self.assertEqual(run_backtest.ENGINE_VERSION, "5.6")
+        """v5.3/v5.6/v5.7: compute_span_years 正確計算 5.0 / 8.0 年，scorecard API 保留 benchmark_5y_pct 並新增 span_years / benchmark_total_pct。"""
+        self.assertEqual(run_backtest.ENGINE_VERSION, "5.7")
         self.assertEqual(run_backtest.compute_span_years(["2021-12-21", "2026-12-23"], 1214), 5.0)
         self.assertEqual(run_backtest.compute_span_years(["2019-01-02", "2026-12-23"], 1937), 8.0)
 
@@ -2450,7 +2452,7 @@ class TestBacktestEngineV40(unittest.TestCase):
             "strategies": [],
         }
         api_8y = run_backtest.build_strategy_scorecard_api(fake_8y)
-        self.assertEqual(api_8y["schema_version"], "5.6")
+        self.assertEqual(api_8y["schema_version"], "5.7")
         self.assertEqual(api_8y["span_years"], 8.0)
         self.assertEqual(api_8y["benchmark_5y_pct"], 118.4)
         self.assertEqual(api_8y["benchmark_total_pct"], 118.4)
@@ -2606,6 +2608,8 @@ class TestBacktestEngineV40(unittest.TestCase):
             "trailing_15_uncapped": ("trailing", -7.0, None, 2.0, 15.0, -8.0),
             "trailing_20_uncapped": ("trailing", -7.0, None, 2.0, 20.0, -10.0),
             "fixed_sl7_uncapped": ("fixed", -7.0, None, 2.0, 10.0, -8.0),
+            "catastrophe_sl15": ("catastrophe_sl15", -15.0, None, 2.0, 10.0, -8.0),
+            "catastrophe_sl20": ("catastrophe_sl20", -20.0, None, 2.0, 10.0, -8.0),
         }
         for row in rs_list:
             ex_mode, sl_p, tp_p, atr_m, tr_dd, tr_init = preset_specs[row["key"]]
@@ -2981,7 +2985,7 @@ class TestBacktestEngineV40(unittest.TestCase):
         }
         with patch.object(sync_archive, "load_track_a_prices", return_value=merged_prices):
             report = sync_archive.build_track_b_report(cache, {}, True)
-        self.assertEqual(report["engine_version"], "5.6")
+        self.assertEqual(report["engine_version"], "5.7")
         self.assertIn("tier_summary", report)
         self.assertIn("tier_summary_all", report)
         for tk in ("pure_daytrade", "hq_hedging", "swing_inst"):
@@ -2989,13 +2993,210 @@ class TestBacktestEngineV40(unittest.TestCase):
             self.assertEqual(report["tier_summary"][tk]["t5_samples"], 1)
 
         api_doc = sync_archive.build_broker_dna_api(report)
-        self.assertEqual(api_doc["schema_version"], "5.6")
+        self.assertEqual(api_doc["schema_version"], "5.7")
         self.assertLess(len(json.dumps(api_doc, ensure_ascii=False).encode("utf-8")), 50_000)
         self.assertEqual(set(api_doc["brokers"].keys()), {"凱基-台北", "凱基", "瑞銀"})
         self.assertEqual(api_doc["brokers"]["凱基-台北"]["broker_tier"], "pure_daytrade")
         self.assertEqual(api_doc["brokers"]["凱基"]["broker_tier"], "hq_hedging")
         self.assertEqual(api_doc["brokers"]["瑞銀"]["broker_tier"], "swing_inst")
         self.assertIn("tier_summary", api_doc)
+
+    # ==================== v5.7 無 +15% 封頂＋寬幅災難停損（catastrophe_sl20 / catastrophe_sl15） ====================
+
+    def test_v57_catastrophe_sl20_uncapped_right_tail_and_no_early_shakeout(self) -> None:
+        """v5.7: catastrophe_sl20 與 catastrophe_sl15 嚴格無 +15% 停利封頂，且 -12%/-18% 震盪不提前洗出。"""
+        dates = make_dates(80)
+        mkt: dict[str, dict[str, dict]] = {}
+        # 第 1 日開盤 100 買進 -> 平緩跌至 82 (-18%) -> 平緩漲到 160 (+60%)，每日漲跌幅皆在台股 ±10% 內
+        for i, dt in enumerate(dates):
+            if i == 0:
+                px = 100.0
+            elif i <= 5:
+                px = 100.0 - i * 3.6  # i=5 -> 82.0 (-18%): 觸發 fixed (-7%) 與 sl15 (-15%)，不觸發 sl20 (-20%)
+            elif i <= 40:
+                px = 82.0 + (i - 5) * 2.2  # i=40 -> 159.0
+            else:
+                px = 159.0 + min(1.0, (i - 40) * 0.05)
+            mkt[dt] = {"2330": make_bar("2330", px, px + 0.1, px - 0.1, px, vol=5000)}
+        regime = {dt: "多頭" for dt in dates}
+        bench = {dt: 0.0 for dt in dates}
+        sigs = {dates[0]: [("2330", 100.0)]}
+
+        # 即便傳入 take_profit_pct=15.0 / stop_loss_pct=-7.0，catastrophe_sl20 / sl15 也必須強制覆蓋為無封頂與 -20%/-15%
+        fixed_res = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=60, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="fixed",
+        )
+        cat15_res = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=60, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="catastrophe_sl15",
+        )
+        cat20_res = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=60, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="catastrophe_sl20",
+        )
+
+        self.assertIn("停損(-7%)", fixed_res["recent_trades"][0]["reason"])
+        self.assertIn("停損(-15%)", cat15_res["recent_trades"][0]["reason"])
+        self.assertEqual(cat20_res["recent_trades"][0]["reason"], "T+60收盤")
+        self.assertGreater(cat20_res["recent_trades"][0]["net_ret"], 50.0)
+        self.assertGreater(cat20_res["total_ret_pct"], 10.0)
+        self.assertGreater(cat20_res["total_ret_pct"], cat15_res["total_ret_pct"])
+        self.assertGreater(cat20_res["total_ret_pct"], fixed_res["total_ret_pct"])
+        self.assertGreaterEqual(cat20_res["final_cash"], 0.0)
+        self.assertGreaterEqual(cat15_res["final_cash"], 0.0)
+
+        # -12% 震盪案例：catastrophe_sl15 與 catastrophe_sl20 都不會提前洗出，且無 +15% 封頂
+        mkt_shake: dict[str, dict[str, dict]] = {}
+        for i, dt in enumerate(dates):
+            if i == 0:
+                px = 100.0
+            elif i <= 5:
+                px = 100.0 - i * 2.4  # i=5 -> 88.0 (-12%)
+            else:
+                px = min(150.0, 88.0 + (i - 5) * 1.8)
+            mkt_shake[dt] = {"2330": make_bar("2330", px, px + 0.1, px - 0.1, px, vol=5000)}
+        cat15_hold = run_backtest.simulate_strategy(
+            dates, mkt_shake, regime, bench, sigs, horizon=60, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="catastrophe_sl15",
+        )
+        capped_shake = run_backtest.simulate_strategy(
+            dates, mkt_shake, regime, bench, sigs, horizon=60, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="fixed",
+        )
+        self.assertEqual(cat15_hold["recent_trades"][0]["reason"], "T+60收盤")
+        self.assertGreater(cat15_hold["total_ret_pct"], capped_shake["total_ret_pct"])
+
+    def test_v57_catastrophe_sl20_triggers_only_at_minus_20_and_respects_limit_down_delay(self) -> None:
+        """v5.7: catastrophe_sl20 僅在跌達 -20% 才停損，遇一字跌停鎖死時順延出場並正確計入 exit_breakdown。"""
+        dates = make_dates(30)
+        mkt: dict[str, dict[str, dict]] = {}
+        # 進場 100 -> day 2 跌至 81 (-19%, 未觸發) -> day 3 一字跌停鎖死 72.9 (低於 -20% 但鎖死延後) -> day 4 開盤 70 出場
+        path = {0: (100.0, 100.0, 100.0, 100.0), 1: (100.0, 100.0, 99.0, 99.0), 2: (95.0, 95.0, 81.0, 82.0)}
+        for i, dt in enumerate(dates):
+            if i in path:
+                o, h, l, c = path[i]
+            elif i == 3:
+                o = h = l = c = 73.8  # prev_close=82.0 -> 82*0.9=73.8 一字跌停
+            elif i == 4:
+                o, h, l, c = 70.0, 71.0, 69.0, 70.5
+            else:
+                o = h = l = c = 70.5
+            mkt[dt] = {"2330": make_bar("2330", o, h, l, c, vol=5000)}
+        regime = {dt: "多頭" for dt in dates}
+        bench = {dt: 0.0 for dt in dates}
+        sigs = {dates[0]: [("2330", 100.0)]}
+
+        res = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=20, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="catastrophe_sl20",
+        )
+        self.assertEqual(res["trades"], 1)
+        tr = res["recent_trades"][0]
+        self.assertEqual(tr["reason"], "停損(-20%)")
+        self.assertEqual(tr["exit_date"], dates[4])  # 一字跌停順延至次日
+        self.assertEqual(res["exit_breakdown"]["stop_loss"], 1)
+        self.assertGreaterEqual(res["final_cash"], 0.0)
+
+    def test_v57_catastrophe_sl20_split_outputs_fdr_and_exact_2x_runner(self) -> None:
+        """v5.7: HORIZON_BUCKET_SPECS 含 24 桶（3,648 組合）、split outputs 保留 catastrophe_sl20 與既有桶。"""
+        self.assertEqual(len(run_backtest.HORIZON_BUCKET_SPECS), 24)
+        self.assertEqual(len(run_backtest.HORIZON_BUCKET_KEYS), 24)
+        cat_keys = [k for k in run_backtest.HORIZON_BUCKET_KEYS if k.startswith("horizons_catastrophe_sl20")]
+        self.assertEqual(
+            cat_keys,
+            [
+                "horizons_catastrophe_sl20",
+                "horizons_catastrophe_sl20_filtered",
+                "horizons_catastrophe_sl20_10m",
+                "horizons_catastrophe_sl20_10m_filtered",
+                "horizons_catastrophe_sl20_research",
+                "horizons_catastrophe_sl20_research_filtered",
+            ],
+        )
+
+        # 確認 build_split_outputs 正確保留 catastrophe_sl20 KPI 於 index、完整曲線於 details
+        dates = make_dates(80)
+        mkt = {dt: {"2330": make_bar("2330", 100.0 + i * 0.6, 100.8 + i * 0.6, 99.2 + i * 0.6, 100.0 + i * 0.6, vol=5000)} for i, dt in enumerate(dates)}
+        regime = {dt: "多頭" for dt in dates}
+        bench = {dt: 0.0 for dt in dates}
+        sigs = {dates[10]: [("2330", 106.0)]}
+        base_res = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=20, stop_loss_pct=-7.0, take_profit_pct=15.0,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="fixed",
+        )
+        cat_res = run_backtest.simulate_strategy(
+            dates, mkt, regime, bench, sigs, horizon=20, stop_loss_pct=-20.0, take_profit_pct=None,
+            cfg=self.cfg, avoid_bear=True, sizing_mode="whole_lot", exit_mode="catastrophe_sl20",
+        )
+        fake_full = {
+            "engine_version": "5.7", "data_version": "2.0", "generated_at": "2026-12-29 12:00",
+            "days_count": 80, "date_range": [dates[0], dates[-1]], "benchmark_total_ret": 0.0,
+            "current_regime": "bull", "current_regime_zh": "多頭", "config": self.cfg,
+            "strategies": [{
+                "id": "rs_leader_breakout", "name": "RS 強勢突破", "group": "RS強勢", "tag": "t",
+                "horizons": {"T+20": base_res},
+                "horizons_catastrophe_sl20": {"T+20": cat_res},
+                "horizons_catastrophe_sl20_filtered": {"T+20": cat_res},
+            }],
+        }
+        run_backtest.apply_fdr_correction(fake_full["strategies"])
+        idx_doc, det_map, _ = run_backtest.build_split_outputs(fake_full)
+        self.assertEqual(idx_doc["engine_version"], "5.7")
+        s_idx = idx_doc["strategies"][0]
+        self.assertIn("horizons_catastrophe_sl20", s_idx)
+        self.assertIn("horizons_catastrophe_sl20_filtered", s_idx)
+        self.assertIn("fdr_q", s_idx["horizons_catastrophe_sl20"]["T+20"])
+        self.assertNotIn("equity_curve", s_idx["horizons_catastrophe_sl20"]["T+20"])
+        self.assertIn("equity_curve", det_map["rs_leader_breakout"]["horizons_catastrophe_sl20"]["T+20"])
+
+    def test_v57_scorecard_api_backward_compat_with_catastrophe_sl20(self) -> None:
+        """v5.7: strategy_scorecard_api 100% 保留既有鍵名、體積 < 50KB，且可納入 catastrophe_sl20 作為零前視 best_verified。"""
+        import json
+
+        base_low = {
+            "total_ret_pct": 8.0, "cagr_pct": 3.0, "mdd_pct": -12.0, "sharpe": 0.4, "calmar": 0.25,
+            "win_rate_pct": 48.0, "trades": 40, "stat_grade": "noise", "fdr_q": 0.25,
+            "oos_check": {"oos_cagr": 1.0}, "suggested_max_pos_wan": 50.0,
+            "slippage_stress": {"positive_at_2x": True}, "regime_advice": "中性",
+            "post_close_lookahead": False, "ex_top5_stats": {"top5_pnl_share_pct": 40.0, "ex_top5_realized_pnl": 50000.0, "high_top5_reliance": False},
+        }
+        cat_best = {
+            **base_low,
+            "total_ret_pct": 95.0, "cagr_pct": 18.5, "mdd_pct": -16.0, "sharpe": 1.35, "calmar": 1.15,
+            "win_rate_pct": 52.0, "trades": 65, "stat_grade": "robust", "fdr_q": 0.01,
+            "oos_check": {"oos_cagr": 21.0},
+        }
+        called = []
+
+        def fake_runner(sid, sz_m, ex_m, av_b, h_i):
+            called.append((sid, sz_m, ex_m, av_b, h_i))
+            return {"total_ret_pct": 70.0, "cagr_pct": 15.2}
+
+        fake_full = {
+            "engine_version": "5.7", "data_version": "2.0", "generated_at": "2026-12-29 12:00",
+            "days_count": 1940, "date_range": ["2019-01-02", "2026-12-29"],
+            "benchmark_total_ret": 120.0, "current_regime": "bull", "current_regime_zh": "多頭",
+            "config": self.cfg,
+            "strategies": [{
+                "id": "rs_trust_combo", "name": "RS 85+ 投信連買共振", "group": "多因子波段", "tag": "t",
+                "limit_up_hindsight": False, "uses_post_close_data": True,
+                "horizons": {"T+5": base_low},
+                "horizons_catastrophe_sl20_filtered": {"T+60": cat_best},
+            }],
+        }
+        api_doc = run_backtest.build_strategy_scorecard_api(fake_full, exact_2x_runner=fake_runner)
+        self.assertEqual(api_doc["schema_version"], "5.7")
+        self.assertLess(len(json.dumps(api_doc, ensure_ascii=False).encode("utf-8")), 50_000)
+        for top_k in ("schema_version", "generated_at", "span_years", "benchmark_5y_pct", "benchmark_total_pct", "benchmark_total_ret", "strategy_count", "strategies"):
+            self.assertIn(top_k, api_doc)
+        st = api_doc["strategies"]["rs_trust_combo"]
+        for k in ("sharpe", "calmar", "fdr_q", "stat_grade", "oos_check", "suggested_max_pos_wan", "slippage_2x_positive", "regime_advice", "strict_baseline", "best_verified", "current_regime_fit"):
+            self.assertIn(k, st)
+        self.assertEqual(st["best_verified"]["mode"], "catastrophe_sl20")
+        self.assertEqual(st["best_verified"]["horizon"], "T+60")
+        self.assertEqual(st["best_verified"]["exact_2x_cagr"], 15.2)
+        self.assertEqual(called, [("rs_trust_combo", "whole_lot", "catastrophe_sl20", True, 60)])
 
 
 if __name__ == "__main__":
