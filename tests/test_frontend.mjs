@@ -132,18 +132,18 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (全站 v5.6：前後端、示範包與三支工作流程同步)
-test("version v5.6 is synchronized across frontend, demo bundle, backend scripts, and workflows", () => {
-  assert.match(indexHtml, /v5\.6/);
-  assert.match(appJs, /v5\.6/);
-  assert.match(demoJs, /engine_version:\s*"5\.6"/);
-  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.6"/);
-  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.6"/);
-  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.6"/);
-  assert.match(backfillHistoryPy, /ENGINE_VERSION\s*=\s*"5\.6"/);
-  assert.match(backfillYml, /v5\.6/);
-  assert.match(dailyLabYml, /v5\.6/);
-  assert.match(backfillBrokersYml, /v5\.6/);
+// 4. 版本同步檢查 (全站 v5.7：前後端、示範包與三支工作流程同步)
+test("version v5.7 is synchronized across frontend, demo bundle, backend scripts, and workflows", () => {
+  assert.match(indexHtml, /v5\.7/);
+  assert.match(appJs, /v5\.7/);
+  assert.match(demoJs, /engine_version:\s*"5\.7"/);
+  assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.7"/);
+  assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.7"/);
+  assert.match(fetchCorpActionsPy, /ENGINE_VERSION\s*=\s*"5\.7"/);
+  assert.match(backfillHistoryPy, /ENGINE_VERSION\s*=\s*"5\.7"/);
+  assert.match(backfillYml, /v5\.7/);
+  assert.match(dailyLabYml, /v5\.7/);
+  assert.match(backfillBrokersYml, /v5\.7/);
 });
 
 // 5. 成本滑桿不得在 input 事件重呼叫完整 renderDeep()（避免重建 Chart.js）
@@ -314,27 +314,36 @@ test("normalizeYearlyRow expands compact v4.4 tuple with yearly_benchmark", () =
   });
 });
 
-// 8. 離線 demo_bundle.js 完整性 (v5.6)
-test("demo_bundle.js matches v5.6 8-year 19-strategy schema with par_value_split_count, long-swing horizons, chip_squeeze_clean, 7-preset risk_sensitivity, compact_v51 sandbox, 19x19 correlation_matrix, and Track B tier_summary", () => {
+// 8. 離線 demo_bundle.js 完整性 (v5.7)
+test("demo_bundle.js matches v5.7 8-year 19-strategy schema with par_value_split_count, long-swing horizons, chip_squeeze_clean, catastrophe_sl20 buckets, 9-preset risk_sensitivity, compact_v51 sandbox, 19x19 correlation_matrix, and Track B tier_summary", () => {
   const win = loadDemoBundle();
   const a = win.DEMO_TRACK_A;
-  assert.equal(a.engine_version, "5.6");
+  assert.equal(a.engine_version, "5.7");
   assert.equal(a.span_years, 8.0);
   assert.equal(a.current_regime, "bear");
   assert.ok(a.corp_actions_meta && a.corp_actions_meta.par_value_split_count >= 25);
   assert.equal(a.strategies.length, 19);
   for (const h of ["T+1", "T+3", "T+5", "T+10", "T+20", "T+40", "T+60", "T+90"]) {
     assert.ok(a.strategies[0].horizons[h], `Missing ${h} in DEMO_TRACK_A`);
+    assert.ok(a.strategies[0].horizons_catastrophe_sl20[h], `Missing catastrophe_sl20 ${h} in DEMO_TRACK_A`);
   }
+  assert.ok(a.strategies[0].horizons_catastrophe_sl20_filtered["T+60"]);
+  assert.ok(a.strategies[0].horizons_catastrophe_sl20_10m["T+20"]);
+  assert.ok(a.strategies[0].horizons_catastrophe_sl20_10m_filtered["T+20"]);
+  assert.ok(a.strategies[0].horizons_catastrophe_sl20_research["T+20"]);
+  assert.ok(a.strategies[0].horizons_catastrophe_sl20_research_filtered["T+20"]);
   assert.ok(a.strategies[0].horizons["T+60"].ex_top5_stats, "Missing ex_top5_stats in DEMO_TRACK_A");
   assert.ok(Array.isArray(a.strategies[0].horizons["T+5"].yearly_stats) && a.strategies[0].horizons["T+5"].yearly_stats.length === 8);
   assert.ok(a.strategies[0].horizons_r7105["T+5"].recent_trades[0].legs.length === 2);
-  assert.equal(a.strategies[0].risk_sensitivity.length, 7);
+  assert.equal(a.strategies[0].risk_sensitivity.length, 9);
+  const rsKeys = a.strategies[0].risk_sensitivity.map((x) => x.key);
+  assert.ok(rsKeys.includes("catastrophe_sl15"));
+  assert.ok(rsKeys.includes("catastrophe_sl20"));
   assert.ok(typeof a.strategies[0].risk_sensitivity[0].exact_2x_cagr === "number");
   assert.ok(typeof a.strategies[0].risk_sensitivity[0].exact_2x_positive === "boolean");
   assert.ok("top5_pnl_share_pct" in a.strategies[0].risk_sensitivity[0]);
   assert.ok(typeof a.strategies[0].risk_sensitivity[0].high_top5_reliance === "boolean");
-  assert.equal(win.DEMO_SANDBOX.engine_version, "5.6");
+  assert.equal(win.DEMO_SANDBOX.engine_version, "5.7");
   assert.equal(win.DEMO_SANDBOX.schema, "compact_v51");
   assert.equal(win.DEMO_SANDBOX.strategy_ids.length, 19);
   assert.equal(win.DEMO_SANDBOX.date_regimes.length, win.DEMO_SANDBOX.dates.length);
@@ -367,7 +376,7 @@ test("demo_bundle.js matches v5.6 8-year 19-strategy schema with par_value_split
   assert.ok(a.portfolio && a.portfolio.correlation_matrix && a.portfolio.annual_vol);
   assert.equal(Object.keys(a.portfolio.correlation_matrix).length, 19);
   assert.ok(a.portfolio.dates.length >= 75, "DEMO_TRACK_A should have >=75 days for RP_rolling60");
-  assert.equal(win.DEMO_TRACK_B.engine_version, "5.6");
+  assert.equal(win.DEMO_TRACK_B.engine_version, "5.7");
   assert.ok(typeof win.DEMO_TRACK_B.brokers_no_etf[0].t5_win_rate === "number");
   assert.ok(win.DEMO_TRACK_B.brokers_no_etf.every((b) => b.broker_tier && b.broker_tier_zh));
   assert.ok(win.DEMO_TRACK_B.tier_summary && win.DEMO_TRACK_B.tier_summary.pure_daytrade && win.DEMO_TRACK_B.tier_summary.hq_hedging && win.DEMO_TRACK_B.tier_summary.swing_inst);
@@ -1098,13 +1107,71 @@ test("v5.6 renderBrokerTierPillsHtml and renderBrokerTierSummaryHtml render acce
 });
 
 test("v5.6 index.html wires brokerTierSummaryBox, brokerTierPills, and preserves v5.5 4-site ecosystem bar", () => {
-  assert.match(indexHtml, /<title>[\s\S]*v5\.6[\s\S]*<\/title>/);
+  assert.match(indexHtml, /<title>[\s\S]*v5\.7[\s\S]*<\/title>/);
   assert.match(indexHtml, /id="brokerTierSummaryBox"/);
   assert.match(indexHtml, /id="brokerTierPills"[^>]*role="group"[^>]*aria-label="VIP 分點三層分組篩選"/);
   assert.match(indexHtml, /純隔日沖 14 \/ 總公司避險單 5 \/ 波段外資主力 8/);
   assert.match(indexHtml, /id="ecosystemNav"/);
   assert.match(indexHtml, /id="marketPulseSlot"/);
   assert.match(indexHtml, /tw-fundamental-lab/);
+});
+
+// 16. v5.7 無 +15% 封頂＋寬幅災難停損（catastrophe_sl20 / catastrophe_sl15）
+test("v5.7 getStratHorizonRes resolves all 6 catastrophe_sl20 buckets and falls back safely on legacy data", () => {
+  const strat = {
+    id: "s_cat",
+    horizons: { "T+60": { total_ret_pct: 10.0 } },
+    horizons_catastrophe_sl20: { "T+60": { total_ret_pct: 42.0 } },
+    horizons_catastrophe_sl20_filtered: { "T+60": { total_ret_pct: 48.0 } },
+    horizons_catastrophe_sl20_10m: { "T+60": { total_ret_pct: 35.0 } },
+    horizons_catastrophe_sl20_10m_filtered: { "T+60": { total_ret_pct: 39.0 } },
+    horizons_catastrophe_sl20_research: { "T+60": { total_ret_pct: 51.0 } },
+    horizons_catastrophe_sl20_research_filtered: { "T+60": { total_ret_pct: 56.0 } },
+  };
+  assert.equal(api.getStratHorizonRes(strat, "T+60", { sizingMode: "whole_lot", exitMode: "catastrophe_sl20", useRegimeFilter: false }).total_ret_pct, 42.0);
+  assert.equal(api.getStratHorizonRes(strat, "T+60", { sizingMode: "whole_lot", exitMode: "catastrophe_sl20", useRegimeFilter: true }).total_ret_pct, 48.0);
+  assert.equal(api.getStratHorizonRes(strat, "T+60", { sizingMode: "whole_lot_10m", exitMode: "catastrophe_sl20", useRegimeFilter: false }).total_ret_pct, 35.0);
+  assert.equal(api.getStratHorizonRes(strat, "T+60", { sizingMode: "whole_lot_10m", exitMode: "catastrophe_sl20", useRegimeFilter: true }).total_ret_pct, 39.0);
+  assert.equal(api.getStratHorizonRes(strat, "T+60", { sizingMode: "research_equal", exitMode: "catastrophe_sl20", useRegimeFilter: false }).total_ret_pct, 51.0);
+  assert.equal(api.getStratHorizonRes(strat, "T+60", { sizingMode: "research_equal", exitMode: "catastrophe_sl20", useRegimeFilter: true }).total_ret_pct, 56.0);
+
+  // Legacy strategy without catastrophe_sl20 buckets falls back gracefully to fixed
+  const legacy = { id: "s_old", horizons: { "T+60": { total_ret_pct: 12.5 } } };
+  assert.equal(api.getStratHorizonRes(legacy, "T+60", { sizingMode: "whole_lot", exitMode: "catastrophe_sl20", useRegimeFilter: false }).total_ret_pct, 12.5);
+});
+
+test("v5.7 renderExitPillsHtml renders accessible 4-mode toggle with catastrophe_sl20 recommendation and preserves index.html wiring", () => {
+  const htmlCat = api.renderExitPillsHtml("catastrophe_sl20");
+  assert.match(htmlCat, /data-emode="fixed"[^>]*aria-pressed="false"/);
+  assert.match(htmlCat, /data-emode="trailing"[^>]*aria-pressed="false"/);
+  assert.match(htmlCat, /data-emode="catastrophe_sl20"[^>]*aria-pressed="true"/);
+  assert.match(htmlCat, /data-emode="r7105"[^>]*aria-pressed="false"/);
+  assert.match(htmlCat, /🛡️ 寬停損無封頂 \(-20%\)/);
+  assert.match(htmlCat, /8 年實證推薦：解除 \+15% 封頂、保留右尾主升飆股/);
+
+  assert.match(indexHtml, /id="globalExitPills"[^>]*role="group"[^>]*aria-label="出場模式切換"/);
+  assert.match(indexHtml, /id="deepExitPills"[^>]*role="group"[^>]*aria-label="出場模式切換"/);
+  assert.match(indexHtml, /id="riskSensitivityBox"[^>]*tabindex="0"[^>]*role="region"/);
+  assert.match(appJs, /8 年實證推薦：/);
+  assert.match(indexHtml, /四站生態/);
+});
+
+test("v5.7 renderRiskSensitivityHtml renders catastrophe_sl15 and catastrophe_sl20 alongside fixed_sl7 with sticky column and XSS escaping", () => {
+  const rows = [
+    { key: "fixed_sl7", label: "固定停損 -7% / 停利 +15%", cagr: 5.1, mdd: -16.4, sharpe: 0.35, win_rate: 51.0, stop_rate: 48.0, trades: 120, exact_2x_cagr: 3.1, exact_2x_positive: true, top5_pnl_share_pct: 45.0, high_top5_reliance: false },
+    { key: "catastrophe_sl15", label: "🛡️ 時間出場＋寬停損 -15%（無 +15% 封頂）", cagr: 18.4, mdd: -22.1, sharpe: 1.12, win_rate: 46.5, stop_rate: 22.0, trades: 92, exact_2x_cagr: 16.5, exact_2x_positive: true, top5_pnl_share_pct: 58.0, high_top5_reliance: false },
+    { key: "catastrophe_sl20", label: `🛡️ 時間出場＋寬停損 -20% <script>alert(1)</script>`, cagr: 23.6, mdd: -24.5, sharpe: 1.38, win_rate: 48.2, stop_rate: 14.2, trades: 86, exact_2x_cagr: 21.8, exact_2x_positive: true, top5_pnl_share_pct: 61.5, high_top5_reliance: false },
+  ];
+  const html = api.renderRiskSensitivityHtml(rows);
+  assert.match(html, /固定停損 -7% \/ 停利 \+15%/);
+  assert.match(html, /寬停損 -15%/);
+  assert.match(html, /寬停損 -20%/);
+  assert.match(html, /sticky left-0/);
+  assert.match(html, /最高夏普/);
+  assert.match(html, /text-sky-700/);
+  assert.equal(html.includes("<script>"), false, "risk_sensitivity label must be escaped");
+  assert.match(html, /&lt;script&gt;/);
+  assert.match(api.renderRiskSensitivityHtml([]), /9 組 T\+60 長波段風控/);
 });
 
 async function runAsyncTests() {

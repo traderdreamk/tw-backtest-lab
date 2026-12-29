@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-軌道 B（v5.6 VIP 分點 14/5/8 精細切割＋tier_summary＋產業歸因＋主站 v7.8 季財報 6 欄）：
+軌道 B（v5.7 VIP 分點 14/5/8 精細切割＋tier_summary＋產業歸因＋主站 v7.8 季財報 6 欄）：
   1. 唯讀同步主站壓縮冷備份與每週集保（TDCC），保留主站進階個股欄位與大盤衍生品環境，舊檔缺欄優雅降級為 None。
   2. 對齊 tw-macro-pulse v2.0 實證，為全部 27 家 VIP 分點（維持原有鍵名 100% 不變）新增向下相容欄位：
      - broker_tier：pure_daytrade（14 家純隔日沖）／hq_hedging（5 家總公司避險單）／swing_inst（8 家波段外資主力）
@@ -23,7 +23,7 @@ from typing import Any
 
 import requests
 
-ENGINE_VERSION = "5.6"
+ENGINE_VERSION = "5.7"
 DATA_VERSION = "2.0"
 
 TZ_TW = timezone(timedelta(hours=8))
@@ -99,7 +99,7 @@ def classify_broker_tier(name: str, role: str = "") -> tuple[str, str]:
 
 
 HEADERS = {
-    "User-Agent": "tw-backtest-lab/5.6 (read-only archive sync)",
+    "User-Agent": "tw-backtest-lab/5.7 (read-only archive sync)",
     "Accept": "application/json, */*",
 }
 
@@ -1307,7 +1307,7 @@ def _derive_broker_style_tag(role: str, grade_code: str, grade_label: str) -> st
 
 
 def build_broker_dna_api(report: dict[str, Any]) -> dict[str, Any]:
-    """v5.6 產出輕量唯讀 API（data/api/broker_dna_api.json，< 50 KB）供姊妹主站直接讀取（100% 向下相容）。"""
+    """v5.7 產出輕量唯讀 API（data/api/broker_dna_api.json，< 50 KB）供姊妹主站直接讀取（100% 向下相容）。"""
     brokers_list = report.get("brokers_no_etf") or []
     tier_summary = report.get("tier_summary") or summarize_broker_tiers(brokers_list)
     brokers_map: dict[str, dict[str, Any]] = {}
