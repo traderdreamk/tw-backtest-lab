@@ -140,3 +140,8 @@
   - **回測引擎升級（`scripts/run_backtest.py`）**：新增 `catastrophe_sl20`（`-20%` 災難停損、`take_profit_pct=None`）與 `catastrophe_sl15`（`-15%` 災難停損、`take_profit_pct=None`），維持 `adj_entry_px` 還原、一字漲停跳過與一字跌停延後出場；頂層新增 `catastrophe_sl20` 6 桶（全站擴充為 19 策略 × 24 桶 × 8 持有期＝**3,648 組合**）；`risk_sensitivity` 擴充至 **9 組**出場變體與風控對照（新增 `catastrophe_sl15` 與 `catastrophe_sl20` 並列精確 `2×` 滑價重跑與前 5 股集中度）；`strategy_scorecard_api.json` 與 `broker_dna_api.json` 維持 `< 50 KB` 並 100% 保留既有鍵名。
   - **前端看板升級（`index.html`、`assets/app.js`、`assets/demo_bundle.js`）**：排行總表與深檢頁出場模式切換器新增 `🛡️ 寬停損無封頂 (-20%)`（8 年實證推薦說明條、原生 `<button>`＋`aria-pressed` 與手機換行防溢位）；深檢頁出場變體對照表並列呈現 9 組變體（首欄 sticky、含 `catastrophe_sl15` 與 `catastrophe_sl20` 高亮）；版本全面同步至 `v5.7`。
   - **自動化測試擴充至 Python 85 項 ＋ 前端 60 項全數通過**。
+- **v5.8（2026-12-31）**：**雙場景「📑 量化研究備忘錄」Prompt ＋ 同步主站 v8.0 Quiet Luxury 靜奢深淺雙主題（純前端升級）**
+  - **永久經典介面備份**：改版前已建立並推送 Git 標籤 `v5.7-classic-ui-backup`；如需還原經典介面可執行 `git checkout v5.7-classic-ui-backup -- index.html assets/app.js`。後端 `scripts/*.py`、`data/` 與排程維持 v5.7 **零修改**。
+  - **雙按鈕「量化研究備忘錄」一鍵複製（`index.html`、`assets/app.js`）**：策略深檢頁新增 `#copyStrategyMemoBtn`（純函式 `buildStrategyMemoPrompt`：注入 8 年硬數據、`T+1..T+90`、IS/OOS、`ex_top5`、BH-FDR、逐年報酬、9 組變體、`RP60` 健康度；6 大章節＋3 圖表＋跨 AI 自適應單檔 HTML／PDF 成檔協議）；軌道 B 新增 `#copyBrokerMemoBtn`（純函式 `buildBrokerDnaMemoPrompt`：注入累積天數、14/5/8 三軌摘要、反手率 Top 8、Alpha Top 8；5 大章節＋2 圖表＋跨 AI 成檔協議）；皆具缺欄 `N/A` 容錯、剪貼簿 fallback、焦點復原與 `popover="manual"` 無障礙 Toast。
+  - **Quiet Luxury 靜奢雙主題（同步主站 `v8.0`）**：`<head>` 以 `preconnect` 載入 `Inter`、`Noto Sans TC`、`JetBrains Mono`，寫入完全一致之淺色 `:root`（`#F6F5F1`）與暗色 `html.dark`（`#090A0D`）CSS 變數，移除藍紫 `slate-950/900` 底色與厚重漸層，全面收斂為 `10px～12px` 微圓角、1px 細實線、`tabular-nums` 等寬數字，並對齊 Chart.js 三圖表色票（`getQlChartColors()`）。
+  - **自動化測試擴充至 Python 85 項 ＋ 前端 65 項全數通過**。
