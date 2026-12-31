@@ -1,4 +1,4 @@
-/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.7 無 +15% 封頂＋寬幅災難停損 catastrophe_sl20 / catastrophe_sl15) */
+/* 台股籌碼與分點回測實驗室 — 前端主程式 (v5.8 量化研究備忘錄 Prompt＋Quiet Luxury 靜奢深淺雙主題) */
 (function () {
   "use strict";
 
@@ -155,6 +155,29 @@
     document.getElementById("themeToggle")?.addEventListener("click", () => {
       applyTheme(document.documentElement.classList.contains("dark") ? "light" : "dark");
     });
+  }
+
+  function getQlChartColors() {
+    const isDark = document.documentElement.classList.contains("dark");
+    return isDark
+      ? {
+        bg: "#111318",
+        grid: "rgba(148, 153, 166, 0.14)",
+        text: "#9499A6",
+        up: "#F87171",
+        down: "#4ADE80",
+        downFill: "rgba(74, 222, 128, 0.12)",
+        bench: "#C8C3B8",
+      }
+      : {
+        bg: "#FFFFFF",
+        grid: "rgba(111, 109, 102, 0.14)",
+        text: "#6F6D66",
+        up: "#B91C1C",
+        down: "#15803D",
+        downFill: "rgba(21, 128, 61, 0.10)",
+        bench: "#6F6D66",
+      };
   }
 
   /* ---------------- 載入資料（v4.4 輕量首頁索引＋按需懶載入＋快取） ---------------- */
@@ -1253,9 +1276,9 @@
   function renderScatterChart() {
     const canvas = document.getElementById("scatterChart");
     if (!canvas || typeof Chart === "undefined" || !state.trackA?.strategies) return;
-    const isDark = document.documentElement.classList.contains("dark");
-    const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(100, 116, 139, 0.12)";
-    const textColor = isDark ? "#94a3b8" : "#475569";
+    const ql = getQlChartColors();
+    const gridColor = ql.grid;
+    const textColor = ql.text;
 
     const pts = state.trackA.strategies
       .filter((s) => state.rankGroupFilter === "全部" || (s.group || "籌碼波段") === state.rankGroupFilter)
@@ -1276,7 +1299,7 @@
         datasets: [{
           label: `策略 (${state.rankHorizon})`,
           data: pts,
-          backgroundColor: pts.map((p) => p.y >= 0 ? "#ef4444" : "#10b981"),
+          backgroundColor: pts.map((p) => p.y >= 0 ? ql.up : ql.down),
           pointRadius: 7, pointHoverRadius: 9,
         }],
       },
@@ -2044,9 +2067,9 @@
     const benchData = isCompact ? sharedBench.slice(0, curve.length) : curve.map((p) => p.bench_pct ?? null);
     const ddData = isCompact ? curve.map((p) => p[1]) : curve.map((p) => p.dd_pct);
 
-    const isDark = document.documentElement.classList.contains("dark");
-    const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(100, 116, 139, 0.12)";
-    const textColor = isDark ? "#94a3b8" : "#475569";
+    const ql = getQlChartColors();
+    const gridColor = ql.grid;
+    const textColor = ql.text;
 
     if (state.equityChart) state.equityChart.destroy();
     state.equityChart = new Chart(canvas.getContext("2d"), {
@@ -2054,9 +2077,9 @@
       data: {
         labels,
         datasets: [
-          { label: "策略淨報酬 (%)", data: retData, borderColor: "#ef4444", borderWidth: 2, pointRadius: 0, tension: 0.2, fill: false },
-          { label: "全市場等權重基準 (%)", data: benchData, borderColor: "#38bdf8", borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false },
-          { label: "回撤 MDD (%)", data: ddData, borderColor: "#10b981", backgroundColor: "rgba(16, 185, 129, 0.18)", borderWidth: 1.2, pointRadius: 0, tension: 0.2, fill: true },
+          { label: "策略淨報酬 (%)", data: retData, borderColor: ql.up, borderWidth: 2, pointRadius: 0, tension: 0.2, fill: false },
+          { label: "全市場等權重基準 (%)", data: benchData, borderColor: ql.bench, borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false },
+          { label: "回撤 MDD (%)", data: ddData, borderColor: ql.down, backgroundColor: ql.downFill, borderWidth: 1.2, pointRadius: 0, tension: 0.2, fill: true },
         ],
       },
       options: {
@@ -2461,17 +2484,17 @@
 
     const canvas = document.getElementById("portChart");
     if (canvas && typeof Chart !== "undefined") {
-      const isDark = document.documentElement.classList.contains("dark");
-      const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(100, 116, 139, 0.12)";
-      const textColor = isDark ? "#94a3b8" : "#475569";
+      const ql = getQlChartColors();
+      const gridColor = ql.grid;
+      const textColor = ql.text;
       if (state.portChart) state.portChart.destroy();
       state.portChart = new Chart(canvas.getContext("2d"), {
         type: "line",
         data: {
           labels: p.dates,
           datasets: [
-            { label: "混搭組合 (%)", data: stats.portCurve, borderColor: "#ef4444", borderWidth: 2.2, pointRadius: 0, tension: 0.2 },
-            { label: "全市場等權重基準 (%)", data: stats.benchCurve, borderColor: "#38bdf8", borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2 },
+            { label: "混搭組合 (%)", data: stats.portCurve, borderColor: ql.up, borderWidth: 2.2, pointRadius: 0, tension: 0.2 },
+            { label: "全市場等權重基準 (%)", data: stats.benchCurve, borderColor: ql.bench, borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2 },
           ],
         },
         options: {
@@ -3551,12 +3574,411 @@
       renderCobuyAndEvents();
     });
 
+    document.getElementById("copyStrategyMemoBtn")?.addEventListener("click", async (e) => {
+      const strat = getCurrentStrategy();
+      if (!strat) {
+        showToast("尚未載入策略資料，請稍後再試", true);
+        return;
+      }
+      const detObj = state.detailCache?.get(strat.id) || null;
+      const promptText = buildStrategyMemoPrompt(strat, {
+        exitMode: state.exitMode,
+        sizingMode: state.sizingMode,
+        useRegimeFilter: state.useRegimeFilter,
+        selectedHorizon: state.selectedHorizon,
+        spanYears: state.trackA?.span_years,
+        dateRange: state.trackA?.date_range,
+        daysCount: state.trackA?.days_count,
+        currentRegimeZh: state.trackA?.current_regime_zh,
+        benchmarkTotalRet: state.trackA?.benchmark_total_ret,
+        yearlyBenchmark: state.trackA?.yearly_benchmark,
+        portfolioData: state.portfolioData || state.trackA?.portfolio,
+        detailObj: detObj,
+      });
+      await copyTextToClipboard(promptText, e.currentTarget, `已複製「${strat.name}」策略體檢備忘錄 Prompt（${promptText.length.toLocaleString()} 字）`);
+    });
+
+    document.getElementById("copyBrokerMemoBtn")?.addEventListener("click", async (e) => {
+      if (!state.trackB) {
+        showToast("尚未載入軌道 B 分點資料，請稍後再試", true);
+        return;
+      }
+      const promptText = buildBrokerDnaMemoPrompt(state.trackB);
+      await copyTextToClipboard(promptText, e.currentTarget, `已複製 27 VIP 分點 DNA 體檢報告 Prompt（${promptText.length.toLocaleString()} 字）`);
+    });
+
+    const toastEl = document.getElementById("toastRegion");
+    toastEl?.addEventListener("focusin", () => {
+      clearTimeout(_toastTimer);
+    });
+    toastEl?.addEventListener("focusout", () => {
+      if (toastEl.matches?.(":popover-open") || toastEl.classList.contains("ql-toast-open")) {
+        clearTimeout(_toastTimer);
+        _toastTimer = setTimeout(hideToast, 2500);
+      }
+    });
+    document.getElementById("toastCloseBtn")?.addEventListener("click", () => {
+      hideToast(true);
+    });
+
     setTab("rank");
     initData().finally(() => {
       loadMarketPulseInBackground();
       loadFundamentalInBackground();
     });
   });
+
+  /* ---------------- v5.8 量化研究備忘錄 Prompt 生成器 ＋ 可近性剪貼簿／Toast ---------------- */
+  let _toastTimer = null;
+  let _toastTriggerEl = null;
+
+  function hideToast(restoreFocus = false) {
+    clearTimeout(_toastTimer);
+    const toast = document.getElementById("toastRegion");
+    if (!toast) return;
+    if (typeof toast.hidePopover === "function") {
+      try { toast.hidePopover(); } catch (_e) { /* already closed */ }
+    }
+    toast.classList.remove("ql-toast-open");
+    if (restoreFocus && _toastTriggerEl && typeof _toastTriggerEl.focus === "function") {
+      try { _toastTriggerEl.focus({ preventScroll: true }); } catch (_e) {}
+    }
+  }
+
+  function showToast(message, isError = false, triggerEl = null) {
+    const toast = document.getElementById("toastRegion");
+    const content = document.getElementById("toastContent");
+    if (!toast || !content) return;
+    clearTimeout(_toastTimer);
+    _toastTriggerEl = triggerEl || document.activeElement || null;
+    toast.setAttribute("data-error", isError ? "true" : "false");
+    content.textContent = String(message || "");
+    if (typeof toast.showPopover === "function") {
+      try {
+        if (!toast.matches?.(":popover-open")) toast.showPopover();
+      } catch (_e) {
+        toast.classList.add("ql-toast-open");
+      }
+    } else {
+      toast.classList.add("ql-toast-open");
+    }
+    _toastTimer = setTimeout(() => {
+      const focusedInside = toast.contains?.(document.activeElement);
+      if (!focusedInside) hideToast(false);
+    }, isError ? 5000 : 3500);
+  }
+
+  function legacyCopyText(text) {
+    const prevFocus = document.activeElement;
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none;";
+    document.body.appendChild(field);
+    field.select();
+    let ok = false;
+    try {
+      ok = Boolean(document.execCommand && document.execCommand("copy"));
+    } catch (_e) {
+      ok = false;
+    } finally {
+      field.remove();
+      try { prevFocus?.focus?.({ preventScroll: true }); } catch (_e) {}
+    }
+    return ok;
+  }
+
+  async function copyTextToClipboard(text, triggerEl = null, successMsg = "已複製至剪貼簿") {
+    const prevFocus = triggerEl || document.activeElement;
+    let ok = false;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } else {
+        ok = legacyCopyText(text);
+      }
+    } catch (_e) {
+      ok = legacyCopyText(text);
+    }
+    try { prevFocus?.focus?.({ preventScroll: true }); } catch (_e) {}
+    if (ok) showToast(successMsg, false, prevFocus);
+    else showToast("複製失敗，請確認瀏覽器剪貼簿權限後重試", true, prevFocus);
+    return ok;
+  }
+
+  function _memoNum(v, digits = 2, suffix = "") {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "N/A";
+    return `${v.toFixed(digits)}${suffix}`;
+  }
+
+  function _memoSignedPct(v, digits = 2) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "N/A";
+    return `${v > 0 ? "+" : ""}${v.toFixed(digits)}%`;
+  }
+
+  const QUANT_MEMO_DELIVERY_PROTOCOL = `## 跨 AI 環境自適應交付協議（請自動判斷你的執行環境）
+1. **情境 A（支援即時預覽 Artifact / Canvas，如 Claude Artifacts、Gemini Canvas）**：
+   - 請直接產出一份**單檔自包含 HTML**（Quiet Luxury 靜奢設計：淺色米白紙感背景 \`#F6F5F1\`、卡片 \`#FFFFFF\`、細框線 \`#E6E4DD\`、墨黑主字 \`#141518\`、次字 \`#6F6D66\`；支援切換暗色 \`#090A0D\` / \`#111318\`；嚴守台股**紅漲綠跌** \`#B91C1C\` / \`#15803D\` 與等寬對齊數字 \`tabular-nums\`）。
+   - 內嵌原生 SVG 或 Chart.js CDN 圖表（含互動 Tooltip），並提供「列印／存為 PDF（\`window.print()\`）」按鈕與 \`@media print\` 排版最佳化。
+2. **情境 B（ChatGPT / 可輸出檔案但無即時畫布）**：
+   - 請將上述單檔 Quiet Luxury HTML 打包提供下載連結（或在回覆中提供完整可另存為 \`.html\` 的單一程式碼區塊，免安裝任何依賴即可開啟與另存 PDF）。
+3. **情境 C（純文字對話環境）**：
+   - 以結構清晰的 Markdown 表格輸出所有章節與重點數字，並附上 ASCII 趨勢對比與關鍵結論摘要，避免遺漏任何風險揭露。`;
+
+  function _computeRecentRp60Summary(portfolioData, sid) {
+    if (!portfolioData || !sid) return null;
+    const series = portfolioData.daily_returns?.[sid];
+    if (!Array.isArray(series) || series.length < 20) return null;
+    const tail = series.slice(-60).map((x) => Number(x)).filter((x) => Number.isFinite(x));
+    if (tail.length < 20) return null;
+    let eq = 1.0;
+    let peak = 1.0;
+    let mdd = 0.0;
+    for (const r of tail) {
+      eq *= (1 + r / 100);
+      if (eq > peak) peak = eq;
+      const dd = (eq / peak - 1) * 100;
+      if (dd < mdd) mdd = dd;
+    }
+    const mean = tail.reduce((a, b) => a + b, 0) / tail.length;
+    const variance = tail.reduce((a, b) => a + (b - mean) ** 2, 0) / tail.length;
+    const sd = Math.sqrt(variance);
+    const annRet = (eq ** (252 / tail.length) - 1) * 100;
+    const annVol = sd * Math.sqrt(252);
+    const sharpe = annVol > 0 ? (annRet - 1.5) / annVol : null;
+    return {
+      days: tail.length,
+      cumRetPct: +((eq - 1) * 100).toFixed(2),
+      annRetPct: +annRet.toFixed(2),
+      annVolPct: +annVol.toFixed(2),
+      mddPct: +mdd.toFixed(2),
+      sharpe: sharpe !== null && Number.isFinite(sharpe) ? +sharpe.toFixed(2) : null,
+    };
+  }
+
+  function buildStrategyMemoPrompt(strategyData, context = {}) {
+    const s = strategyData && typeof strategyData === "object" ? strategyData : null;
+    const ctx = context && typeof context === "object" ? context : {};
+    const det = (ctx.detailObj && typeof ctx.detailObj === "object") ? ctx.detailObj : s;
+    const exitMode = ctx.exitMode || "catastrophe_sl20";
+    const sizingMode = ctx.sizingMode || "whole_lot";
+    const useRegimeFilter = Boolean(ctx.useRegimeFilter);
+    const selectedH = ctx.selectedHorizon || "T+60";
+
+    const exitLabelMap = {
+      catastrophe_sl20: "🛡️ 寬停損無封頂 (-20% 災難停損＋到期出場)",
+      fixed: "固定停損利 (-7% / +15%)",
+      trailing: "移動停利 (-10% / 初始 -8%)",
+      r7105: "🔥 7-10-5 發動日模式（固定本金單利）",
+      pure_time: "純時間持有（無封頂）",
+    };
+    const sizingLabelMap = {
+      whole_lot: "100 萬整張（嚴格整張、最多 5 檔）",
+      whole_lot_10m: "1,000 萬整張（單筆 ≤ 3% 日成交額上限）",
+      research_equal: "零股等額研究（1 元低消、5,000 元門檻）",
+    };
+
+    const name = s?.name || "N/A";
+    const id = s?.id || "N/A";
+    const group = s?.group || "N/A";
+    const tag = s?.tag || "N/A";
+    const desc = s?.desc || "N/A";
+    const spanStr = typeof ctx.spanYears === "number" ? `${ctx.spanYears.toFixed(1)} 年` : "N/A";
+    const rangeStr = Array.isArray(ctx.dateRange) && ctx.dateRange.length === 2 ? `${ctx.dateRange[0]} ～ ${ctx.dateRange[1]}` : "N/A";
+    const daysStr = typeof ctx.daysCount === "number" ? `${ctx.daysCount} 交易日` : "N/A";
+    const regimeZh = ctx.currentRegimeZh || "N/A";
+    const benchStr = _memoSignedPct(ctx.benchmarkTotalRet);
+
+    const bucketOpts = { exitMode, sizingMode, useRegimeFilter, detailObj: det };
+    const horizonRows = HORIZON_LIST.map((hk) => {
+      const r = s ? getStratHorizonRes(s, hk, bucketOpts) : null;
+      if (!r) return `| ${hk} | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |`;
+      const sh = typeof r.sharpe === "number" ? r.sharpe : r.sharpe_est;
+      const cal = typeof r.calmar === "number" ? r.calmar : r.calmar_ratio;
+      const oosCagr = r.oos_check?.oos_cagr ?? r.oos_cagr;
+      return `| ${hk} | ${_memoSignedPct(r.total_ret_pct)} | ${_memoSignedPct(r.cagr_pct)} | ${_memoNum(r.mdd_pct, 2, "%")} | ${_memoNum(sh, 2)} | ${_memoNum(cal, 2)} | ${_memoNum(r.win_rate_pct, 1, "%")} | ${r.trades ?? "N/A"} | ${typeof r.fdr_q === "number" ? r.fdr_q.toFixed(4) : "N/A"} | ${r.stat_grade || "N/A"} / OOS ${_memoSignedPct(oosCagr)} |`;
+    }).join("\n");
+
+    const cur = s ? getStratHorizonRes(s, selectedH, bucketOpts) : null;
+    const oos = cur?.oos_check || null;
+    const ex5 = cur?.ex_top5_stats || null;
+    const cap = cur?.capacity_est || null;
+    const slip = cur?.slippage_stress || null;
+
+    const top5StocksStr = Array.isArray(ex5?.top5_stocks) && ex5.top5_stocks.length
+      ? ex5.top5_stocks.map((st) => Array.isArray(st) ? `${st[0]} ${st[1]}(${Number(st[2]).toLocaleString()}元)` : `${st.code || ""} ${st.name || ""}`).join("、")
+      : "N/A";
+
+    const yearlyList = Array.isArray(cur?.yearly_stats) ? cur.yearly_stats : [];
+    const yearlyRows = yearlyList.length
+      ? yearlyList.map((raw) => {
+        const y = normalizeYearlyRow(raw, ctx.yearlyBenchmark);
+        const ex = (typeof y.ret_pct === "number" && typeof y.bench_ret_pct === "number")
+          ? _memoSignedPct(y.ret_pct - y.bench_ret_pct)
+          : "N/A";
+        return `| ${y.year ?? "N/A"} | ${_memoSignedPct(y.ret_pct)} | ${_memoSignedPct(y.bench_ret_pct)} | ${ex} | ${_memoNum(y.mdd_pct, 2, "%")} | ${y.trades ?? "N/A"} | ${_memoNum(y.win_rate_pct, 1, "%")} |`;
+      }).join("\n")
+      : "| N/A | N/A | N/A | N/A | N/A | N/A | N/A |";
+
+    const rsList = Array.isArray(det?.risk_sensitivity)
+      ? det.risk_sensitivity
+      : (Array.isArray(s?.risk_sensitivity) ? s.risk_sensitivity : []);
+    const rsRows = rsList.length
+      ? rsList.map((r) => `| ${r.label || r.key || "N/A"} | ${_memoSignedPct(r.cagr)} | ${_memoSignedPct(r.exact_2x_cagr)} | ${_memoNum(r.mdd, 2, "%")} | ${_memoNum(r.sharpe, 2)} | ${_memoNum(r.win_rate, 1, "%")} | ${_memoNum(r.stop_rate, 1, "%")} | ${r.trades ?? "N/A"} | ${_memoNum(r.top5_pnl_share_pct, 1, "%")} |`).join("\n")
+      : "| N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |";
+
+    const rp60 = _computeRecentRp60Summary(ctx.portfolioData, s?.id);
+    const rp60Block = rp60
+      ? `近 ${rp60.days} 交易日累計報酬 ${_memoSignedPct(rp60.cumRetPct)}｜年化 ${_memoSignedPct(rp60.annRetPct)}｜年化波動 ${_memoNum(rp60.annVolPct, 2, "%")}｜區間 MDD ${_memoNum(rp60.mddPct, 2, "%")}｜Sharpe ${_memoNum(rp60.sharpe, 2)}`
+      : "N/A（尚未載入 portfolio.json 日報酬序列或交易日不足 20 日）";
+
+    const biasNotes = [];
+    if (s?.limit_up_hindsight) biasNotes.push("含收盤鎖漲停後見之明偏差（limit_up_hindsight=true）");
+    if (exitMode === "r7105" && (cur?.post_close_lookahead || s?.uses_post_close_data)) {
+      biasNotes.push("7-10-5 模式於 T 日收盤進場使用盤後 15:00+ 公布資料，屬含盤後籌碼前視之理論上限");
+    }
+    const biasLine = biasNotes.length ? biasNotes.join("；") : "無額外前視標記（仍須留意台股現存股倖存者偏差與日 K 撮合限制）";
+
+    return `# 角色設定與任務
+你現在是一位在頂級台股自營部任職 15 年的**機構量化研究員兼風控審計師**。
+請根據下方來自《台股籌碼與分點回測實驗室 v5.8》的真實歷史硬數據，為策略 **「${name}」（\`${id}\`）** 撰寫一份冷靜、客觀、不留情面的 **《策略自營體檢備忘錄》**。
+嚴禁腦補或編造下方未提供的數字；任何標記為 \`N/A\` 的欄位請如實揭露資料缺口。
+
+## 一、策略與測試環境總覽
+- **策略名稱／代號**：${name}（\`${id}\`）
+- **類型／標籤**：${group}｜${tag}
+- **條件說明**：${desc}
+- **目前口徑**：${exitLabelMap[exitMode] || exitMode}｜${sizingLabelMap[sizingMode] || sizingMode}｜空頭／急殺空手濾網：${useRegimeFilter ? "開啟" : "關閉"}｜焦點持有期：${selectedH}
+- **歷史跨度**：${spanStr}（${rangeStr}，共 ${daysStr}）
+- **大盤基準總報酬**：${benchStr}｜**最新大盤狀態機**：${regimeZh}
+- **偏差與前視揭露**：${biasLine}
+
+## 二、全持有期高原數據（T+1 ～ T+90）
+| 持有期 | 累計淨報酬 | 年化 CAGR | MDD | Sharpe | Calmar | 勝率 | 筆數 | BH-FDR q | 統計等級 / OOS 年化 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+${horizonRows}
+
+## 三、焦點持有期（${selectedH}）深度審計硬數據
+- **樣本內外切分（IS ≤ 2024 / OOS ≥ 2025）**：IS 年化 ${_memoSignedPct(oos?.is_cagr)}（勝率 ${_memoNum(oos?.is_win_rate, 1, "%")}，${oos?.is_trades ?? "N/A"} 筆） vs OOS 年化 ${_memoSignedPct(oos?.oos_cagr)}（勝率 ${_memoNum(oos?.oos_win_rate, 1, "%")}，${oos?.oos_trades ?? "N/A"} 筆）｜衰退比 ${_memoNum(oos?.oos_decay_ratio, 2)}
+- **前 5 股集中度（ex_top5）**：Top 5 獲利占比 ${_memoNum(ex5?.top5_pnl_share_pct, 1, "%")}｜剔除前 5 股後已實現損益 ${typeof ex5?.ex_top5_realized_pnl === "number" ? `${ex5.ex_top5_realized_pnl.toLocaleString()} 元` : "N/A"}（${_memoSignedPct(ex5?.ex_top5_realized_pnl_pct)}）｜高度仰賴少數飆股：${ex5?.high_top5_reliance === true ? "是（⚠️）" : (ex5?.high_top5_reliance === false ? "否" : "N/A")}
+- **前 5 大貢獻個股**：${top5StocksStr}
+- **資金胃納量估算**：單筆建議上限 ${typeof cap?.suggested_max_pos_wan === "number" ? `${cap.suggested_max_pos_wan} 萬元` : (typeof cur?.suggested_max_pos_wan === "number" ? `${cur.suggested_max_pos_wan} 萬元` : "N/A")}｜2× 滑價壓力測試是否存活：${slip?.positive_at_2x === true ? "是" : (slip?.positive_at_2x === false ? "否" : "N/A")}
+- **近期 RP60 滾動健康度（最新 60 日表現）**：${rp60Block}
+
+## 四、2019–2026 逐年多空成績單（${selectedH}）
+| 年份 | 策略報酬 | 大盤基準 | 超額報酬 | 年度 MDD | 筆數 | 勝率 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+${yearlyRows}
+
+## 五、T+60 長波段 9 組出場變體風控敏感度對照表（100 萬整張・空頭空手・T+1 開）
+| 出場變體 | CAGR | 精確 2× CAGR | MDD | Sharpe | 勝率 | 停損率 | 筆數 | Top5 占比 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+${rsRows}
+
+## 必備報告架構（6 大章節，繁體中文台灣用語）
+1. **策略真實性與過擬合鑑定**（結合 BH-FDR \`q\` 值、IS/OOS 衰退比、\`ex_top5\` 與 Top 5 集中度判斷是真 Alpha 還是少數飆股倖存假象）
+2. **參數高原與出場變體診斷**（對比 \`T+1..T+90\` 高原形狀，以及 9 組變體中 \`catastrophe_sl20\`／\`catastrophe_sl15\` 與 \`fixed -7%/+15%\` 的右尾損益差異）
+3. **分年度與熊市耐壓表現**（拆解 2020 疫情、2022 升息空頭與 2023–2026 多頭輪動各年度超額報酬與回撤表現）
+4. **近期 RP60 是否衰退或回神**（結合近 60 日滾動表現與當前大盤狀態「${regimeZh}」判定策略當下適配度）
+5. **毒舌量化審計師 3 大致命漏洞**（直指最可能導致實盤虧損的 3 個結構性破口，例如流動性、集中度、盤後前視或回撤心理承受極限）
+6. **實盤資金配置與停用紅線**（給出單筆建議倉位上限、組合配權角色、以及明確的「減碼／暫停／徹底淘汰」量化觸發條件）
+
+## 必備 3 張圖表
+1. **持有期高原柱狀圖**（\`T+1 ～ T+90\` 年化 CAGR 或累計淨報酬，標示 OOS 為負或 FDR 未過區間）
+2. **2019–2026 逐年報酬對比圖**（策略 vs 全市場基準，嚴守台股紅漲綠跌）
+3. **9 組出場變體 Sharpe × MDD 散佈圖**（突顯 \`catastrophe_sl20\` / \`catastrophe_sl15\` 與 \`fixed_sl7\` 位置差異）
+
+${QUANT_MEMO_DELIVERY_PROTOCOL}`;
+  }
+
+  function buildBrokerDnaMemoPrompt(trackBData) {
+    const b = trackBData && typeof trackBData === "object" ? trackBData : null;
+    const days = typeof b?.days_count === "number" ? b.days_count : null;
+    const target = typeof b?.unlock_target_days === "number" ? b.unlock_target_days : 30;
+    const rangeStr = Array.isArray(b?.date_range) && b.date_range.length === 2 ? `${b.date_range[0]} ～ ${b.date_range[1]}` : "N/A";
+    const archDays = typeof b?.archive_days_count === "number" ? b.archive_days_count : "N/A";
+    const bfDays = typeof b?.broker_backfill_days === "number" ? b.broker_backfill_days : "N/A";
+    const brCount = typeof b?.broker_count === "number"
+      ? b.broker_count
+      : (Array.isArray(b?.brokers_no_etf) ? b.brokers_no_etf.length : (Array.isArray(b?.brokers) ? b.brokers.length : "N/A"));
+    const sampleNote = b?.sample_warning === true || (days !== null && days < target)
+      ? `⚠️ 短樣本警示：目前僅累積 ${days ?? "N/A"} 天（未達 ${target} 天解鎖門檻），統計結果極易受單一盤勢影響，僅供初步觀察。`
+      : `已達 ${target} 天門檻（目前 ${days ?? "N/A"} 天），惟仍屬近期樣本窗口，須留意跨多空週期穩定性。`;
+
+    const ts = b?.tier_summary || null;
+    const tierOrder = [
+      ["pure_daytrade", "純隔日沖（14 家）"],
+      ["hq_hedging", "總公司避險單（5 家）"],
+      ["swing_inst", "波段外資主力（8 家）"],
+    ];
+    const tierRows = tierOrder.map(([k, fallbackLbl]) => {
+      const t = ts?.[k];
+      if (!t) return `| ${fallbackLbl} | N/A | N/A | N/A | N/A | N/A | N/A | N/A |`;
+      return `| ${t.broker_tier_zh || fallbackLbl} | ${t.broker_count ?? "N/A"} | ${t.buy_events ?? t.t5_samples ?? "N/A"} | ${_memoSignedPct(t.t1_avg_ret)} | ${_memoSignedPct(t.t5_avg_ret)} | ${_memoSignedPct(t.t5_alpha_pct)} | ${_memoNum(t.t5_win_rate, 1, "%")} | ${_memoNum(t.reverse_dump_pct, 1, "%")} |`;
+    }).join("\n");
+
+    const list = Array.isArray(b?.brokers_no_etf)
+      ? b.brokers_no_etf.slice()
+      : (Array.isArray(b?.brokers) ? b.brokers.slice() : []);
+
+    const formatBrokerRow = (x) => `| ${x.name || "N/A"} | ${x.broker_tier_zh || inferBrokerTier(x).zh} | ${x.grade_label || "N/A"} | ${x.buy_events ?? "N/A"} / ${x.active_days ?? "N/A"} 天 | ${_memoNum(x.reverse_dump_pct, 1, "%")} | ${_memoNum(x.open_high_close_low_pct, 1, "%")} | ${_memoSignedPct(x.t1_avg_ret)} | ${_memoSignedPct(x.t5_avg_ret)} | ${_memoSignedPct(x.t5_alpha_pct)} | ${_memoNum(x.t5_win_rate, 1, "%")} |`;
+
+    const topDump = list
+      .filter((x) => typeof x?.reverse_dump_pct === "number" && Number.isFinite(x.reverse_dump_pct))
+      .sort((a, c) => c.reverse_dump_pct - a.reverse_dump_pct)
+      .slice(0, 8);
+    const topDumpRows = topDump.length
+      ? topDump.map(formatBrokerRow).join("\n")
+      : "| N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |";
+
+    const topAlpha = list
+      .filter((x) => typeof x?.t5_alpha_pct === "number" && Number.isFinite(x.t5_alpha_pct))
+      .sort((a, c) => c.t5_alpha_pct - a.t5_alpha_pct)
+      .slice(0, 8);
+    const topAlphaRows = topAlpha.length
+      ? topAlpha.map(formatBrokerRow).join("\n")
+      : "| N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |";
+
+    return `# 角色設定與任務
+你現在是一位專精台股籌碼微結構與券商分點行為的**資深自營部籌碼研究員**。
+請根據下方來自《台股籌碼與分點回測實驗室 v5.8》軌道 B 的真實分點統計數據，撰寫一份直白、精準、可直接用於實盤籌碼過濾的 **《27 VIP 分點月度行為健檢與攻防報告》**。
+嚴禁編造任何未提供之數據；\`N/A\` 欄位請誠實標示。
+
+## 一、樣本範圍與累積天數揭露
+- **追蹤分點總數**：${brCount} 家（已依動能站實證切割為純隔日沖 14 / 總公司避險單 5 / 波段外資主力 8）
+- **統計口徑**：排除 ETF（純看個股）、各分點每日公開買賣超前 15 名榜單、超額 Alpha 已扣除同期大盤等權基準報酬
+- **累積交易天數**：${days ?? "N/A"} 天（解鎖目標 ${target} 天｜區間：${rangeStr}｜主站冷備份 ${archDays} 天＋歷史追溯 ${bfDays} 天）
+- **信賴度註記**：${sampleNote}
+
+## 二、三軌結構統計摘要（tier_summary）
+| 群組 | 家數 | 買超事件/樣本 | T+1 均報酬 | T+5 均報酬 | T+5 超額 Alpha | T+5 勝率 | 隔日反手倒貨率 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+${tierRows}
+
+## 三、反手倒貨率最高 Top 8 分點明細
+| 分點 | 群組 | 評級 | 樣本/天數 | 反手倒貨率 | 開高走低率 | T+1 均報 | T+5 均報 | T+5 Alpha | T+5 勝率 |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+${topDumpRows}
+
+## 四、T+5 超額 Alpha 最佳 Top 8 分點明細
+| 分點 | 群組 | 評級 | 樣本/天數 | 反手倒貨率 | 開高走低率 | T+1 均報 | T+5 均報 | T+5 Alpha | T+5 勝率 |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+${topAlphaRows}
+
+## 必備報告架構（5 大章節，繁體中文台灣用語）
+1. **三軌結構比較**（對比 14 家純隔日沖 vs 5 家總公司避險單 vs 8 家波段外資主力之 T+1/T+5 均報、Alpha、勝率與隔日反手倒貨率差異）
+2. **毒王倒貨名單**（深度點評反手率最高 Top 8 分點，拆解其隔日開高倒貨慣性與散戶追價陷阱）
+3. **近期變質／轉強分點點名**（從 Alpha Top 8 與跨群組對照中，找出表現優於同儕或反常偏弱的關鍵分點）
+4. **樣本天數信賴度警示**（誠實評估目前 ${days ?? "N/A"} 天累積樣本與「前 15 名榜單」統計偏差，提醒哪些結論暫不可過度解讀）
+5. **實盤籌碼過濾規則建議**（給出可落地的「見哪幾家避追／鎖漲停隔日應對／波段主力確認」檢查清單）
+
+## 必備 2 張圖表
+1. **三軌反手率與 T+5 Alpha 對比圖**（並列呈現 14 / 5 / 8 三群組之隔日反手倒貨率與 T+5 超額 Alpha）
+2. **27 分點反手率 vs T+5 Alpha 象限圖**（標註「高反手＋負 Alpha 毒王區」與「低反手＋正 Alpha 波段區」，嚴守台股紅漲綠跌）
+
+${QUANT_MEMO_DELIVERY_PROTOCOL}`;
+  }
 
   globalThis.__TW_LAB_TEST_API__ = {
     HORIZON_LIST,
@@ -3609,6 +4031,10 @@
     renderBrokerTierPillsHtml,
     renderBrokerTierSummaryHtml,
     renderSectorAttributionHtml,
+    getQlChartColors,
+    buildStrategyMemoPrompt,
+    buildBrokerDnaMemoPrompt,
+    showToast,
     _getState: () => state,
   };
 })();

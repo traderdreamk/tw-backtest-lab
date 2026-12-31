@@ -30,5 +30,5 @@
 1. `python3 -m py_compile scripts/*.py tests/*.py`
 2. `python3 -m unittest discover -s tests -v`（目前基準 85 項，新功能須同步補齊回歸測試）
 3. `node --check assets/app.js`
-4. `node tests/test_frontend.mjs`（目前基準 60 項；前端 DOM ID 完整性、無重複 ID、無違規彈窗、隱私標籤、四站生態切換連結、跨站 API 正規化／靜默降級／XSS 防護、`catastrophe_sl20` 出場模式與 9 組出場變體表、軌道 B 14/5/8 分層篩選與群組對照卡、懶載入與核心計算測試）
-5. 同步更新版本號至：`index.html`、`assets/app.js`、`assets/demo_bundle.js`、`scripts/run_backtest.py`、`scripts/sync_archive.py`、`scripts/fetch_corp_actions.py`、`scripts/backfill_history.py`、3 支 `.github/workflows/*.yml` 與 `PROJECT_MEMORY.md`。
+4. `node tests/test_frontend.mjs`（目前基準 65 項；前端 DOM ID 完整性、無重複 ID、無違規彈窗、無行內 `onclick=`、隱私標籤、四站生態切換連結、跨站 API 正規化／靜默降級／XSS 防護、`catastrophe_sl20` 出場模式與 9 組出場變體表、軌道 B 14/5/8 分層篩選與群組對照卡、`v5.8` Quiet Luxury 雙主題 CSS 變數與雙場景量化備忘錄 Prompt 生成器、懶載入與核心計算測試）
+5. 同步更新版本號至：`index.html`、`assets/app.js`、`assets/demo_bundle.js`、`scripts/run_backtest.py`、`scripts/sync_archive.py`、`scripts/fetch_corp_actions.py`、`scripts/backfill_history.py`、3 支 `.github/workflows/*.yml` 與 `PROJECT_MEMORY.md`（**純前端改版如 `v5.8` 不更動 Python 腳本、`data/` 與排程，經典舊版 UI 永久備份於標籤 `v5.7-classic-ui-backup`**）。

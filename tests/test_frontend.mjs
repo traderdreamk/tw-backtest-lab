@@ -132,10 +132,10 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (全站 v5.7：前後端、示範包與三支工作流程同步)
-test("version v5.7 is synchronized across frontend, demo bundle, backend scripts, and workflows", () => {
-  assert.match(indexHtml, /v5\.7/);
-  assert.match(appJs, /v5\.7/);
+// 4. 版本同步檢查 (v5.8 純前端升級：前端為 v5.8；後端引擎、示範包與三支工作流程維持 v5.7 零更動)
+test("version v5.8 frontend and v5.7 backend engine are cleanly synchronized", () => {
+  assert.match(indexHtml, /v5\.8/);
+  assert.match(appJs, /v5\.8/);
   assert.match(demoJs, /engine_version:\s*"5\.7"/);
   assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.7"/);
   assert.match(syncArchivePy, /ENGINE_VERSION\s*=\s*"5\.7"/);
@@ -1107,7 +1107,7 @@ test("v5.6 renderBrokerTierPillsHtml and renderBrokerTierSummaryHtml render acce
 });
 
 test("v5.6 index.html wires brokerTierSummaryBox, brokerTierPills, and preserves v5.5 4-site ecosystem bar", () => {
-  assert.match(indexHtml, /<title>[\s\S]*v5\.7[\s\S]*<\/title>/);
+  assert.match(indexHtml, /<title>[\s\S]*v5\.8[\s\S]*<\/title>/);
   assert.match(indexHtml, /id="brokerTierSummaryBox"/);
   assert.match(indexHtml, /id="brokerTierPills"[^>]*role="group"[^>]*aria-label="VIP 分點三層分組篩選"/);
   assert.match(indexHtml, /純隔日沖 14 \/ 總公司避險單 5 \/ 波段外資主力 8/);
@@ -1172,6 +1172,87 @@ test("v5.7 renderRiskSensitivityHtml renders catastrophe_sl15 and catastrophe_sl
   assert.equal(html.includes("<script>"), false, "risk_sensitivity label must be escaped");
   assert.match(html, /&lt;script&gt;/);
   assert.match(api.renderRiskSensitivityHtml([]), /9 組 T\+60 長波段風控/);
+});
+
+// 17. v5.8 量化研究備忘錄雙按鈕 Prompt ＋ Quiet Luxury 靜奢深淺雙主題
+test("v5.8 buildStrategyMemoPrompt injects 8-year metrics, 6 sections, 3 charts, RP60, and cross-AI protocol", () => {
+  const win = loadDemoBundle();
+  const s = win.DEMO_TRACK_A.strategies[0];
+  const p = api.buildStrategyMemoPrompt(s, {
+    exitMode: "catastrophe_sl20",
+    sizingMode: "whole_lot",
+    useRegimeFilter: true,
+    selectedHorizon: "T+60",
+    spanYears: 8.0,
+    dateRange: ["2019-01-02", "2026-12-30"],
+    daysCount: 1941,
+    currentRegimeZh: "空頭",
+    benchmarkTotalRet: 224.8,
+    yearlyBenchmark: win.DEMO_TRACK_A.yearly_benchmark,
+    portfolioData: { daily_returns: { [s.id]: Array.from({ length: 70 }, (_, i) => (i % 3 === 0 ? 1.2 : -0.3)) } },
+  });
+  assert.match(p, /策略自營體檢備忘錄/);
+  assert.match(p, /T\+1/);
+  assert.match(p, /T\+90/);
+  assert.match(p, /BH-FDR/);
+  assert.match(p, /ex_top5/);
+  assert.match(p, /RP60/);
+  assert.match(p, /毒舌量化審計師 3 大致命漏洞/);
+  assert.match(p, /實盤資金配置與停用紅線/);
+  assert.match(p, /持有期高原柱狀圖/);
+  assert.match(p, /2019–2026 逐年報酬對比圖/);
+  assert.match(p, /9 組出場變體 Sharpe × MDD 散佈圖/);
+  assert.match(p, /跨 AI 環境自適應交付協議/);
+  assert.match(p, /Claude Artifacts/);
+  assert.match(p, /Gemini Canvas/);
+  assert.match(p, /#F6F5F1/);
+  assert.match(p, /近 60 交易日/);
+});
+
+test("v5.8 buildStrategyMemoPrompt handles missing fields gracefully with N/A", () => {
+  const p = api.buildStrategyMemoPrompt({ id: "empty_strat", name: "空策略" }, {});
+  assert.match(p, /空策略/);
+  assert.match(p, /N\/A/);
+  assert.equal(/undefined|\[object Object\]/.test(p), false);
+});
+
+test("v5.8 buildBrokerDnaMemoPrompt injects 14/5/8 tier summary, Top 8 dump/alpha, 5 sections, 2 charts, and short-sample warning", () => {
+  const win = loadDemoBundle();
+  const tb = { ...win.DEMO_TRACK_B, days_count: 18, unlock_target_days: 30, sample_warning: true };
+  const p = api.buildBrokerDnaMemoPrompt(tb);
+  assert.match(p, /27 VIP 分點月度行為健檢與攻防報告/);
+  assert.match(p, /短樣本警示：目前僅累積 18 天/);
+  assert.match(p, /純隔日沖/);
+  assert.match(p, /總公司避險單/);
+  assert.match(p, /波段外資主力/);
+  assert.match(p, /反手倒貨率最高 Top 8/);
+  assert.match(p, /T\+5 超額 Alpha 最佳 Top 8/);
+  assert.match(p, /三軌反手率與 T\+5 Alpha 對比圖/);
+  assert.match(p, /27 分點反手率 vs T\+5 Alpha 象限圖/);
+  assert.match(p, /跨 AI 環境自適應交付協議/);
+  assert.equal(/undefined|\[object Object\]/.test(p), false);
+});
+
+test("v5.8 buildBrokerDnaMemoPrompt handles missing/null trackB data gracefully with N/A", () => {
+  const p = api.buildBrokerDnaMemoPrompt(null);
+  assert.match(p, /N\/A/);
+  assert.equal(/undefined|NaN|\[object Object\]/.test(p), false);
+});
+
+test("v5.8 index.html has Quiet Luxury v8.0 dual-theme tokens, fonts, memo buttons, toast region, and zero inline onclick", () => {
+  assert.match(indexHtml, /name="color-scheme"\s+content="light dark"/);
+  assert.match(indexHtml, /rel="preconnect"\s+href="https:\/\/fonts\.googleapis\.com"/);
+  assert.match(indexHtml, /Inter.*JetBrains\+Mono.*Noto\+Sans\+TC/);
+  for (const tok of ["--ql-bg: #F6F5F1", "--ql-surface: #FFFFFF", "--ql-border: #E6E4DD", "--ql-up: #B91C1C", "--ql-down: #15803D", "--ql-bg: #090A0D", "--ql-surface: #111318", "--ql-border: #23262F", "--ql-up: #F87171", "--ql-down: #4ADE80"]) {
+    assert.ok(indexHtml.includes(tok), `Missing Quiet Luxury token: ${tok}`);
+  }
+  assert.match(indexHtml, /id="copyStrategyMemoBtn"/);
+  assert.match(indexHtml, /id="copyBrokerMemoBtn"/);
+  assert.match(indexHtml, /id="toastRegion"[^>]*popover="manual"/);
+  assert.match(indexHtml, /v5\.7-classic-ui-backup/);
+  assert.equal(/\bonclick\s*=/i.test(indexHtml), false, "index.html must have zero inline onclick handlers");
+  assert.equal(typeof api.getQlChartColors, "function");
+  assert.equal(api.getQlChartColors().up, "#F87171");
 });
 
 async function runAsyncTests() {
