@@ -2,7 +2,7 @@
   "engine_version": "5.7",
   "data_version": "2.0",
   "broker_scope_note": "每日公開買賣超前 15 名",
-  "generated_at": "2026-12-31 22:48",
+  "generated_at": "2027-01-01 22:46",
   "sync_ok": true,
   "days_count": 58,
   "archive_days_count": 18,
@@ -4900,7 +4900,7 @@
   "events": {
     "notice": {
       "label": "注意股",
-      "count": 478,
+      "count": 472,
       "t1_samples": 451,
       "t1_avg_ret": 0.43,
       "t3_avg_ret": 2.75,
@@ -4927,7 +4927,7 @@
     },
     "mops_buyback": {
       "label": "MOPS 庫藏股",
-      "count": 5,
+      "count": 8,
       "t1_samples": 5,
       "t1_avg_ret": 2.56,
       "t3_avg_ret": 3.72,
@@ -4945,7 +4945,7 @@
     },
     "mops_capital": {
       "label": "MOPS 增減資/股利",
-      "count": 13,
+      "count": 16,
       "t1_samples": 12,
       "t1_avg_ret": 0.16,
       "t3_avg_ret": 0.3,
@@ -5028,132 +5028,132 @@
     }
   ],
   "tdcc": {
-    "weeks_count": 4,
-    "latest_week": "20261224",
-    "prev_week": "20261218",
+    "weeks_count": 5,
+    "latest_week": "20261231",
+    "prev_week": "20261224",
     "ready": true,
     "top_accumulating": [
       {
-        "code": "6870",
-        "big1000_chg": 45.7,
-        "holders_chg": -2697,
-        "big1000_pct": 100.0
+        "code": "00653L",
+        "big1000_chg": 12.13,
+        "holders_chg": -4,
+        "big1000_pct": 12.13
       },
       {
-        "code": "00852L",
-        "big1000_chg": 29.39,
-        "holders_chg": -23,
-        "big1000_pct": 48.23
+        "code": "2471",
+        "big1000_chg": 8.5,
+        "holders_chg": -1072,
+        "big1000_pct": 15.24
       },
       {
-        "code": "5388",
-        "big1000_chg": 12.35,
-        "holders_chg": -3586,
-        "big1000_pct": 47.03
+        "code": "009804",
+        "big1000_chg": 7.12,
+        "holders_chg": -3,
+        "big1000_pct": 39.37
       },
       {
-        "code": "00993B",
-        "big1000_chg": 11.74,
-        "holders_chg": -19,
-        "big1000_pct": 86.35
+        "code": "00421A",
+        "big1000_chg": 5.4,
+        "holders_chg": -33,
+        "big1000_pct": 79.97
       },
       {
-        "code": "00715L",
-        "big1000_chg": 10.01,
-        "holders_chg": -611,
-        "big1000_pct": 55.96
+        "code": "4540",
+        "big1000_chg": 5.04,
+        "holders_chg": -341,
+        "big1000_pct": 37.47
       },
       {
-        "code": "8050",
-        "big1000_chg": 6.09,
-        "holders_chg": -100,
-        "big1000_pct": 42.33
+        "code": "00700",
+        "big1000_chg": 4.57,
+        "holders_chg": -3,
+        "big1000_pct": 4.57
       },
       {
-        "code": "6285",
-        "big1000_chg": 5.59,
-        "holders_chg": -9602,
-        "big1000_pct": 62.85
+        "code": "00987A",
+        "big1000_chg": 4.39,
+        "holders_chg": -83,
+        "big1000_pct": 11.48
       },
       {
-        "code": "00897",
-        "big1000_chg": 5.58,
-        "holders_chg": -52,
-        "big1000_pct": 14.77
+        "code": "00425A",
+        "big1000_chg": 4.12,
+        "holders_chg": -11,
+        "big1000_pct": 90.36
+      },
+      {
+        "code": "00674R",
+        "big1000_chg": 4.09,
+        "holders_chg": -27,
+        "big1000_pct": 43.34
       },
       {
         "code": "00675L",
-        "big1000_chg": 4.81,
-        "holders_chg": -194,
-        "big1000_pct": 25.51
-      },
-      {
-        "code": "00420A",
-        "big1000_chg": 4.66,
-        "holders_chg": -104,
-        "big1000_pct": 44.44
+        "big1000_chg": 3.96,
+        "holders_chg": -450,
+        "big1000_pct": 29.47
       }
     ],
     "top_distributing": [
       {
-        "code": "6141",
-        "big1000_chg": -67.23,
-        "holders_chg": 12110,
-        "big1000_pct": 32.77
+        "code": "6870",
+        "big1000_chg": -18.35,
+        "holders_chg": 3063,
+        "big1000_pct": 81.65
       },
       {
-        "code": "7953",
-        "big1000_chg": -14.02,
-        "holders_chg": 15,
-        "big1000_pct": 74.41
+        "code": "7758",
+        "big1000_chg": -11.38,
+        "holders_chg": 30,
+        "big1000_pct": 67.71
       },
       {
-        "code": "00782B",
-        "big1000_chg": -13.13,
-        "holders_chg": 3,
-        "big1000_pct": 6.3
+        "code": "00715L",
+        "big1000_chg": -10.94,
+        "holders_chg": 486,
+        "big1000_pct": 45.02
       },
       {
-        "code": "5246",
-        "big1000_chg": -12.37,
-        "holders_chg": 300,
-        "big1000_pct": 19.88
+        "code": "6599",
+        "big1000_chg": -10.14,
+        "holders_chg": 782,
+        "big1000_pct": 60.8
       },
       {
-        "code": "7986",
-        "big1000_chg": -12.04,
-        "holders_chg": 65,
-        "big1000_pct": 87.96
+        "code": "00875",
+        "big1000_chg": -9.38,
+        "holders_chg": 1512,
+        "big1000_pct": 6.49
       },
       {
-        "code": "7874",
-        "big1000_chg": -10.95,
-        "holders_chg": 1134,
-        "big1000_pct": 55.07
+        "code": "00983B",
+        "big1000_chg": -7.54,
+        "holders_chg": 4,
+        "big1000_pct": 43.91
       },
       {
-        "code": "00632R",
-        "big1000_chg": -7.3,
-        "holders_chg": 2661,
-        "big1000_pct": 37.04
+        "code": "00693U",
+        "big1000_chg": -7.25,
+        "holders_chg": 6,
+        "big1000_pct": 47.95
       },
       {
-        "code": "6416",
-        "big1000_chg": -7.05,
-        "holders_chg": 501,
-        "big1000_pct": 36.17
+        "code": "7881",
+        "big1000_chg": -5.92,
+        "holders_chg": 590,
+        "big1000_pct": 69.59
       },
       {
-        "code": "7868",
-        "big1000_chg": -6.37,
-        "holders_chg": 3,
-        "big1000_pct": 33.72
+        "code": "6884",
+        "big1000_chg": -5.63,
+        "holders_chg": 42,
+        "big1000_pct": 54.81
       },
       {
-        "code": "6108",
-        "big1000_chg": -5.75,
-        "holders_chg": 573,
-        "big1000_pct": 42.01
+        "code": "4548",
+        "big1000_chg": -5.13,
+        "holders_chg": 31,
+        "big1000_pct": 43.95
       }
     ]
   }
