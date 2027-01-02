@@ -145,3 +145,8 @@
   - **雙按鈕「量化研究備忘錄」一鍵複製（`index.html`、`assets/app.js`）**：策略深檢頁新增 `#copyStrategyMemoBtn`（純函式 `buildStrategyMemoPrompt`：注入 8 年硬數據、`T+1..T+90`、IS/OOS、`ex_top5`、BH-FDR、逐年報酬、9 組變體、`RP60` 健康度；6 大章節＋3 圖表＋跨 AI 自適應單檔 HTML／PDF 成檔協議）；軌道 B 新增 `#copyBrokerMemoBtn`（純函式 `buildBrokerDnaMemoPrompt`：注入累積天數、14/5/8 三軌摘要、反手率 Top 8、Alpha Top 8；5 大章節＋2 圖表＋跨 AI 成檔協議）；皆具缺欄 `N/A` 容錯、剪貼簿 fallback、焦點復原與 `popover="manual"` 無障礙 Toast。
   - **Quiet Luxury 靜奢雙主題（同步主站 `v8.0`）**：`<head>` 以 `preconnect` 載入 `Inter`、`Noto Sans TC`、`JetBrains Mono`，寫入完全一致之淺色 `:root`（`#F6F5F1`）與暗色 `html.dark`（`#090A0D`）CSS 變數，移除藍紫 `slate-950/900` 底色與厚重漸層，全面收斂為 `10px～12px` 微圓角、1px 細實線、`tabular-nums` 等寬數字，並對齊 Chart.js 三圖表色票（`getQlChartColors()`）。
   - **自動化測試擴充至 Python 85 項 ＋ 前端 65 項全數通過**。
+- **v5.8.1（2027-01-02）**：**防雷與生態閉環升級（`daily_lab.yml` 休市閘門＋2027 跨年稽核＋5 站統一導覽列＋PDF 沙盒防呆 Prompt）**
+  - **`.github/workflows/daily_lab.yml` 休市日閘門**：新增 `id: holiday_gate`（無外部依賴，直接以 `ast` 讀取 `scripts/backfill_history.py` 之 `OFFICIAL_TW_HOLIDAYS_2026_2027` 36 日），非 `workflow_dispatch` 且命中台灣官方休市日時跳過後續所有步驟，杜絕 2027 連假空跑（如 `2027-01-01` 元旦）；手動觸發照常執行。
+  - **2027 跨年邊界稽核（2026→2027 / 民國 115→116）**：完整稽核 `backfill_history.py`、`fetch_corp_actions.py`、`backfill_brokers.py`、`sync_archive.py`、`run_backtest.py` 皆無跨年硬編碼阻礙，民國 116 年日期轉換與 `data/history/2027-01.json.gz` 動態建檔（本專案 16 欄全存於 `history/`，無 `data/extra/` 目錄）皆正常。
+  - **5 座研究站統一導覽列與 PDF 沙盒防呆 Prompt**：`index.html` 頂部生態列新增第 5 顆 `🗺️ 產業圖譜`（`tw-industry-atlas`）；`assets/app.js` 量化備忘錄共用交付協議更新為預設 Quiet Luxury 淺色紙本＋深淺切換、原生內嵌 `<svg>` 圖表、偵測受限 `iframe` 沙盒引導轉貼至 `report-pdf.html` 轉存 PDF。
+  - **自動化測試擴充至 Python 86 項 ＋ 前端 66 項全數通過**。

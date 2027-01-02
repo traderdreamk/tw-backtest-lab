@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="referrer" content="no-referrer" />
   <meta name="color-scheme" content="light dark" />
-  <title>台股籌碼與分點回測實驗室 v5.8｜TW Chip &amp; Broker Backtest Lab</title>
+  <title>台股籌碼與分點回測實驗室 v5.8.1｜TW Chip &amp; Broker Backtest Lab</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -224,7 +224,7 @@
 </head>
 <body class="min-h-screen antialiased transition-colors duration-200">
 
-  <!-- 頂部統一生態鏈 4 站切換列 ＋ 導覽列 -->
+  <!-- 頂部統一生態鏈 5 站切換列 ＋ 導覽列 -->
   <header class="ql-header sticky top-0 z-30 border-b backdrop-blur">
     <div class="ql-topbar border-b">
       <div class="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2">
@@ -248,6 +248,11 @@
              class="ql-eco-pill px-2.5 py-1 font-medium transition shrink-0">
             📊 白話基本面
           </a>
+          <a href="https://traderdreamk.github.io/tw-industry-atlas/"
+             target="_blank" rel="noopener noreferrer"
+             class="ql-eco-pill px-2.5 py-1 font-medium transition shrink-0">
+            🗺️ 產業圖譜
+          </a>
         </nav>
         <button id="themeToggle" type="button"
                 class="ql-eco-pill shrink-0 text-xs sm:text-sm px-2.5 py-1 transition font-medium whitespace-nowrap"
@@ -266,7 +271,7 @@
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex flex-wrap items-center gap-2">
             台股籌碼與分點回測實驗室
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded-md border" style="background-color:var(--ql-surface-2);border-color:var(--ql-border);color:var(--ql-text);">v5.8 Quiet Luxury 研究站</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded-md border" style="background-color:var(--ql-surface-2);border-color:var(--ql-border);color:var(--ql-text);">v5.8.1 Quiet Luxury 研究站</span>
             <span id="headerSpanBadge" class="text-[11px] font-mono px-1.5 py-0.5 rounded-md border" style="background-color:var(--ql-amber-bg);border-color:color-mix(in srgb,var(--ql-amber) 35%,transparent);color:var(--ql-amber);">歷史多年度</span>
           </h1>
           <p class="text-xs" style="color:var(--ql-text-2);">
@@ -860,7 +865,7 @@
     <!-- 客觀研究聲明 -->
     <footer class="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 px-4 py-3 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
       <strong class="text-slate-700 dark:text-slate-300">客觀研究與偏差揭露：</strong>
-      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v5.8 為純前端雙重升級：<strong>① 同步主站 v8.0 Quiet Luxury 靜奢深淺雙主題設計語言</strong>（米白紙感 <code>#F6F5F1</code> / 碳黑 <code>#090A0D</code>、<code>tabular-nums</code> 等寬數字、1px 細線微圓角；經典舊版介面永久備份於標籤 <code>v5.7-classic-ui-backup</code>）、<strong>② 策略深檢與軌道 B 27 VIP 分點雙場景「📑 量化研究備忘錄」一鍵複製 Prompt</strong>（含跨 AI 自動成檔協議）；後端回測引擎與 <code>data/</code> 維持 v5.7 零更動。v5.7 新增<strong>「無 +15% 封頂＋寬幅災難停損」出場模式（<code>catastrophe_sl20</code> / <code>catastrophe_sl15</code>，保留右尾主升飆股、維持一字漲停排除與一字跌停順延砍倉及精確 2× 滑價）</strong>，排行總表與深檢頁皆可一鍵切換 <strong>🛡️ 寬停損無封頂 (-20%)</strong>（24 組口徑 × 8 持有期＝3,648 組合），並擴充至 <strong>9 組 T+60 長波段出場變體對照表</strong>；完整延續 v5.6 <strong>變更面額換發新股（<code>par_value_split</code>，2019–2026 共 25 筆）官方精準還原與跨停牌最後有效收盤價安全網</strong>（消除復牌後 20–60 天 RS/MA20/ATR14/MA5 指標中毒）、<strong>同步 2026–2027 台灣官方 36 處休市勘誤</strong>與<strong>軌道 B VIP 分點 14/5/8 精細切割</strong>（純隔日沖 14 / 總公司避險單 5 / 波段外資主力 8）；並完整延續 v5.5 四站生態系合體之<strong>統一生態鏈 4 站切換列</strong>（盤後選股／回測實驗室／動能水溫與輪動／白話基本面）、唯讀第 3 站 <strong>短線動能水溫膠囊</strong>（整合 <code>market_pulse_api.json</code> v2.0 維持率、高標核按鈕與純 14 家隔日沖留倉）與軌道 B 第 4 站 <strong><code>fundamental_api.json</code> v2.0 基本面定性微標籤與直跳連結</strong>（離線或逾時靜默隱藏不阻擋載入）；並延續法人自營交易室級 <strong>19 組策略（含長波段 T+40/60/90 與研究候選「籌碼集中純淨版 chip_squeeze_clean」，含原生 <span id="footerSpanLabel">歷史多年度</span>零前視 RS Rating 1–99、2 組 RS 強勢策略與 3 組多因子波段策略）</strong>，全面導入年化夏普值（無風險利率 1.5%）、Sortino、Calmar、最長水下天數、多空狀態機歸因、固定日曆 OOS 檢定（IS ≤ 2024 / OOS ≥ 2025）、<strong>Benjamini-Hochberg FDR 多重檢定校正</strong>、5 日均成交額 2% 胃納量估算、<strong>ex_top5 前 5 大獲利個股集中度警示與精確 2× 滑價重跑</strong>、<strong>基金級「年 × 月」損益日曆熱力圖與 T+60 長波段 9 組風控敏感度對照表（含無 +15% 封頂寬停損 -15%/-20% 與寬幅移動停利）</strong>，並提供 19×19 策略相關性熱力圖、<strong>滾動 60 日風險平價（RP_rolling60，零前視）</strong>與 90 天沙盒多條件 AND 疊加篩選；軌道 B 同步升級近月產業族群籌碼歸因、零成本承接主站 v7.8 季財報 6 欄（<code>finPeriod</code> / <code>epsYtd</code> / 三率 / <code>threeRatesUp</code>）、分點 T+5 勝率與超額 Alpha、大盤微台／期貨衍生品趨勢與借券日累積追蹤；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，日 K 無法完全還原盤中逐筆成交順序，且 <strong>7-10-5 發動日模式（T 日收盤進場）若套用於須待 15:00 後才公布三大法人／當沖／融資之策略，屬含盤後籌碼前視之理論上限（實戰評估請以 T+1 開盤口徑為主）</strong>；樣本數低於 30 筆（半凱利低於 100 筆）或 FDR 未達顯著之統計結果僅供觀察參考。
+      本工具僅供個人歷史資料統計與量化研究，不構成任何投資建議。v5.8.1 升級 <strong>5 座研究站統一導覽列</strong>（新增 <code>🗺️ 產業圖譜</code>）、<strong><code>daily_lab.yml</code> 台灣官方休市日閘門</strong>（命中 2026–2027 共 36 處休市日自動跳過）與<strong>量化備忘錄 PDF 沙盒防呆標準</strong>（預設淺色紙本、原生內嵌 <code>&lt;svg&gt;</code> 圖表、偵測受限 iframe 引導至 <code>report-pdf.html</code> 轉存）。v5.8 為純前端雙重升級：<strong>① 同步主站 v8.0 Quiet Luxury 靜奢深淺雙主題設計語言</strong>（米白紙感 <code>#F6F5F1</code> / 碳黑 <code>#090A0D</code>、<code>tabular-nums</code> 等寬數字、1px 細線微圓角；經典舊版介面永久備份於標籤 <code>v5.7-classic-ui-backup</code>）、<strong>② 策略深檢與軌道 B 27 VIP 分點雙場景「📑 量化研究備忘錄」一鍵複製 Prompt</strong>（含跨 AI 自動成檔協議）；後端回測引擎與 <code>data/</code> 維持 v5.7 零更動。v5.7 新增<strong>「無 +15% 封頂＋寬幅災難停損」出場模式（<code>catastrophe_sl20</code> / <code>catastrophe_sl15</code>，保留右尾主升飆股、維持一字漲停排除與一字跌停順延砍倉及精確 2× 滑價）</strong>，排行總表與深檢頁皆可一鍵切換 <strong>🛡️ 寬停損無封頂 (-20%)</strong>（24 組口徑 × 8 持有期＝3,648 組合），並擴充至 <strong>9 組 T+60 長波段出場變體對照表</strong>；完整延續 v5.6 <strong>變更面額換發新股（<code>par_value_split</code>，2019–2026 共 25 筆）官方精準還原與跨停牌最後有效收盤價安全網</strong>（消除復牌後 20–60 天 RS/MA20/ATR14/MA5 指標中毒）、<strong>同步 2026–2027 台灣官方 36 處休市勘誤</strong>與<strong>軌道 B VIP 分點 14/5/8 精細切割</strong>（純隔日沖 14 / 總公司避險單 5 / 波段外資主力 8）；並完整延續 v5.5 四站生態系合體之<strong>統一生態鏈 4 站切換列</strong>（盤後選股／回測實驗室／動能水溫與輪動／白話基本面）、唯讀第 3 站 <strong>短線動能水溫膠囊</strong>（整合 <code>market_pulse_api.json</code> v2.0 維持率、高標核按鈕與純 14 家隔日沖留倉）與軌道 B 第 4 站 <strong><code>fundamental_api.json</code> v2.0 基本面定性微標籤與直跳連結</strong>（離線或逾時靜默隱藏不阻擋載入）；並延續法人自營交易室級 <strong>19 組策略（含長波段 T+40/60/90 與研究候選「籌碼集中純淨版 chip_squeeze_clean」，含原生 <span id="footerSpanLabel">歷史多年度</span>零前視 RS Rating 1–99、2 組 RS 強勢策略與 3 組多因子波段策略）</strong>，全面導入年化夏普值（無風險利率 1.5%）、Sortino、Calmar、最長水下天數、多空狀態機歸因、固定日曆 OOS 檢定（IS ≤ 2024 / OOS ≥ 2025）、<strong>Benjamini-Hochberg FDR 多重檢定校正</strong>、5 日均成交額 2% 胃納量估算、<strong>ex_top5 前 5 大獲利個股集中度警示與精確 2× 滑價重跑</strong>、<strong>基金級「年 × 月」損益日曆熱力圖與 T+60 長波段 9 組風控敏感度對照表（含無 +15% 封頂寬停損 -15%/-20% 與寬幅移動停利）</strong>，並提供 19×19 策略相關性熱力圖、<strong>滾動 60 日風險平價（RP_rolling60，零前視）</strong>與 90 天沙盒多條件 AND 疊加篩選；軌道 B 同步升級近月產業族群籌碼歸因、零成本承接主站 v7.8 季財報 6 欄（<code>finPeriod</code> / <code>epsYtd</code> / 三率 / <code>threeRatesUp</code>）、分點 T+5 勝率與超額 Alpha、大盤微台／期貨衍生品趨勢與借券日累積追蹤；惟歷史資料僅涵蓋現存掛牌個股，仍可能存在<strong>倖存者偏差</strong>，日 K 無法完全還原盤中逐筆成交順序，且 <strong>7-10-5 發動日模式（T 日收盤進場）若套用於須待 15:00 後才公布三大法人／當沖／融資之策略，屬含盤後籌碼前視之理論上限（實戰評估請以 T+1 開盤口徑為主）</strong>；樣本數低於 30 筆（半凱利低於 100 筆）或 FDR 未達顯著之統計結果僅供觀察參考。
     </footer>
   </main>
 

@@ -3198,6 +3198,65 @@ class TestBacktestEngineV40(unittest.TestCase):
         self.assertEqual(st["best_verified"]["exact_2x_cagr"], 15.2)
         self.assertEqual(called, [("rs_trust_combo", "whole_lot", "catastrophe_sl20", True, 60)])
 
+    def test_v581_2027_roc116_year_boundary_and_daily_lab_holiday_gate(self) -> None:
+        """v5.8.1: 2026→2027 / 民國 115→116 日期解析、2027-01 月檔建置、增量範圍與 daily_lab.yml 休市日閘門。"""
+        import ast
+        import tempfile
+        from datetime import date
+        from pathlib import Path
+
+        # 1. 民國 116 年日期轉換（backfill_history & fetch_corp_actions）
+        self.assertEqual(backfill_history.to_roc_slash(date(2027, 1, 4)), "116/01/04")
+        self.assertEqual(backfill_history._parse_single_date_iso("116/01/04"), "2027-01-04")
+        self.assertEqual(backfill_history._parse_single_date_iso("116年01月04日"), "2027-01-04")
+        self.assertEqual(backfill_history._parse_single_date_iso("2027-01-01"), "2027-01-01")
+        self.assertEqual(fetch_corp_actions.parse_roc_or_iso_date("1160104"), "2027-01-04")
+        self.assertEqual(fetch_corp_actions.parse_roc_or_iso_date("116/01/04"), "2027-01-04")
+        self.assertEqual(fetch_corp_actions.parse_roc_or_iso_date("116年01月04日"), "2027-01-04")
+
+        # 2. fetch_corp_actions 2027 增量更新範圍自動涵蓋 2026~2027
+        existing_8y = [
+            *[{"date": f"{y}-07-01", "type": "ex_dividend"} for y in range(2019, 2027)],
+            {"date": "2025-06-30", "type": "par_value_split"},
+        ]
+        yrs_2027, lbl_2027 = fetch_corp_actions.determine_fetch_years(existing_8y, 2019, 2027, incremental=True)
+        self.assertEqual(yrs_2027, [2026, 2027])
+        self.assertIn("2026～2027", lbl_2027)
+
+        # 3. 2027-01 新月檔建立與讀回（不碰專案 data/）
+        with tempfile.TemporaryDirectory() as tmp:
+            orig_dir = backfill_history.HISTORY_DIR
+            try:
+                backfill_history.HISTORY_DIR = Path(tmp)
+                payload = backfill_history.load_month_file("2027-01")
+                self.assertEqual(payload["month"], "2027-01")
+                self.assertEqual(len(payload["cols"]), 16)
+                payload["days"]["2027-01-04"] = [["2330", "台積電", "TWSE", 1000, 1010, 995, 1005, 10000, 100, 50, 10, 160, 0, 0, 500, 5.0]]
+                backfill_history.save_month_file("2027-01", payload)
+                reloaded = backfill_history.load_month_file("2027-01")
+                self.assertIn("2027-01-04", reloaded["days"])
+            finally:
+                backfill_history.HISTORY_DIR = orig_dir
+
+        # 4. daily_lab.yml 休市日閘門直接對齊 OFFICIAL_TW_HOLIDAYS_2026_2027（36 日，含 2027-01-01）
+        src = Path("scripts/backfill_history.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        parsed_holidays = {}
+        for node in tree.body:
+            if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "OFFICIAL_TW_HOLIDAYS_2026_2027":
+                parsed_holidays = ast.literal_eval(node.value)
+                break
+        self.assertEqual(len(parsed_holidays), 36)
+        self.assertEqual(sum(1 for d in parsed_holidays if d.startswith("2026-")), 18)
+        self.assertEqual(sum(1 for d in parsed_holidays if d.startswith("2027-")), 18)
+        self.assertIn("2027-01-01", parsed_holidays)
+
+        wf_text = Path(".github/workflows/daily_lab.yml").read_text(encoding="utf-8")
+        self.assertIn("id: holiday_gate", wf_text)
+        self.assertIn("OFFICIAL_TW_HOLIDAYS_2026_2027", wf_text)
+        self.assertIn("event_name != \"workflow_dispatch\"", wf_text)
+        self.assertIn("steps.holiday_gate.outputs.skip != 'true'", wf_text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -132,9 +132,9 @@ test("localStorage key tw_lab_theme is preserved", () => {
   assert.match(appJs, /["']tw_lab_theme["']/);
 });
 
-// 4. 版本同步檢查 (v5.8 純前端升級：前端為 v5.8；後端引擎、示範包與三支工作流程維持 v5.7 零更動)
-test("version v5.8 frontend and v5.7 backend engine are cleanly synchronized", () => {
-  assert.match(indexHtml, /v5\.8/);
+// 4. 版本同步檢查 (v5.8.1 前端防雷升級；後端引擎、示範包與回補工作流程維持 v5.7 零更動)
+test("version v5.8.1 frontend and v5.7 backend engine are cleanly synchronized", () => {
+  assert.match(indexHtml, /v5\.8\.1/);
   assert.match(appJs, /v5\.8/);
   assert.match(demoJs, /engine_version:\s*"5\.7"/);
   assert.match(runBacktestPy, /ENGINE_VERSION\s*=\s*"5\.7"/);
@@ -1253,6 +1253,21 @@ test("v5.8 index.html has Quiet Luxury v8.0 dual-theme tokens, fonts, memo butto
   assert.equal(/\bonclick\s*=/i.test(indexHtml), false, "index.html must have zero inline onclick handlers");
   assert.equal(typeof api.getQlChartColors, "function");
   assert.equal(api.getQlChartColors().up, "#F87171");
+});
+
+test("v5.8.1 upgrades to 5-site ecosystem nav and enforces PDF sandbox-safe inline SVG rules in both memo prompts", () => {
+  assert.match(indexHtml, /<title>[\s\S]*v5\.8\.1[\s\S]*<\/title>/);
+  assert.match(indexHtml, /<a\s+href="https:\/\/traderdreamk\.github\.io\/tw-industry-atlas\/"[^>]*target="_blank"\s+rel="noopener noreferrer"[^>]*>[\s\S]*?🗺️ 產業圖譜[\s\S]*?<\/a>/);
+  assert.match(dailyLabYml, /id:\s*holiday_gate/);
+
+  const sp = api.buildStrategyMemoPrompt({ id: "s1", name: "測試" }, {});
+  const bp = api.buildBrokerDnaMemoPrompt(null);
+  for (const text of [sp, bp]) {
+    assert.match(text, /預設為 Quiet Luxury 淺色紙本/);
+    assert.match(text, /原生內嵌 `<svg>`/);
+    assert.match(text, /iframe/);
+    assert.match(text, /https:\/\/traderdreamk\.github\.io\/tw-fundamental-lab\/report-pdf\.html/);
+  }
 });
 
 async function runAsyncTests() {

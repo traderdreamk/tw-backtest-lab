@@ -3719,10 +3719,11 @@
 
   const QUANT_MEMO_DELIVERY_PROTOCOL = `## 跨 AI 環境自適應交付協議（請自動判斷你的執行環境）
 1. **情境 A（支援即時預覽 Artifact / Canvas，如 Claude Artifacts、Gemini Canvas）**：
-   - 請直接產出一份**單檔自包含 HTML**（Quiet Luxury 靜奢設計：淺色米白紙感背景 \`#F6F5F1\`、卡片 \`#FFFFFF\`、細框線 \`#E6E4DD\`、墨黑主字 \`#141518\`、次字 \`#6F6D66\`；支援切換暗色 \`#090A0D\` / \`#111318\`；嚴守台股**紅漲綠跌** \`#B91C1C\` / \`#15803D\` 與等寬對齊數字 \`tabular-nums\`）。
-   - 內嵌原生 SVG 或 Chart.js CDN 圖表（含互動 Tooltip），並提供「列印／存為 PDF（\`window.print()\`）」按鈕與 \`@media print\` 排版最佳化。
+   - 請直接產出一份**單檔自包含 HTML**：**預設為 Quiet Luxury 淺色紙本**（白底黑字方便列印：背景 \`#F6F5F1\`、卡片 \`#FFFFFF\`、細框線 \`#E6E4DD\`、墨黑主字 \`#141518\`、次字 \`#6F6D66\`），並於右上角提供「深色／淺色切換鈕」（暗色 \`#090A0D\` / \`#111318\`）；嚴守台股**紅漲綠跌** \`#B91C1C\` / \`#15803D\` 與等寬對齊數字 \`tabular-nums\`。
+   - **圖表強制優先使用原生內嵌 \`<svg>\`**（含清楚的數字標籤、圖例與 \`viewBox\` 自適應縮放，防止手機瀏覽器列印或轉存 PDF 時出現空白畫布）；避免依賴外部 CDN 才能顯示的 \`<canvas>\` 圖表。
+   - 「列印／存為 PDF」按鈕須**偵測受限 \`iframe\` 沙盒**（如 \`window.self !== window.top\` 或列印被阻擋時），禁止使用瀏覽器原生彈窗，改以頁內提示橫幅／Modal 引導使用者一鍵複製完整 HTML 並貼至 \`https://traderdreamk.github.io/tw-fundamental-lab/report-pdf.html\` 轉存 PDF；非沙盒環境則呼叫 \`window.print()\` 並搭配 \`@media print\` 排版最佳化。
 2. **情境 B（ChatGPT / 可輸出檔案但無即時畫布）**：
-   - 請將上述單檔 Quiet Luxury HTML 打包提供下載連結（或在回覆中提供完整可另存為 \`.html\` 的單一程式碼區塊，免安裝任何依賴即可開啟與另存 PDF）。
+   - 請將上述單檔 Quiet Luxury HTML（含原生內嵌 \`<svg>\` 與沙盒防呆列印鈕）打包提供下載連結（或在回覆中提供完整可另存為 \`.html\` 的單一程式碼區塊），亦可直接貼至 \`https://traderdreamk.github.io/tw-fundamental-lab/report-pdf.html\` 轉存 PDF。
 3. **情境 C（純文字對話環境）**：
    - 以結構清晰的 Markdown 表格輸出所有章節與重點數字，並附上 ASCII 趨勢對比與關鍵結論摘要，避免遺漏任何風險揭露。`;
 
